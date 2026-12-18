@@ -522,6 +522,18 @@ function plotModel() {
   return b.mesh();
 }
 
+function clearOfRoads(x, z, r) {
+  for (let dx = -r; dx <= r; dx += 2.5) for (let dz = -r; dz <= r; dz += 2.5) if (dx * dx + dz * dz <= r * r && onRoad(x + dx, z + dz)) return false;
+  return heightAt(x, z) > 1;
+}
+function findSpot(cx, cz, ang0, d0, r) {
+  for (const dd of [0, 8, -6, 16, 24, 32]) for (let k = 0; k < 70; k++) {
+    const ang = ang0 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * .09, d = d0 + dd;
+    const x = cx + Math.sin(ang) * d, z = cz + Math.cos(ang) * d;
+    if (clearOfRoads(x, z, r) && !inReserved(x, z, r - 6)) return [x, z];
+  }
+  return [cx + Math.sin(ang0) * d0, cz + Math.cos(ang0) * d0];
+}
 function placeTempleAt(x, z, yaw, style, extra) {
   const m = templeModel(style); const y = heightAt(x, z) - .2;
   m.position.set(x, y, z); m.rotation.y = yaw; scene.add(m);
@@ -542,7 +554,7 @@ function buildTemples() {
     const at = (ang, d) => [p.x + Math.sin(ang) * d, p.z + Math.cos(ang) * d];
     const rr = mulberry(strHash(p.name));
     if (p.type === 'city' || p.type === 'village') {
-      const ang = rr() * TAU, [x, z] = at(ang, p.type === 'city' ? p.size * .42 : p.size * .55 + 8);
+      const ang = rr() * TAU, [x, z] = findSpot(p.x, p.z, ang, p.type === 'city' ? p.size * .42 : p.size * .55 + 8, 19);
       const t = placeTempleAt(x, z, facing(x, z), 'normal', { name: 'Tempel von ' + p.name, place: p, kind: 'shop' });
       temples.push(t); reserved.push({ x, z, r: 24 });
       const lab = makeLabel('Tempel-Shop', 3.2, { color: '#ffe08a' }); lab.position.set(t.front.x, t.y + 14, t.front.z); scene.add(lab);
@@ -550,7 +562,7 @@ function buildTemples() {
     if (p.type === 'temple') {
       const base = rr() * TAU;
       for (let k = 0; k < 5; k++) {
-        const ang = base + k * TAU / 5, [x, z] = at(ang, 40);
+        const ang = base + k * TAU / 5, [x, z] = findSpot(p.x, p.z, ang, 40, 15);
         reserved.push({ x, z, r: 24 });
         if (k < 2) {
           const t = placeTempleAt(x, z, facing(x, z), 'normal', { name: (k ? 'Schrein' : 'Großer Tempel') + ' von ' + p.name, place: p, kind: 'shop' });
@@ -569,6 +581,10 @@ function buildTemples() {
       const tm = tb.mesh(); const [tx, tz] = at(base + TAU / 10, 14); tm.position.set(tx, heightAt(tx, tz), tz); tm.rotation.y = facing(tx, tz) + Math.PI / 2; scene.add(tm);
     }
     if (p.type === 'airport') buildAirport(p);
+    if (['Tokio', 'Kyoto', 'Sapporo', 'Fukuoka', 'Osaka'].includes(p.name)) {
+      const [x, z] = findSpot(p.x, p.z, rr() * TAU, p.size * .72, 24);
+      buildArena(x, z, Math.atan2(p.x - x, p.z - z), p);
+    }
     const lab = makeLabel(p.name, p.type === 'city' ? 14 : 9, { color: '#fff' });
     lab.position.set(p.x, heightAt(p.x, p.z) + (p.type === 'city' ? 70 : 40), p.z); lab.material.depthTest = true; scene.add(lab);
   }
@@ -588,6 +604,75 @@ function buildTemples() {
   }
 }
 
+const arenas = [];
+function buildArena(x, z, yaw, p) {
+  reserved.push({ x, z, r: 26 });
+  const y = Math.max(heightAt(x, z), heightAt(x + 12, z), heightAt(x - 12, z), heightAt(x, z + 12), heightAt(x, z - 12));
+  const b = new PB();
+  b.cyl('#8f8a80', 0, .4, 0, 19, .8, 0, 0, 0).cyl('#c9b27a', 0, .82, 0, 17, .06);
+  b.cyl('#b3372d', 0, .86, 0, 6, .04).cyl('#c9b27a', 0, .88, 0, 5.6, .04);
+  for (let i = 0; i < 10; i++) {
+    const a = i / 10 * TAU, px = Math.sin(a) * 18, pz = Math.cos(a) * 18;
+    if (Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) < .2) continue;
+    b.cyl('#c8372d', px, 3.2, pz, .35, 5).box('#2a2a2a', px, 5.9, pz, 1.1, .3, 1.1).sph('#ffb347', px, 6.4, pz, .35);
+  }
+  // Halle hinten
+  b.box('#f3ead6', 0, 3.5, -24, 14, 5, 8).pyr('#3d4249', 0, 7.5, -24, 18, 3, 11);
+  for (const sx of [-6.5, 6.5]) b.cyl('#c8372d', sx, 3.5, -19.8, .35, 5);
+  // Torii-Eingang
+  b.cyl('#d23a2c', -4, 4, 22, .45, 8).cyl('#d23a2c', 4, 4, 22, .45, 8).box('#2a2a2a', 0, 8.3, 22, 12, .7, 1.2).box('#d23a2c', 0, 7.1, 22, 10, .45, .7);
+  const m = b.mesh(); m.position.set(x, y - .3, z); m.rotation.y = yaw; scene.add(m);
+  addCollider({ x, z, hw: 13, hd: 13, top: y + .55 });
+  const c = Math.cos(yaw), sn = Math.sin(yaw);
+  const hx = x - 24 * sn, hz = z - 24 * c; addCollider({ x: hx, z: hz, hw: 7, hd: 7, top: y + 6 });
+  const lab = makeLabel('Duell-Tempel', 4.2, { color: '#ff8b5a' }); lab.position.set(x + sn * 22, y + 11, z + c * 22); scene.add(lab);
+  arenas.push({ name: 'Duell-Tempel ' + p.name, x, z, y: y + .55, yaw, front: new T.Vector3(x + sn * 22, y, z + c * 22), place: p });
+}
+const DUELS = [
+  { n: 'Leicht', fee: 0, win: 200, hp: 120, dmg: 7, spd: 7, fire: 3.5 },
+  { n: 'Mittel', fee: 100, win: 500, hp: 230, dmg: 11, spd: 8.5, fire: 2.6 },
+  { n: 'Schwer', fee: 300, win: 1200, hp: 400, dmg: 15, spd: 10, fire: 1.9 },
+  { n: 'Meister', fee: 800, win: 3000, hp: 650, dmg: 20, spd: 12, fire: 1.3 },
+];
+let duel = null;
+function openDuel(a) {
+  $('airt').textContent = a.name; $('airy').textContent = '¥ ' + S.yen;
+  $('airitems').innerHTML = DUELS.map((d, i) => `<div class="item"><div class="t"><i style="background:${['#62f08b', '#f5c24c', '#ff7a1a', '#e63b2e'][i]}"></i>Duell: ${d.n}</div><p>Gegner mit ${d.hp} Lebenspunkten. Gewinn: ¥${d.win}. Wer den Ring verlässt, verliert.</p><div class="p">Einsatz ¥ ${d.fee}</div><button data-d="${i}" ${S.yen < d.fee ? 'disabled' : ''}>Duell starten</button></div>`).join('');
+  $('airitems').querySelectorAll('[data-d]').forEach(b => b.onclick = () => { closeUI(); startDuel(a, DUELS[+b.dataset.d]); });
+  G.ui = 'airport'; $('airport').classList.remove('hide'); if (locked) try { document.exitPointerLock(); } catch (e) { }
+}
+function startDuel(a, d) {
+  if (duel) return;
+  S.yen -= d.fee;
+  const ci = Math.floor(rand() * CHARS.length) === S.char ? (S.char + 5) % CHARS.length : Math.floor(rand() * CHARS.length);
+  const cfg = CHARS[ci], h = buildHumanoid(cfg);
+  const sn = Math.sin(a.yaw), c = Math.cos(a.yaw);
+  P.pos.set(a.x + sn * 9, a.y, a.z + c * 9); P.vel.set(0, 0, 0); C.yaw = a.yaw + Math.PI; P.face = C.yaw; P.hp = P.maxHp; P.mana = P.maxMana; P.fly = false;
+  const pos = new T.Vector3(a.x - sn * 9, a.y, a.z - c * 9);
+  const e = { h, ninja: true, duel: d, duelName: cfg.name, pos, vel: new T.Vector3(), face: a.yaw, hp: d.hp, max: d.hp, temple: a, atk: 1, throwT: d.fire, punch: 0, side: 0, dead: 0, slow: 0, scale: h.scale, wander: null, bar: makeBar(1.4, 0xff3355) };
+  h.root.position.copy(pos); scene.add(h.root); scene.add(e.bar); enemies.push(e);
+  duel = { a, d, e, t: 3 };
+  particles.emit(_v.copy(pos).setY(pos.y + 1), 60, '#ff8b5a', { speed: 6, size: 1.4, life: .8 });
+  msg('Duell gegen ' + cfg.name + ' (' + d.n + ')! Los!', true); sfx('zap');
+}
+function endDuel(won, why) {
+  if (!duel) return; const { d, e, a } = duel; duel = null;
+  if (won) { S.yen += d.win; msg('Duell gewonnen! +¥' + d.win, true); sfx('buy'); particles.emit(_v.copy(P.pos).setY(P.pos.y + 2), 120, '#ffd23f', { speed: 10, size: 1.6, life: 1.2, up: 4 }); }
+  else {
+    msg(why || 'Duell verloren!', true);
+    if (!e.dead) { particles.emit(_v.copy(e.pos).setY(e.pos.y + 1), 40, '#ff8b5a', { speed: 5, size: 1.2, life: .6 }); removeEnemy(e); }
+    P.hp = P.maxHp; P.dead = 0; P.model.body.rotation.x = 0;
+    P.pos.set(a.front.x, groundAt(a.front.x, a.front.z), a.front.z);
+  }
+  save();
+}
+function updateDuel() {
+  if (!duel) return;
+  const { a, e } = duel;
+  if (Math.hypot(P.pos.x - a.x, P.pos.z - a.z) > 19.5 || P.veh) endDuel(false, 'Du hast den Ring verlassen – Duell verloren!');
+  else if (e.dead) endDuel(true);
+  else { $('loc').textContent = `Duell: ${e.duelName} ${Math.max(0, Math.ceil(e.hp))}/${e.max} LP`; }
+}
 function buildAirport(p) {
   const y = heightAt(p.x, p.z);
   const b = new PB();
@@ -946,11 +1031,12 @@ function buildHumanoid(cfg, opt = {}) {
   const neck = part(spine, GEO.cyl, cfg.skin, 0, .52, 0, .052, .12, .052);
   // Outfit-Details am Oberkörper
   if (o === 'suit') {
-    part(spine, GEO.box, cfg.shirt, 0, .36, .112, .1, .22, .02, -.06);
-    part(spine, GEO.box, cfg.acc1, 0, .33, .128, .032, .22, .012, -.06);
-    part(spine, GEO.box, cfg.acc1, 0, .445, .124, .045, .035, .02);
-    part(spine, GEO.box, cfg.top, .055, .34, .118, .035, .2, .012, -.06, 0, .35);
-    part(spine, GEO.box, cfg.top, -.055, .34, .118, .035, .2, .012, -.06, 0, -.35);
+    part(spine, GEO.box, cfg.shirt, 0, .385, .11, .085, .17, .02, -.05);
+    for (const s2 of [1, -1]) part(spine, GEO.box, cfg.shirt, .03 * s2, .47, .1, .045, .025, .03, 0, 0, -.45 * s2);
+    part(spine, GEO.box, cfg.acc1, 0, .452, .124, .03, .028, .018);
+    part(spine, GEO.box, cfg.acc1, 0, .37, .123, .034, .15, .008, -.05);
+    part(spine, GEO.box, cfg.acc1, 0, .295, .127, .026, .026, .008, -.05, 0, Math.PI / 4);
+    for (const s2 of [1, -1]) part(spine, GEO.box, cfg.top, .062 * s2, .37, .117, .032, .2, .012, -.05, 0, -.28 * s2);
     part(spine, GEO.cyl, cfg.top, 0, -.02, 0, .17 * sw + .01, .14, .125);
     part(spine, GEO.cyl, cfg.shirt, 0, .49, 0, .065, .05, .065);
   } else if (o === 'school') {
@@ -1348,19 +1434,46 @@ const POWERS = [
   { id: 'clone', cat: 'anime', name: 'Schattenklon', price: 1200, mana: 50, cd: 12, color: '#8a4fff', desc: 'Drei Schattenklone kämpfen 15 Sekunden für dich.' },
   { id: 'fly', cat: 'anime', name: 'Schwebeflug', price: 1500, mana: 0, cd: .4, color: '#ffd23f', desc: 'Fliege frei durch die Luft (an/aus).' },
 ];
+POWERS.push(
+  { id: 'shield', cat: 'magic', name: 'Schutzschild', price: 900, mana: 35, cd: 14, color: '#7fd3ff', desc: '8 Sekunden lang nur ein Fünftel Schaden.' },
+  { id: 'regen', cat: 'magic', name: 'Lebensquelle', price: 700, mana: 30, cd: 12, color: '#9bff9b', desc: '10 Sekunden lang heilst du dich ständig.' },
+  { id: 'rage', cat: 'anime', name: 'Kraftrausch', price: 1100, mana: 40, cd: 18, color: '#ff4040', desc: '10 Sekunden lang +60 % Schaden mit allem.' });
+// 12 Elemente × 7 Formen = 84 weitere Kräfte
+const ELEMENTS = [
+  ['feuer', 'Feuer', '#ff6a1a', 'magic', 1], ['eis', 'Eis', '#9be7ff', 'magic', 1], ['blitz', 'Blitz', '#fff36b', 'magic', 1.3], ['wasser', 'Wasser', '#3da5ff', 'magic', 1],
+  ['erde', 'Erd', '#b08a52', 'magic', 1.2], ['gift', 'Gift', '#8fe04a', 'magic', 1.3], ['ki', 'Ki-', '#4fc3ff', 'anime', 1.4], ['schatten', 'Schatten', '#8a4fff', 'anime', 1.6],
+  ['licht', 'Licht', '#fff6c8', 'anime', 1.6], ['wind', 'Wind', '#c9fff1', 'anime', 1.2], ['drache', 'Drachen', '#ff4a2a', 'anime', 2], ['stern', 'Sternen', '#ff8cf0', 'anime', 2.2]];
+const FORMS = [
+  ['kugel', 'kugel', 180, 10, .5, 'Wirft eine explodierende Kugel aus ELEMENT.'],
+  ['salve', 'salve', 350, 18, .9, 'Fünf Geschosse aus ELEMENT gleichzeitig.'],
+  ['strahl', 'strahl', 600, 28, 1.6, 'Ein langer Strahl aus ELEMENT trifft alles in einer Linie.'],
+  ['welle', 'welle', 500, 26, 2.2, 'Eine Welle aus ELEMENT rund um dich, stößt Gegner weg.'],
+  ['regen', 'regen', 1400, 55, 7, 'Lässt ELEMENT auf dein Ziel herabregnen.'],
+  ['kette', 'kette', 800, 26, 1.4, 'Springt von Gegner zu Gegner (bis zu 5).'],
+  ['zone', 'zone', 1000, 40, 6, 'Erschafft eine Zone aus ELEMENT, die Gegner 5 Sekunden lang schädigt.']];
+for (const [eid, en, col, cat, tier] of ELEMENTS) for (const [fid, fn, price, mana, cd, desc] of FORMS) {
+  const id = eid + '-' + fid; if (id === 'ki-welle') continue;
+  POWERS.push({ id, cat, name: en.endsWith('-') ? en + fn[0].toUpperCase() + fn.slice(1) : en + fn, price: Math.round(price * tier / 50) * 50, mana, cd, color: col, desc: desc.replace('ELEMENT', en.replace('-', '').replace(/^Erd$/, 'Erde').replace(/^Drachen$/, 'Drachenfeuer').replace(/^Sternen$/, 'Sternenlicht')), gen: { el: eid, form: fid, tier }, });
+}
 const POW = Object.fromEntries(POWERS.map(p => [p.id, p]));
+const MAXLVL = 5, SLOTS = 6;
+const lvlOf = id => (S.lvl && S.lvl[id]) || 1;
+const lvlMul = id => 1 + (lvlOf(id) - 1) * .3;
+const upCost = id => Math.round(POW[id].price * .6 * lvlOf(id) / 10) * 10;
+const cdOf = id => POW[id].cd * (1 - (lvlOf(id) - 1) * .08);
+const manaOf = id => Math.round(POW[id].mana * (1 - (lvlOf(id) - 1) * .06));
 
 /* ================= Spielzustand ================= */
 const SAVE_KEY = 'japanEmpire.save.v1';
-const S = { yen: 300, powers: [], planes: [], owned: [], destroyed: [], char: 0, sel: 0, kills: 0 };
-const P = { pos: new T.Vector3(), vel: new T.Vector3(), face: 0, onGround: false, hp: 100, maxHp: 100, mana: 100, maxMana: 100, fly: false, dash: 0, punch: 0, side: 0, cast: 0, atkCd: 0, cds: {}, model: null, veh: null, dead: 0, swim: false, inv: 0, cfg: null };
+const S = { yen: 300, powers: [], equip: [], lvl: {}, planes: [], owned: [], destroyed: [], char: 0, sel: 0, kills: 0 };
+const P = { shield: 0, regen: 0, rage: 0, pos: new T.Vector3(), vel: new T.Vector3(), face: 0, onGround: false, hp: 100, maxHp: 100, mana: 100, maxMana: 100, fly: false, dash: 0, punch: 0, side: 0, cast: 0, atkCd: 0, cds: {}, model: null, veh: null, dead: 0, swim: false, inv: 0, cfg: null };
 const C = { yaw: Math.PI, pitch: .22, mode: 'tps', shake: 0, lastMouse: 0 };
 const G = { state: 'loading', ui: null, time: 0 };
 const enemies = [], projectiles = [], effects = [], clones = [];
 let selChar = 0;
 
 function loadSave() { try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); return s && s.v === 1 ? s : null; } catch (e) { return null; } }
-function snapshot() { return { v: 1, yen: S.yen, powers: S.powers, planes: S.planes, owned: S.owned, destroyed: S.destroyed, char: S.char, sel: S.sel, kills: S.kills, pos: [P.pos.x, P.pos.y, P.pos.z], hp: P.hp }; }
+function snapshot() { return { v: 1, yen: S.yen, powers: S.powers, equip: S.equip, lvl: S.lvl, planes: S.planes, owned: S.owned, destroyed: S.destroyed, char: S.char, sel: S.sel, kills: S.kills, pos: [P.pos.x, P.pos.y, P.pos.z], hp: P.hp }; }
 function save() { if (G.state !== 'play') return; try { localStorage.setItem(SAVE_KEY, JSON.stringify(snapshot())); } catch (e) { } }
 let hotData = null;
 
@@ -1377,7 +1490,7 @@ addEventListener('keydown', e => {
   if (!e.repeat) {
     if (k === 'KeyE') pressed.add('interact'); else if (k === 'KeyF') pressed.add('vehicle'); else if (k === 'KeyV') pressed.add('view');
     else if (k === 'KeyM') pressed.add('map'); else if (k === 'KeyK') pressed.add('heroes'); else if (k === 'KeyH') pressed.add('help'); else if (k === 'KeyQ') pressed.add('power');
-    else if (/^Digit[1-9]$/.test(k)) selectPower(+k.slice(5) - 1);
+    else if (/^Digit[1-6]$/.test(k)) selectPower(+k.slice(5) - 1);
   }
   keys[k] = true;
 });
@@ -1389,8 +1502,7 @@ canvas.addEventListener('mousedown', e => {
   audio();
   if (!locked && !isTouch) {
     try { const r = canvas.requestPointerLock(); if (r && r.catch) r.catch(() => { }); } catch (err) { }
-    dragLook = true; justLocked = true; setTimeout(() => justLocked = false, 120);
-    if (e.button === 0) return;
+    dragLook = true;
   }
   if (e.button === 0) { pressed.add('attack'); inp.attackHeld = true; }
   if (e.button === 2) pressed.add('power');
@@ -1405,7 +1517,7 @@ addEventListener('mousemove', e => {
   if (G.state !== 'play' || G.ui) return;
   if (locked || dragLook) { inp.lx += e.movementX || 0; inp.ly += e.movementY || 0; C.lastMouse = G.time; }
 });
-addEventListener('wheel', e => { if (G.state === 'play' && !G.ui && S.powers.length) selectPower((S.sel + (e.deltaY > 0 ? 1 : -1) + S.powers.length) % S.powers.length); }, { passive: true });
+addEventListener('wheel', e => { if (G.state === 'play' && !G.ui && S.equip.length) selectPower((S.sel + (e.deltaY > 0 ? 1 : -1) + S.equip.length) % S.equip.length); }, { passive: true });
 
 // Touch
 const joy = $('joy'), knob = $('knob');
@@ -1446,7 +1558,7 @@ function readInput() {
 }
 
 /* ================= Spieler & Kamera ================= */
-function stats() { const s = CHARS[S.char].stats; return { spd: 1 + (s[0] - 3) * .07, str: 1 + (s[1] - 3) * .15, mag: 1 + (s[2] - 3) * .15 }; }
+function stats() { const s = CHARS[S.char].stats, r = P.rage > 0 ? 1.6 : 1; return { spd: 1 + (s[0] - 3) * .07, str: (1 + (s[1] - 3) * .15) * r, mag: (1 + (s[2] - 3) * .15) * r }; }
 function spawnPlayerModel() {
   if (P.model) scene.remove(P.model.root);
   P.cfg = CHARS[S.char];
@@ -1522,6 +1634,10 @@ function updatePlayer(dt) {
   P.mana = Math.min(P.maxMana, P.mana + dt * 7 * st.mag);
   if (P.hp < P.maxHp) P.hp = Math.min(P.maxHp, P.hp + dt * 1.5);
   P.inv = Math.max(0, P.inv - dt);
+  P.shield = Math.max(0, P.shield - dt); P.rage = Math.max(0, P.rage - dt);
+  if (P.regen > 0) { P.regen -= dt; P.hp = Math.min(P.maxHp, P.hp + 9 * dt); if (Math.random() < .3) particles.emit(_v2.copy(P.pos).setY(P.pos.y + 1), 1, '#9bff9b', { speed: 1, up: 2, size: .8, life: .7, spread: 1 }); }
+  if (P.shield > 0) particles.emit(_v2.copy(P.pos).setY(P.pos.y + 1 + (Math.random() - .5) * 2).add(_v3.set(Math.sin(G.time * 9) * 1.1, 0, Math.cos(G.time * 9) * 1.1)), 1, '#7fd3ff', { speed: .2, size: 1, life: .4 });
+  if (P.rage > 0 && Math.random() < .4) particles.emit(_v2.copy(P.pos).setY(P.pos.y + .3), 1, '#ff4040', { speed: 1, up: 4, size: 1, life: .5, spread: .8 });
   P.atkCd = Math.max(0, P.atkCd - dt);
   // Angriff
   if (pressed.has('attack') || (inp.attackHeld && P.atkCd <= 0)) doPunch(st);
@@ -1561,19 +1677,24 @@ function openHeroes() {
   box.querySelectorAll('.ch').forEach(el => { el.classList.toggle('on', +el.dataset.i === S.char); el.onclick = () => { closeUI(); switchChar(+el.dataset.i); }; });
   openUI('heroes');
 }
-function selectPower(i) { if (i < S.powers.length) { S.sel = i; renderHotbar(); } }
+function selectPower(i) { if (i < S.equip.length) { S.sel = i; renderHotbar(); } }
 
 function usePower() {
-  const id = S.powers[S.sel]; if (!id) { msg('Kaufe Kräfte in einem Tempel-Shop!'); return; }
-  const pw = POW[id], st = stats();
+  const id = S.equip[S.sel]; if (!id) { msg('Kaufe und rüste Kräfte im Tempel-Shop aus!'); return; }
+  const pw = POW[id], st0 = stats(), L = lvlMul(id), st = { spd: st0.spd, str: st0.str * L, mag: st0.mag * L };
   if ((P.cds[id] || 0) > 0) return;
-  if (P.mana < pw.mana) { msg('Nicht genug Mana'); return; }
-  P.mana -= pw.mana; P.cds[id] = pw.cd;
+  const mana = manaOf(id);
+  if (P.mana < mana) { msg('Nicht genug Mana'); return; }
+  P.mana -= mana; P.cds[id] = cdOf(id);
   const o = handOrigin();
+  if (pw.gen) { castGen(pw, o, st); return; }
+  if (id === 'shield') { P.shield = 8; msg('Schutzschild aktiv!'); sfx('heal'); return; }
+  if (id === 'regen') { P.regen = 10; sfx('heal'); return; }
+  if (id === 'rage') { P.rage = 10; msg('Kraftrausch!'); sfx('boom'); return; }
   if (id === 'fire') { P.cast = 1; spawnProj('fire', o, aimDirFrom(o), 'p', 34 * st.mag); sfx('fire'); }
   else if (id === 'ice') { P.cast = 1; spawnProj('ice', o, aimDirFrom(o), 'p', 30 * st.mag); sfx('zap'); }
-  else if (id === 'heal') { P.hp = Math.min(P.maxHp, P.hp + 60); particles.emit(_v.copy(P.pos).setY(P.pos.y + 1), 60, '#62f08b', { speed: 3, up: 3, size: 1, life: 1.1, spread: 1.4 }); sfx('heal'); }
-  else if (id === 'bolt') { P.cast = 1; chainLightning(o, st); }
+  else if (id === 'heal') { P.hp = Math.min(P.maxHp, P.hp + 60 * L); particles.emit(_v.copy(P.pos).setY(P.pos.y + 1), 60, '#62f08b', { speed: 3, up: 3, size: 1, life: 1.1, spread: 1.4 }); sfx('heal'); }
+  else if (id === 'bolt') { P.cast = 1; chainLightning(o, 45 * st.mag, '#fff36b'); }
   else if (id === 'tele') {
     const d = camDir(_v2).setY(0).normalize(); const from = P.pos.clone();
     particles.emit(_v.copy(from).setY(from.y + 1), 50, '#c77dff', { speed: 5, size: 1.2, life: .6 });
@@ -1586,9 +1707,9 @@ function usePower() {
     sfx('fire');
   }
   else if (id === 'leap') { P.vel.y = 34; P.onGround = false; particles.emit(P.pos, 30, '#9be15d', { speed: 7, size: 1.2, life: .6 }); sfx('jump'); }
-  else if (id === 'dash') { P.dash = 8; msg('Sturmschritt!'); sfx('zap'); }
-  else if (id === 'ki') { P.cast = 1.0; kiBeam(o, aimDirFrom(o), st); }
-  else if (id === 'fist') { P.punch = 1; shockwave(P.pos.clone(), st); }
+  else if (id === 'dash') { P.dash = 7 + lvlOf(id); msg('Sturmschritt!'); sfx('zap'); }
+  else if (id === 'ki') { P.cast = 1.0; kiBeam(o, aimDirFrom(o), 85 * st.mag, '#4fc3ff'); }
+  else if (id === 'fist') { P.punch = 1; shockwave(P.pos.clone(), 60 * st.str, '#ffb300', 16); }
   else if (id === 'clone') { spawnClones(); }
   else if (id === 'fly') { P.fly = !P.fly; if (P.fly) { P.vel.y = 8; msg('Schwebeflug an – Leertaste hoch, C runter'); } else msg('Schwebeflug aus'); }
 }
@@ -1598,35 +1719,36 @@ const projMats = {};
 const projMat = c => projMats[c] || (projMats[c] = new T.MeshBasicMaterial({ color: c }));
 const glowMat = c => projMats['g' + c] || (projMats['g' + c] = new T.MeshBasicMaterial({ color: c, transparent: true, opacity: .45, blending: T.AdditiveBlending, depthWrite: false }));
 const shurikenGeo = new PB().box('#9aa3ad', 0, 0, 0, .7, .05, .14).box('#9aa3ad', 0, 0, 0, .14, .05, .7).geo();
-function spawnProj(kind, origin, dir, owner, dmg) {
-  const def = { fire: [55, '#ff6a1a', .45, 4.5], ice: [80, '#bff1ff', .3, 0], shuriken: [38, '#cccccc', .3, 0], rocket: [160, '#ffaa33', .35, 9], meteor: [95, '#ff3b1f', 1.1, 8] }[kind];
+function spawnProj(kind, origin, dir, owner, dmg, opt) {
+  const def = opt ? [opt.speed, opt.color, opt.size, opt.boom] : { fire: [55, '#ff6a1a', .45, 4.5], ice: [80, '#bff1ff', .3, 0], shuriken: [38, '#cccccc', .3, 0], rocket: [160, '#ffaa33', .35, 9], meteor: [95, '#ff3b1f', 1.1, 8] }[kind];
   let mesh;
   if (kind === 'shuriken') mesh = new T.Mesh(shurikenGeo, VCOL);
   else { mesh = new T.Mesh(GEO.sphL, projMat(def[1])); mesh.scale.setScalar(def[2]); const gl = new T.Mesh(GEO.sphL, glowMat(def[1])); gl.scale.setScalar(2.2); mesh.add(gl); }
   if (kind === 'ice') mesh.scale.set(.2, .2, 1.2);
   mesh.position.copy(origin); mesh.lookAt(_v.copy(origin).add(dir)); scene.add(mesh);
-  projectiles.push({ kind, mesh, p: origin.clone(), v: dir.clone().multiplyScalar(def[0]), owner, dmg, color: def[1], r: def[2] + .6, boom: def[3], life: 4 });
+  projectiles.push({ kind, mesh, p: origin.clone(), v: dir.clone().multiplyScalar(def[0]), owner, dmg, color: def[1], r: def[2] + .6, boom: def[3], life: 4, slow: kind === 'ice' || (opt && opt.slow) });
 }
 function updateProjectiles(dt) {
   for (let i = projectiles.length - 1; i >= 0; i--) {
     const pr = projectiles[i]; pr.life -= dt;
     pr.p.addScaledVector(pr.v, dt); pr.mesh.position.copy(pr.p);
     if (pr.kind === 'shuriken') pr.mesh.rotation.y += dt * 25;
-    else particles.emit(pr.p, pr.kind === 'meteor' ? 4 : 1, pr.color, { speed: 1, size: pr.kind === 'meteor' ? 3 : 1.1, life: .35, spread: .3 });
+    else particles.emit(pr.p, pr.r > 1.3 ? 4 : 1, pr.color, { speed: 1, size: pr.r > 1.3 ? 3 : 1.1, life: .35, spread: .3 });
     let hit = pr.life <= 0 || pr.p.y < Math.max(groundAt(pr.p.x, pr.p.z), -0.5);
     if (!hit && pr.owner === 'p') {
-      for (const e of enemies) if (!e.dead && _v.copy(e.pos).setY(e.pos.y + 1 * e.scale).distanceTo(pr.p) < pr.r + .5 * e.scale) { hitEnemy(e, pr.dmg, pr.v.clone().normalize()); if (pr.kind === 'ice') e.slow = 3; hit = true; break; }
+      for (const e of enemies) if (!e.dead && _v.copy(e.pos).setY(e.pos.y + 1 * e.scale).distanceTo(pr.p) < pr.r + .5 * e.scale) { hitEnemy(e, pr.dmg, pr.v.clone().normalize()); if (pr.slow) e.slow = 3; hit = true; break; }
       if (!hit) for (const t of etemples) if (t.alive && Math.hypot(t.x - pr.p.x, t.z - pr.p.z) < 10 && pr.p.y < t.y + 14) { hitTemple(t, pr.dmg); hit = true; break; }
     }
     if (!hit && pr.owner === 'e' && !P.veh && _v.copy(P.pos).setY(P.pos.y + 1).distanceTo(pr.p) < pr.r + .4) { hurtPlayer(pr.dmg); hit = true; }
     if (hit) {
-      if (pr.boom) explode(pr.p, pr.boom, pr.dmg * .6, pr.color);
+      if (pr.boom) explode(pr.p, pr.boom, pr.dmg * .6, pr.color, pr.owner);
       else particles.emit(pr.p, 12, pr.color, { speed: 5, size: .8, life: .4 });
       scene.remove(pr.mesh); projectiles.splice(i, 1);
     }
   }
 }
-function explode(p, radius, dmg, color = '#ff8a2a') {
+function explode(p, radius, dmg, color = '#ff8a2a', owner = 'p') {
+  if (owner === 'e') { particles.emit(p, 40, color, { speed: radius * 2, size: 2, life: .6 }); sfx('boom'); if (P.pos.distanceTo(p) < radius) hurtPlayer(dmg * .5); return; }
   particles.emit(p, 70, color, { speed: radius * 2.2, size: 2.4, life: .8, up: 2 });
   particles.emit(p, 40, '#5a5a5a', { speed: radius, size: 3, life: 1.3, up: 3, grav: -1 });
   sfx('boom');
@@ -1636,44 +1758,70 @@ function explode(p, radius, dmg, color = '#ff8a2a') {
 }
 function addEffect(mesh, life, upd) { scene.add(mesh); effects.push({ mesh, life, max: life, upd }); }
 function updateEffects(dt) { for (let i = effects.length - 1; i >= 0; i--) { const f = effects[i]; f.life -= dt; f.upd && f.upd(f, 1 - f.life / f.max); if (f.life <= 0) { scene.remove(f.mesh); f.mesh.geometry !== GEO.cyl && f.mesh.geometry.dispose && f.mesh.geometry.dispose(); effects.splice(i, 1); } } }
-function kiBeam(o, dir, st) {
+function castGen(pw, o, st) {
+  const c = pw.color, m = st.mag * pw.gen.tier, el = pw.gen.el, slow = el === 'eis' || el === 'wasser';
+  P.cast = 1;
+  switch (pw.gen.form) {
+    case 'kugel': spawnProj('orb', o, aimDirFrom(o), 'p', 30 * m, { color: c, speed: 65, size: .45, boom: 4, slow }); sfx('fire'); break;
+    case 'salve': { const d = aimDirFrom(o); for (let k = -2; k <= 2; k++) spawnProj('orb', o, d.clone().applyAxisAngle(_v2.set(0, 1, 0), k * .12), 'p', 15 * m, { color: c, speed: 70, size: .3, boom: 2, slow }); sfx('zap'); break; }
+    case 'strahl': kiBeam(o, aimDirFrom(o), 65 * m, c); break;
+    case 'welle': P.punch = 1; shockwave(P.pos.clone(), 50 * m, c, 15, slow); break;
+    case 'regen': { const tgt = aimPoint(260); for (let i = 0; i < 12; i++) setTimeout(() => { const q = tgt.clone().add(_v.set((rand() - .5) * 24, 0, (rand() - .5) * 24)); const from = q.clone().add(_v2.set(-15, 80, -8)); spawnProj('orb', from, q.clone().sub(from).normalize(), 'p', 40 * m, { color: c, speed: 95, size: .9, boom: 6, slow }); }, i * 130); sfx('fire'); break; }
+    case 'kette': chainLightning(o, 42 * m, c, slow); break;
+    case 'zone': damageZone(aimPoint(120), 15 * m, c, slow); break;
+  }
+}
+function damageZone(p, dmg, color, slow) {
+  sfx('zap');
+  const ring = new T.Mesh(new T.CircleGeometry(8, 40), new T.MeshBasicMaterial({ color, transparent: true, opacity: .35, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide }));
+  ring.rotation.x = -Math.PI / 2; ring.position.copy(p).setY(groundAt(p.x, p.z) + .25);
+  let tick = 0;
+  addEffect(ring, 5, (f, t) => {
+    ring.material.opacity = .35 * (1 - t * .6) * (.8 + Math.sin(G.time * 8) * .2);
+    particles.emit(_v.set(p.x + (rand() - .5) * 14, ring.position.y + .3, p.z + (rand() - .5) * 14), 2, color, { speed: 1, up: 3, size: 1.2, life: .8 });
+    tick -= 1 / 60; if (tick > 0) return; tick = .5;
+    for (const e of enemies) if (!e.dead && Math.hypot(e.pos.x - p.x, e.pos.z - p.z) < 8) { hitEnemy(e, dmg, null); if (slow) e.slow = 2; }
+    for (const t2 of etemples) if (t2.alive && Math.hypot(t2.x - p.x, t2.z - p.z) < 16) hitTemple(t2, dmg * .8);
+  });
+}
+function kiBeam(o, dir, dmg, color = '#4fc3ff') {
   sfx('beam');
   const len = 90, end = o.clone().addScaledVector(dir, len);
   const g = new T.CylinderGeometry(1, 1, 1, 16, 1, true); g.rotateX(Math.PI / 2); g.translate(0, 0, .5);
   const core = new T.Mesh(g, new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, depthWrite: false }));
-  const outer = new T.Mesh(g, new T.MeshBasicMaterial({ color: 0x4fc3ff, transparent: true, opacity: .55, blending: T.AdditiveBlending, depthWrite: false }));
+  const outer = new T.Mesh(g, new T.MeshBasicMaterial({ color, transparent: true, opacity: .55, blending: T.AdditiveBlending, depthWrite: false }));
   core.add(outer); outer.scale.set(2.4, 2.4, 1);
   core.position.copy(o); core.lookAt(end); core.scale.set(.5, .5, len);
   addEffect(core, .7, (f, t) => { const s = .5 + Math.sin(t * Math.PI) * .6; core.scale.set(s, s, len); core.material.opacity = 1 - t; outer.material.opacity = .55 * (1 - t); core.position.copy(handOrigin()); });
-  particles.emit(o, 40, '#4fc3ff', { speed: 8, size: 1.5, life: .5 });
+  particles.emit(o, 40, color, { speed: 8, size: 1.5, life: .5 });
   const seg = new T.Line3(o, end), cp = new T.Vector3();
-  for (const e of enemies) if (!e.dead) { seg.closestPointToPoint(_v.copy(e.pos).setY(e.pos.y + 1), true, cp); if (cp.distanceTo(_v) < 2.6 * e.scale) hitEnemy(e, 85 * st.mag, dir); }
-  for (const t of etemples) if (t.alive) { seg.closestPointToPoint(_v.set(t.x, t.y + 5, t.z), true, cp); if (cp.distanceTo(_v) < 10) { hitTemple(t, 120 * st.mag); particles.emit(cp, 40, '#4fc3ff', { speed: 10, size: 2, life: .6 }); } }
+  for (const e of enemies) if (!e.dead) { seg.closestPointToPoint(_v.copy(e.pos).setY(e.pos.y + 1), true, cp); if (cp.distanceTo(_v) < 2.6 * e.scale) hitEnemy(e, dmg, dir); }
+  for (const t of etemples) if (t.alive) { seg.closestPointToPoint(_v.set(t.x, t.y + 5, t.z), true, cp); if (cp.distanceTo(_v) < 10) { hitTemple(t, dmg * 1.4); particles.emit(cp, 40, color, { speed: 10, size: 2, life: .6 }); } }
   C.shake = .35;
 }
-function chainLightning(o, st) {
+function chainLightning(o, dmg, color, slow) {
   sfx('zap');
   const pts = [o.clone()], hitSet = new Set(); let cur = o.clone();
   for (let k = 0; k < 5; k++) {
     let best = null, bd = k === 0 ? 45 : 22;
     for (const e of enemies) if (!e.dead && !hitSet.has(e)) { const d = e.pos.distanceTo(cur); if (d < bd) { bd = d; best = e; } }
-    if (!best) break; hitSet.add(best); cur = best.pos.clone().setY(best.pos.y + 1.1 * best.scale); pts.push(cur.clone()); hitEnemy(best, 45 * st.mag, null);
+    if (!best) break; hitSet.add(best); cur = best.pos.clone().setY(best.pos.y + 1.1 * best.scale); pts.push(cur.clone()); hitEnemy(best, dmg, null); if (slow) best.slow = 2;
   }
-  if (pts.length === 1) { const t = aimPoint(60); pts.push(t); for (const et of etemples) if (et.alive && Math.hypot(et.x - t.x, et.z - t.z) < 12) hitTemple(et, 60 * st.mag); }
+  if (pts.length === 1) { const t = aimPoint(60); pts.push(t); for (const et of etemples) if (et.alive && Math.hypot(et.x - t.x, et.z - t.z) < 12) hitTemple(et, dmg * 1.3); }
   const zz = [];
   for (let i = 0; i < pts.length - 1; i++) { const a = pts[i], b = pts[i + 1]; for (let s = 0; s <= 6; s++) { const p = a.clone().lerp(b, s / 6); if (s && s < 6) p.add(_v.set(rand() - .5, rand() - .5, rand() - .5).multiplyScalar(1.6)); zz.push(p); } }
-  const line = new T.Line(new T.BufferGeometry().setFromPoints(zz), new T.LineBasicMaterial({ color: 0xfff36b, transparent: true }));
+  const line = new T.Line(new T.BufferGeometry().setFromPoints(zz), new T.LineBasicMaterial({ color, transparent: true }));
   addEffect(line, .3, (f, t) => { line.material.opacity = 1 - t; });
-  for (const p of pts) particles.emit(p, 14, '#fff36b', { speed: 6, size: 1, life: .4 });
+  for (const p of pts) particles.emit(p, 14, color, { speed: 6, size: 1, life: .4 });
 }
-function shockwave(p, st) {
+function shockwave(p, dmg, color, R, slow) {
   sfx('boom'); C.shake = .5;
-  const ring = new T.Mesh(new T.RingGeometry(.8, 1.4, 48), new T.MeshBasicMaterial({ color: 0xffb300, transparent: true, side: T.DoubleSide, blending: T.AdditiveBlending, depthWrite: false }));
+  const ring = new T.Mesh(new T.RingGeometry(.8, 1.4, 48), new T.MeshBasicMaterial({ color, transparent: true, side: T.DoubleSide, blending: T.AdditiveBlending, depthWrite: false }));
   ring.rotation.x = -Math.PI / 2; ring.position.copy(p).setY(p.y + .3);
-  addEffect(ring, .6, (f, t) => { const s = 1 + t * 14; ring.scale.set(s, s, s); ring.material.opacity = 1 - t; });
-  particles.emit(_v.copy(p).setY(p.y + .5), 60, '#ffb300', { speed: 14, size: 1.6, life: .5 });
-  for (const e of enemies) if (!e.dead) { const d = e.pos.distanceTo(p); if (d < 16) { const kb = _v2.copy(e.pos).sub(p).setY(0).normalize(); hitEnemy(e, 60 * st.str * (1 - d / 24), kb); e.vel.addScaledVector(kb, 18); e.vel.y = 9; } }
-  for (const t of etemples) if (t.alive && Math.hypot(t.x - p.x, t.z - p.z) < 20) hitTemple(t, 70 * st.str);
+  addEffect(ring, .6, (f, t) => { const s = 1 + t * (R - 2); ring.scale.set(s, s, s); ring.material.opacity = 1 - t; });
+  particles.emit(_v.copy(p).setY(p.y + .5), 60, color, { speed: 14, size: 1.6, life: .5 });
+  for (const e of enemies) if (!e.dead) { const d = e.pos.distanceTo(p); if (d < R) { const kb = _v2.copy(e.pos).sub(p).setY(0).normalize(); hitEnemy(e, dmg * (1 - d / (R * 1.5)), kb); if (slow) e.slow = 2; e.vel.addScaledVector(kb, 18); e.vel.y = 9; } }
+  for (const t of etemples) if (t.alive && Math.hypot(t.x - p.x, t.z - p.z) < R + 4) hitTemple(t, dmg * 1.2);
 }
 function spawnClones() {
   for (let i = 0; i < 3; i++) {
@@ -1724,7 +1872,7 @@ function hitEnemy(e, dmg, dir) {
   particles.emit(_v.copy(e.pos).setY(e.pos.y + 1.1 * e.scale), 8, '#ff3b3b', { speed: 4, size: .7, life: .35 });
   if (e.hp <= 0) {
     e.dead = 2.2; S.kills++;
-    dropCoins(e.pos.x, e.pos.y, e.pos.z, e.ninja ? 30 : 55);
+    if (!e.duel) dropCoins(e.pos.x, e.pos.y, e.pos.z, e.ninja ? 30 : 55);
     e.bar.visible = false;
   }
 }
@@ -1766,9 +1914,12 @@ function updateEnemies(dt) {
     if (chase) {
       want = Math.atan2(dx, dz);
       if (d > reach) sp = (e.ninja ? 9 : 6.5) * (e.slow ? .4 : 1);
-      if (e.ninja && d > 10 && d < 38) { e.throwT -= dt; if (e.throwT <= 0) { e.throwT = 2.2 + rand() * 1.5; e.punch = 1; const o = e.pos.clone().setY(e.pos.y + 1.3); spawnProj('shuriken', o, _v.copy(tx).setY(tx.y + 1).sub(o).normalize(), 'e', 7); } }
+      if (e.duel && d > 5) { e.throwT -= dt; if (e.throwT <= 0) { e.throwT = e.duel.fire * (.7 + rand() * .6); e.punch = 1; const o = e.pos.clone().setY(e.pos.y + 1.3); spawnProj('fire', o, _v.copy(tx).setY(tx.y + 1).sub(o).normalize(), 'e', e.duel.dmg); } }
+      else if (e.ninja && d > 10 && d < 38) { e.throwT -= dt; if (e.throwT <= 0) { e.throwT = 2.2 + rand() * 1.5; e.punch = 1; const o = e.pos.clone().setY(e.pos.y + 1.3); spawnProj('shuriken', o, _v.copy(tx).setY(tx.y + 1).sub(o).normalize(), 'e', 7); } }
       e.atk -= dt;
-      if (d <= reach + .3 && e.atk <= 0) { e.atk = e.ninja ? .8 : 1.3; e.punch = 1; e.side ^= 1; setTimeout(() => { if (!e.dead && e.pos.distanceTo(P.pos) < reach + 1.2) hurtPlayer(e.ninja ? 8 : 16); }, 180); }
+      if (d <= reach + .3 && e.atk <= 0) { e.atk = e.duel ? .6 : e.ninja ? .8 : 1.3; e.punch = 1; e.side ^= 1; setTimeout(() => { if (!e.dead && e.pos.distanceTo(P.pos) < reach + 1.2) hurtPlayer(e.duel ? e.duel.dmg : e.ninja ? 8 : 16); }, 180); }
+      if (e.duel && d > reach) sp = e.duel.spd * (e.slow ? .5 : 1);
+      if (e.duel && e.onG && rand() < dt * .35) { e.vel.y = 11; }
     } else {
       if (!e.wander || rand() < dt * .2) { const a = rand() * TAU; e.wander = [e.temple.x + Math.sin(a) * 25, e.temple.z + Math.cos(a) * 25]; }
       const wx = e.wander[0] - e.pos.x, wz = e.wander[1] - e.pos.z; if (Math.hypot(wx, wz) > 2) { want = Math.atan2(wx, wz); sp = 2; }
@@ -1778,7 +1929,8 @@ function updateEnemies(dt) {
     e.vel.y -= 30 * dt;
     e.pos.addScaledVector(e.vel, dt);
     let g = groundAt(e.pos.x, e.pos.z); g = collide(e.pos, .5 * e.scale, g);
-    if (e.pos.y < g) { e.pos.y = g; e.vel.y = 0; }
+    e.onG = false; if (e.pos.y < g) { e.pos.y = g; e.vel.y = 0; e.onG = true; }
+    if (e.duel) { const ax = e.pos.x - e.temple.x, az = e.pos.z - e.temple.z, l = Math.hypot(ax, az); if (l > 16) { e.pos.x = e.temple.x + ax / l * 16; e.pos.z = e.temple.z + az / l * 16; } }
     if (g < -.8) { e.pos.y = Math.max(e.pos.y, -.9); }
     e.punch = Math.max(0, e.punch - dt * 2.8);
     e.h.root.position.copy(e.pos); e.h.root.rotation.y = e.face;
@@ -1792,8 +1944,9 @@ function updateEnemies(dt) {
 function removeEnemy(e) { scene.remove(e.h.root); scene.remove(e.bar); const i = enemies.indexOf(e); if (i >= 0) enemies.splice(i, 1); }
 function hurtPlayer(d) {
   if (P.inv > 0 || P.dead > 0 || P.veh) return;
-  P.hp -= d; P.inv = .25; sfx('hurt');
+  P.hp -= d * (P.shield > 0 ? .2 : 1); P.inv = .25; sfx('hurt');
   const fl = $('flash'); fl.style.opacity = 1; setTimeout(() => fl.style.opacity = 0, 160);
+  if (P.hp <= 0 && duel) { endDuel(false, 'Duell verloren! Übe weiter und versuch es nochmal.'); return; }
   if (P.hp <= 0) { P.hp = 0; P.dead = 3; P.fly = false; const loss = Math.floor(S.yen * .1); S.yen -= loss; msg('Besiegt! Du verlierst ¥' + loss, true); }
 }
 
@@ -1923,6 +2076,7 @@ function findInteract() {
     for (const t of temples) consider(t.front, 9, (t.kind === 'owned' ? 'Dein Tempel – Shop öffnen' : 'Tempel-Shop öffnen'), () => openShop(t));
     for (const p of plots) if (!p.owned) consider(p, 13, 'Grundstück kaufen (¥' + p.price + ')', () => buyPlot(p));
     for (const a of airports) consider(a.front, 12, 'Flughafen-Schalter', () => openAirport(a));
+    if (!duel) for (const a of arenas) consider(a.front, 10, 'Duell starten', () => openDuel(a));
   }
   return best;
 }
@@ -1959,14 +2113,29 @@ function closeUI() {
 document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); closeUI(); }));
 $('pause').addEventListener('click', e => { if (e.target.id === 'tomenu') return; closeUI(); if (!isTouch) { try { const r = canvas.requestPointerLock(); if (r && r.catch) r.catch(() => { }); } catch (err) { } } });
 $('tomenu').addEventListener('click', e => { e.stopPropagation(); save(); closeUI(); toMenu(); });
-let shopTab = 'magic', shopTemple = null;
+let shopTab = 'mine', shopTemple = null;
 function openShop(t) { shopTemple = t; $('shopt').textContent = t.name; renderShop(); openUI('shop'); }
 function renderShop() {
   $('shopy').textContent = '¥ ' + S.yen;
-  const tabs = [['magic', 'Zauberkräfte'], ['anime', 'Anime-Kräfte'], ['plane', 'Flugzeuge']];
+  const tabs = [['mine', 'Meine Kräfte (' + S.powers.length + ')'], ['magic', 'Zauberkräfte'], ['anime', 'Anime-Kräfte'], ['plane', 'Flugzeuge']];
   $('tabs').innerHTML = tabs.map(([id, n]) => `<button data-t="${id}" class="${id === shopTab ? 'on' : ''}">${n}</button>`).join('');
   $('tabs').querySelectorAll('button').forEach(b => b.onclick = () => { shopTab = b.dataset.t; renderShop(); });
   let items;
+  if (shopTab !== 'plane') {
+    const list = shopTab === 'mine' ? S.powers.map(id => POW[id]) : POWERS.filter(p => p.cat === shopTab);
+    const head = shopTab === 'mine' ? `<p style="grid-column:1/-1;margin:0;opacity:.85">Ausgerüstet: ${S.equip.length}/${SLOTS} Plätze (Tasten 1–${SLOTS}). Jede Kraft kann bis Stufe ${MAXLVL} verbessert werden.</p>` + (S.powers.length ? '' : '<p style="grid-column:1/-1">Du hast noch keine Kräfte. Kaufe welche unter Zauberkräfte oder Anime-Kräfte.</p>') : `<p style="grid-column:1/-1;margin:0;opacity:.85">${list.length} Kräfte. Gekaufte Kräfte kannst du verbessern und ausrüsten.</p>`;
+    $('items').innerHTML = head + list.map(pw => {
+      const own = S.powers.includes(pw.id), lv = lvlOf(pw.id), eq = S.equip.includes(pw.id), cost = upCost(pw.id);
+      const stars = own ? `<div class="p">Stufe ${lv}/${MAXLVL} · Mana ${manaOf(pw.id)} · ${cdOf(pw.id).toFixed(1)} s</div>` : `<div class="p">¥ ${pw.price}</div>`;
+      const btns = own ? `<div style="display:flex;gap:6px"><button data-eq="${pw.id}" style="flex:1;font-size:13px;padding:8px 4px;background:${eq ? '#2f6d3a' : '#33293b'}">${eq ? '✓ Aktiv' : 'Ausrüsten'}</button>${lv < MAXLVL ? `<button data-up="${pw.id}" style="flex:1;font-size:13px;padding:8px 4px" ${S.yen < cost ? 'disabled' : ''}>Stufe ${lv + 1}: ¥${cost}</button>` : '<button disabled style="flex:1">Max</button>'}</div>`
+        : `<button data-id="${pw.id}" ${S.yen < pw.price ? 'disabled' : ''}>${S.yen < pw.price ? 'Zu teuer' : 'Kaufen'}</button>`;
+      return `<div class="item"><div class="t"><i style="background:${pw.color}"></i>${pw.name}</div><p>${pw.desc}</p>${stars}${btns}</div>`;
+    }).join('');
+    $('items').querySelectorAll('button[data-id]').forEach(b => b.onclick = () => buy(b.dataset.id));
+    $('items').querySelectorAll('button[data-up]').forEach(b => b.onclick = () => upgrade(b.dataset.up));
+    $('items').querySelectorAll('button[data-eq]').forEach(b => b.onclick = () => toggleEquip(b.dataset.eq));
+    return;
+  }
   if (shopTab === 'plane') items = Object.entries(PLANE_INFO).map(([id, p]) => ({ id, name: p.name, price: p.price, desc: p.desc, color: p.color, own: S.planes.includes(id) }));
   else items = POWERS.filter(p => p.cat === shopTab).map(p => ({ id: p.id, name: p.name, price: p.price, desc: p.desc + (p.mana ? ` Mana: ${p.mana}.` : ''), color: p.color, own: S.powers.includes(p.id) }));
   $('items').innerHTML = items.map(it => `<div class="item"><div class="t"><i style="background:${it.color}"></i>${it.name}</div><p>${it.desc}</p><div class="p">¥ ${it.price}</div><button data-id="${it.id}" class="${it.own ? 'own' : ''}" ${it.own || S.yen < it.price ? 'disabled' : ''}>${it.own ? 'Gekauft' : S.yen < it.price ? 'Zu teuer' : 'Kaufen'}</button></div>`).join('');
@@ -1978,10 +2147,24 @@ function buy(id) {
     S.yen -= p.price; S.planes.push(id); msg(p.name + ' gekauft! Hole es an einem Flughafen ab.', true);
   } else {
     const p = POW[id]; if (S.yen < p.price || S.powers.includes(id)) return;
-    S.yen -= p.price; S.powers.push(id); S.sel = S.powers.length - 1; msg(p.name + ' gelernt! Taste ' + S.powers.length + ' oder Rechtsklick/Q', true);
+    S.yen -= p.price; S.powers.push(id);
+    if (S.equip.length < SLOTS) { S.equip.push(id); S.sel = S.equip.length - 1; msg(p.name + ' gelernt und ausgerüstet! Taste ' + S.equip.length, true); }
+    else msg(p.name + ' gelernt! Unter „Meine Kräfte“ ausrüsten.', true);
     renderHotbar();
   }
   sfx('buy'); renderShop(); save();
+}
+function upgrade(id) {
+  const c = upCost(id); if (S.yen < c || lvlOf(id) >= MAXLVL) return;
+  S.yen -= c; S.lvl[id] = lvlOf(id) + 1; sfx('buy'); msg(POW[id].name + ' ist jetzt Stufe ' + S.lvl[id] + '!', true);
+  renderShop(); renderHotbar(); save();
+}
+function toggleEquip(id) {
+  const i = S.equip.indexOf(id);
+  if (i >= 0) { S.equip.splice(i, 1); if (S.sel >= S.equip.length) S.sel = Math.max(0, S.equip.length - 1); }
+  else if (S.equip.length >= SLOTS) { msg('Alle ' + SLOTS + ' Plätze belegt. Lege zuerst eine Kraft ab.'); return; }
+  else S.equip.push(id);
+  renderShop(); renderHotbar(); save();
 }
 function openAirport(a) {
   $('airt').textContent = a.name; $('airy').textContent = '¥ ' + S.yen;
@@ -1997,8 +2180,8 @@ function openAirport(a) {
 }
 function renderHotbar() {
   const hb = $('hotbar');
-  if (!S.powers.length) { hb.innerHTML = '<div class="slot" style="width:auto;padding:0 12px;font-size:12px">Kräfte gibt es im Tempel-Shop</div>'; return; }
-  hb.innerHTML = S.powers.map((id, i) => `<div class="slot ${i === S.sel ? 'on' : ''}" data-i="${i}"><b>${i + 1}</b><div><div class="dot" style="background:${POW[id].color}"></div>${POW[id].name}</div><u></u></div>`).join('');
+  if (!S.equip.length) { hb.innerHTML = '<div class="slot" style="width:auto;padding:0 12px;font-size:12px">Kräfte gibt es im Tempel-Shop</div>'; return; }
+  hb.innerHTML = S.equip.map((id, i) => `<div class="slot ${i === S.sel ? 'on' : ''}" data-i="${i}"><b>${i + 1}</b><div><div class="dot" style="background:${POW[id].color}"></div>${POW[id].name}<br><small style="color:#f5c24c">Stufe ${lvlOf(id)}</small></div><u></u></div>`).join('');
   hb.querySelectorAll('.slot').forEach(s => s.addEventListener('pointerdown', e => { e.stopPropagation(); selectPower(+s.dataset.i); if (isTouch) pressed.add('power'); }));
 }
 let lastHud = '';
@@ -2010,9 +2193,9 @@ function updateHUD() {
   }
   // Cooldowns
   const slots = $('hotbar').querySelectorAll('.slot u');
-  S.powers.forEach((id, i) => { if (slots[i]) slots[i].style.height = clamp((P.cds[id] || 0) / POW[id].cd, 0, 1) * 100 + '%'; });
+  S.equip.forEach((id, i) => { if (slots[i]) slots[i].style.height = clamp((P.cds[id] || 0) / cdOf(id), 0, 1) * 100 + '%'; });
   let near = null, nd = 1e9; for (const p of places) { const d = Math.hypot(p.x - P.pos.x, p.z - P.pos.z) - p.size; if (d < nd) { nd = d; near = p; } }
-  $('loc').textContent = nd < 40 ? near.name : 'bei ' + near.name;
+  $('loc').textContent = duel ? `Duell: ${duel.e.duelName} ${Math.max(0, Math.ceil(duel.e.hp))}/${duel.e.max} LP` : nd < 40 ? near.name : 'bei ' + near.name;
   $('quest').textContent = `Dämonentempel zerstört: ${S.destroyed.length}/${etemples.length} · Eigene Tempel: ${S.owned.length}`;
   const pr = $('prompt');
   const veh = !P.veh && findVehicle();
@@ -2020,6 +2203,7 @@ function updateHUD() {
   if (P.veh) txt = 'F – Aussteigen';
   else if (curInteract) txt = `<kbd>${isTouch ? 'Aktion' : 'E'}</kbd>${curInteract.label}`;
   else if (veh) txt = `<kbd>${isTouch ? 'Einsteigen' : 'F'}</kbd>${veh.type === 'car' ? 'Auto übernehmen' : 'Ins Flugzeug steigen'}`;
+  if (duel) txt = 'Besiege deinen Gegner im Ring!';
   if (P.veh) txt = `<kbd>${isTouch ? 'Einsteigen' : 'F'}</kbd>Aussteigen`;
   if (pr.dataset.t !== txt) { pr.dataset.t = txt; pr.innerHTML = txt; pr.classList.toggle('hide', !txt); }
   const vh = $('veh');
@@ -2051,6 +2235,7 @@ function drawMarkers(x, s, ox, oz, scale, big) {
   for (const t of etemples) if (t.alive) dot(t.x, t.z, '#ff2a3a', big ? 6 : 4);
   for (const t of temples) dot(t.x, t.z, t.kind === 'owned' ? '#3d8bff' : '#ffd23f', big ? 5 : 3.5);
   for (const p of plots) if (!p.owned) dot(p.x, p.z, '#ffffff', big ? 4 : 3);
+  for (const a of arenas) dot(a.x, a.z, '#ff8b5a', big ? 6 : 4);
   for (const a of airports) { const [u, v] = pt(a.x, a.z); x.fillStyle = '#9fd4ff'; x.fillRect(u - (big ? 7 : 5), v - 2, big ? 14 : 10, 4); }
   if (big) {
     x.font = '800 13px "M PLUS Rounded 1c", sans-serif'; x.textAlign = 'center';
@@ -2074,7 +2259,7 @@ function drawBigMap() {
   x.fillStyle = '#1b4f7a'; x.fillRect(0, 0, s, s); x.drawImage(mapCanvas, 0, 0, s, s);
   drawMarkers(x, s, 0, 0, 1, true);
   x.font = '800 15px "M PLUS Rounded 1c", sans-serif'; x.textAlign = 'left';
-  const leg = [['#ffd23f', 'Tempel-Shop'], ['#3d8bff', 'Dein Tempel'], ['#ffffff', 'Grundstück'], ['#ff2a3a', 'Dämonentempel'], ['#9fd4ff', 'Flughafen']];
+  const leg = [['#ffd23f', 'Tempel-Shop'], ['#3d8bff', 'Dein Tempel'], ['#ffffff', 'Grundstück'], ['#ff2a3a', 'Dämonentempel'], ['#ff8b5a', 'Duell-Tempel'], ['#9fd4ff', 'Flughafen']];
   leg.forEach(([col, t], i) => { x.fillStyle = 'rgba(23,18,28,.8)'; x.fillRect(14, 14 + i * 26, 170, 24); x.fillStyle = col; x.beginPath(); x.arc(28, 26 + i * 26, 6, 0, TAU); x.fill(); x.fillStyle = '#fff'; x.fillText(t, 42, 31 + i * 26); });
 }
 
@@ -2162,7 +2347,7 @@ function update(dt) {
         if (pl.pos.y <= gr + .1) { explode(pl.pos.clone(), 8, 40); scene.remove(pl.mesh); planes.splice(i, 1); }
       }
     }
-    updateEnemies(dt); updateProjectiles(dt); updateEffects(dt); updateClones(dt); updateNPCs(dt);
+    updateEnemies(dt); updateDuel(); updateProjectiles(dt); updateEffects(dt); updateClones(dt); updateNPCs(dt);
     // Münzen
     let ci = 0; const spin = G.time * 3;
     for (const c of coins) {
@@ -2250,7 +2435,7 @@ function toMenu() {
   setMenuChar(s ? s.char : selChar);
 }
 function applySave(s) {
-  Object.assign(S, { yen: s.yen, powers: s.powers || [], planes: s.planes || [], owned: s.owned || [], destroyed: s.destroyed || [], char: s.char || 0, sel: s.sel || 0, kills: s.kills || 0 });
+  Object.assign(S, { equip: s.equip || (s.powers || []).slice(0, SLOTS), lvl: s.lvl || {}, yen: s.yen, powers: s.powers || [], planes: s.planes || [], owned: s.owned || [], destroyed: s.destroyed || [], char: s.char || 0, sel: s.sel || 0, kills: s.kills || 0 });
   for (const id of S.owned) { const p = plots.find(p => p.id === id); if (p && !p.owned) ownPlot(p, false); }
   for (const id of S.destroyed) { const t = etemples.find(t => t.id === id); if (t && t.alive) destroyTemple(t, false); }
 }
@@ -2259,7 +2444,7 @@ function startGame(s) {
   if (worldDirty) { location.reload(); return; }
   worldDirty = true;
   if (s) applySave(s);
-  else { Object.assign(S, { yen: selChar === 0 ? 800 : 300, powers: [], planes: [], owned: [], destroyed: [], char: selChar, sel: 0, kills: 0 }); }
+  else { Object.assign(S, { equip: [], lvl: {}, yen: selChar === 0 ? 800 : 300, powers: [], planes: [], owned: [], destroyed: [], char: selChar, sel: 0, kills: 0 }); }
   spawnPlayerModel();
   if (s && s.pos) { P.pos.set(s.pos[0], s.pos[1], s.pos[2]); P.hp = s.hp || 100; }
   else placeAtTemple(temples.find(t => t.place.name === 'Tokio'));
@@ -2291,5 +2476,5 @@ async function boot(data) {
 const hot = window.claude?.hot;
 if (hot && hot.ready) hot.ready(d => boot(d)); else boot(null);
 // Test-Hook
-window.__JE = { S, P, C, G, places, etemples, temples, plots, airports, cars, planes, enemies, startGame, spawnPlane, enterVehicle, heightAt };
+window.__JE = { openShop, usePower, POWERS, selectPower, enemyTarget: () => enemies.find(e => !e.dead), arenas, openDuel, startDuel, DUELS, onRoad, get duel() { return duel; }, S, P, C, G, places, etemples, temples, plots, airports, cars, planes, enemies, startGame, spawnPlane, enterVehicle, heightAt };
 })();
