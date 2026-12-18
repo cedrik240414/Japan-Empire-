@@ -1211,6 +1211,40 @@ const hairCapGeo = new T.SphereGeometry(1, 18, 12, 0, TAU, 0, Math.PI * .55);
 const bobGeo = new T.SphereGeometry(1, 18, 12, 0, TAU, 0, Math.PI * .7);
 
 const _lr = (o, ax, t, k) => { o.rotation[ax] += (t - o.rotation[ax]) * k; };
+/* Kräfte-Gesten (nach Cedriks Videos): Schlüsselbilder für Arme, Rumpf und Kopf */
+const GESTURES = [
+  { name: 'Druckwelle', dur: .95, r: .62, keys: [
+    [.18, { shR: -1.2, szR: -1.3, elR: -.6, shL: -1.0, szL: -.6, elL: -1.4, spY: .5 }],
+    [.4, { shL: -1.3, szL: -.55, shR: -1.3, szR: .55, elL: -1.6, elR: -1.6, spY: -.15 }],
+    [.62, { shL: -1.55, szL: .05, shR: -1.55, szR: -.05, elL: -.05, elR: -.05, spX: .16 }],
+    [.78, { shL: -1.5, szL: .05, shR: -1.5, szR: -.05, elL: -.05, elR: -.05, spX: .12 }]] },
+  { name: 'Himmelszeichen', dur: 1.1, r: .78, keys: [
+    [.2, { shR: -2.3, szR: .55, elR: -2.2, headX: .15, shL: -.2 }],
+    [.32, { shR: -2.3, szR: .55, elR: -2.2, headX: .2, shL: -.2 }],
+    [.52, { shR: -3.0, szR: -.1, elR: -.05, headX: -.45, shL: -.3 }],
+    [.78, { shR: -1.6, szR: 0, elR: 0, spY: -.3, shL: -.3, headX: 0 }],
+    [.92, { shR: -1.6, szR: 0, elR: 0, spY: -.3 }]] },
+  { name: 'Energie sammeln', dur: 1.0, r: .7, keys: [
+    [.15, { shL: -.8, szL: .7, elL: -1.6, shR: -1.3, szR: -.2, elR: -1.4 }],
+    [.32, { shL: -1.3, szL: .2, elL: -1.4, shR: -.8, szR: -.7, elR: -1.6 }],
+    [.5, { shL: -1.0, szL: -.25, elL: -1.9, shR: -1.0, szR: .25, elR: -1.9, spX: -.08 }],
+    [.7, { shL: -1.6, szL: -.12, elL: -.05, shR: -1.6, szR: .12, elR: -.05, spX: .2 }],
+    [.85, { shL: -1.55, szL: -.1, elL: -.05, shR: -1.55, szR: .1, elR: -.05, spX: .15 }]] },
+  { name: 'Ausbruch', dur: .9, r: .55, keys: [
+    [.3, { shL: -2.75, szL: .35, elL: -.6, shR: -2.75, szR: -.35, elR: -.6, headX: -.3, spX: -.05 }],
+    [.55, { shL: -1.2, szL: 1.35, elL: -.05, shR: -1.2, szR: -1.35, elR: -.05, headX: -.2, spX: -.12 }],
+    [.7, { shL: -1.2, szL: 1.3, elL: -.05, shR: -1.2, szR: -1.3, elR: -.05 }]] }];
+function gesturePose(g, t, pose) {
+  const G0 = GESTURES[g]; if (!G0) return 0;
+  const keys = [[0, {}]].concat(G0.keys, [[G0.dur, {}]]);
+  let i = 0; while (i < keys.length - 2 && t > keys[i + 1][0]) i++;
+  const [ta, a] = keys[i], [tb, b] = keys[i + 1], u = clamp((t - ta) / Math.max(.01, tb - ta), 0, 1), e = u * u * (3 - 2 * u);
+  for (const k of ['shL', 'shR', 'szL', 'szR', 'elL', 'elR', 'spX', 'spY', 'headX']) {
+    const va = a[k] !== undefined ? a[k] : pose[k], vb = b[k] !== undefined ? b[k] : pose[k];
+    pose[k] = va + (vb - va) * e;
+  }
+  return 1;
+}
 function animH(h, dt, st) {
   const k = 1 - Math.exp(-14 * dt);
   h.t += dt;
@@ -1247,7 +1281,10 @@ function animH(h, dt, st) {
     spY += lerp(.55, -.65, sw) * dir * (u < .25 ? e : 1 - Math.max(0, (sw - .7) / .3));
     shL = lerp(shL, -.9, .7); elL = -.9;
   } else if (st.katana) { shR = lerp(shR, -.55, .6); elR = lerp(elR, -.9, .6); }
-  if (st.cast > 0) { const pp = Math.sin(clamp(st.cast, 0, 1) * Math.PI); shL = lerp(shL, -1.5, pp); shR = lerp(shR, -1.5, pp); elL = lerp(elL, -.1, pp); elR = lerp(elR, -.1, pp); szL = lerp(szL, -.1, pp); szR = lerp(szR, .1, pp); }
+  if (st.gest) {
+    const pose = { shL, shR, szL, szR, elL, elR, spX, spY, headX };
+    if (gesturePose(st.gest.g, st.gest.t, pose)) ({ shL, shR, szL, szR, elL, elR, spX, spY, headX } = pose);
+  } else if (st.cast > 0) { const pp = Math.sin(clamp(st.cast, 0, 1) * Math.PI); shL = lerp(shL, -1.5, pp); shR = lerp(shR, -1.5, pp); elL = lerp(elL, -.1, pp); elR = lerp(elR, -.1, pp); szL = lerp(szL, -.1, pp); szR = lerp(szR, .1, pp); }
   if (st.dead) { bodyX = -1.45; bodyY = .25; }
   _lr(h.hL, 'x', thL, k); _lr(h.hR, 'x', thR, k); _lr(h.kL, 'x', knL, k); _lr(h.kR, 'x', knR, k);
   _lr(h.sL, 'x', shL, k); _lr(h.sR, 'x', shR, k); _lr(h.sL, 'z', szL, k); _lr(h.sR, 'z', szR, k);
@@ -1752,13 +1789,17 @@ function updatePlayer(dt) {
   if (P.fly && P.onGround && !inp.jump) { /* landen */ }
   // Ausrichtung
   const hs = Math.hypot(P.vel.x, P.vel.z);
-  if (C.mode === 'fps' || P.cast > 0 || P.punch > 0 || P.slash > 0) P.face = C.yaw;
+  if (C.mode === 'fps' || P.cast > 0 || P.gest || P.punch > 0 || P.slash > 0) P.face = C.yaw;
   else if (hs > .5) { const want = Math.atan2(P.vel.x, P.vel.z); let d = want - P.face; d = Math.atan2(Math.sin(d), Math.cos(d)); P.face += d * Math.min(1, 12 * dt); }
   P.model.root.position.copy(P.pos);
   P.model.root.rotation.y = P.face;
   P.punch = Math.max(0, P.punch - dt * 3.2); P.cast = Math.max(0, P.cast - dt * 2.2);
+  if (P.gest) { const g0 = GESTURES[P.gest.g], t0 = P.gest.t; P.gest.t += dt;
+    if (t0 < g0.r && P.gest.t >= g0.r && P.gest.col) particles.emit(handOrigin(), 40, P.gest.col, { speed: 9, size: 1.4, life: .45 });
+    else if (P.gest.t < g0.r && P.gest.col && Math.random() < .6) particles.emit(handOrigin(), 2, P.gest.col, { speed: 1.5, size: .9, life: .35, spread: .4 });
+    if (P.gest.t >= g0.dur) P.gest = null; }
   P.slash = Math.max(0, P.slash - dt * 2.6);
-  animH(P.model, dt, { speed: hs, air: !P.onGround && !P.fly && !P.swim, fly: P.fly && !P.onGround, swim: P.swim, punch: P.punch, side: P.side, cast: P.cast, slash: P.slash, katana: S.katana && !P.sheathed });
+  animH(P.model, dt, { speed: hs, air: !P.onGround && !P.fly && !P.swim, fly: P.fly && !P.onGround, swim: P.swim, punch: P.punch, side: P.side, cast: P.cast, gest: P.gest, slash: P.slash, katana: S.katana && !P.sheathed });
   if (P.dash > 0 && hs > 3) particles.emit(_v2.copy(P.pos).setY(P.pos.y + 1), 2, '#bfe6ff', { speed: .5, size: 1.4, life: .35, spread: .6 });
   if (P.fly && !P.onGround) particles.emit(_v2.copy(P.pos).setY(P.pos.y + .2), 1, '#ffd23f', { speed: 1, size: .8, life: .4, spread: .3 });
   // Mana & Regeneration
@@ -1866,6 +1907,22 @@ function usePower() {
   const mana = manaOf(id);
   if (P.mana < mana) { msg('Nicht genug Mana'); return; }
   P.mana -= mana; P.cds[id] = cdOf(id);
+  const g = gestureFor(id, pw);
+  if (g < 0 || P.veh) { powerEffect(id, pw, st); return; }
+  P.gest = { g, t: 0, col: pw.color || '#ffffff' }; P.face = C.yaw;
+  setTimeout(() => { if (P.dead > 0 || G.state !== 'play') return; powerEffect(id, pw, st); }, GESTURES[g].r * 1000);
+}
+// Welche Geste passt zu welcher Kraft
+function gestureFor(id, pw) {
+  const f = pw.gen ? pw.gen.form : id;
+  if (['welle', 'fist'].includes(f)) return 0;
+  if (['bolt', 'kette', 'meteor', 'regen', 'zone', 'tele'].includes(f)) return 1;
+  if (['fire', 'ice', 'kugel', 'strahl', 'ki'].includes(f)) return 2;
+  if (['salve', 'shield', 'rage', 'heal', 'clone'].includes(f) || id === 'regen') return 3;
+  return -1;
+}
+function powerEffect(id, pw, st) {
+  const L = lvlMul(id);
   const o = handOrigin();
   if (pw.gen) { castGen(pw, o, st); return; }
   if (id === 'shield') { P.shield = 8; msg('Schutzschild aktiv!'); sfx('heal'); return; }
@@ -2875,6 +2932,7 @@ function doSpecial(st) {
   P.mana -= 25; P.spCd = 6; const id = S.style, lv = 1 + styleLvl(id) * .05;
   const fw = new T.Vector3(Math.sin(C.yaw), 0, Math.cos(C.yaw)); P.face = C.yaw;
   addStyleXp(10); voiceBlip();
+  if (id === 'magier') P.gest = { g: 3, t: .3, col: '#b98cff' }; else if (id === 'jaeger') P.gest = { g: 1, t: .45, col: '#7fe0ff' };
   if (id === 'samurai') {
     const start = P.pos.clone(), end = start.clone().addScaledVector(fw, 16); P.slash = 1; P.inv = .6;
     const steps = 8; for (let k = 1; k <= steps; k++) setTimeout(() => { const q = start.clone().lerp(end, k / steps); q.y = groundAt(q.x, q.z); if (!overlapsCollider(q.x, q.z, .4, .4, 0)) P.pos.copy(q); particles.emit(_v.copy(P.pos).setY(P.pos.y + 1), 6, '#ffffff', { speed: 1, size: 1.4, life: .4 }); }, k * 18);
@@ -3060,7 +3118,7 @@ function updateOnline(dt) {
   if (NET.ws && NET.ws.readyState === 1) {
     if (NET.cfgDirty) { NET.cfgDirty = false; netSend({ t: 'cfg', cfg: { char: S.char, look: S.look ? Object.fromEntries(Object.entries(S.look).filter(([k]) => k !== 'voice' && k !== 'persona')) : null } }); }
     NET.sendT -= dt;
-    if (NET.sendT <= 0) { NET.sendT = .1; const v = P.veh; const fl = (P.punch > .5 ? 1 : 0) | (P.slash > .5 ? 2 : 0) | (P.cast > .5 ? 4 : 0) | (P.onGround ? 8 : 0) | (P.fly ? 16 : 0);
+    if (NET.sendT <= 0) { NET.sendT = .1; const v = P.veh; const fl = (P.punch > .5 ? 1 : 0) | (P.slash > .5 ? 2 : 0) | (P.cast > .5 ? 4 : 0) | (P.onGround ? 8 : 0) | (P.fly ? 16 : 0) | (P.gest ? (P.gest.g + 1) << 5 : 0);
       netSend({ t: 's', s: [P.pos.x, P.pos.y, P.pos.z, P.face, Math.hypot(P.vel.x, P.vel.z), fl, v ? v.kind : '', v ? v.yaw : 0, v ? v.pitch : 0, v ? v.roll : 0] }); }
   }
   for (const o of others.values()) {
@@ -3074,9 +3132,9 @@ function updateOnline(dt) {
     const m = o.model; m.root.visible = !far && (!o.veh || bike);
     if (m.root.visible) {
       m.root.position.copy(o.pos); m.root.rotation.set(0, o.face, 0);
-      if ((t[5] & 1) && !(o.flags & 1)) o.punch = 1; if ((t[5] & 4) && !(o.flags & 4)) o.cast = 1; o.flags = t[5];
-      o.punch = Math.max(0, (o.punch || 0) - dt * 3); o.cast = Math.max(0, (o.cast || 0) - dt * 2);
-      animH(m, dt, { speed: bike ? 0 : t[4], air: !(t[5] & 8) && !(t[5] & 16), fly: !!(t[5] & 16), punch: o.punch, side: 0, cast: o.cast, slash: (t[5] & 2) ? .5 : 0 });
+      if ((t[5] & 1) && !(o.flags & 1)) o.punch = 1; if ((t[5] & 4) && !(o.flags & 4)) o.cast = 1; { const gg = (t[5] >> 5) & 7; if (gg && ((o.flags >> 5) & 7) !== gg) o.gest = { g: gg - 1, t: 0 }; } o.flags = t[5];
+      o.punch = Math.max(0, (o.punch || 0) - dt * 3); o.cast = Math.max(0, (o.cast || 0) - dt * 2); if (o.gest && (o.gest.t += dt) > GESTURES[o.gest.g].dur) o.gest = null;
+      animH(m, dt, { speed: bike ? 0 : t[4], air: !(t[5] & 8) && !(t[5] & 16), fly: !!(t[5] & 16), punch: o.punch, side: 0, cast: o.cast, gest: o.gest, slash: (t[5] & 2) ? .5 : 0 });
       if (bike) { m.root.rotation.set(0, t[7], 0); m.hL.rotation.x = m.hR.rotation.x = -1.35; m.kL.rotation.x = m.kR.rotation.x = 1.6; m.sL.rotation.x = m.sR.rotation.x = -1.15; }
     }
     o.label.visible = !far; o.label.position.copy(o.pos).setY(o.pos.y + (o.veh && !bike ? 4 : 2.35));
@@ -3328,5 +3386,5 @@ async function boot(data) {
 const hot = window.claude?.hot;
 if (hot && hot.ready) hot.ready(d => boot(d)); else boot(null);
 // Test-Hook
-window.__JE = { NET, others, sendEmote, openPhone, doSpecial: () => doSpecial(stats()), summonVehicle, setWeather, get myRide() { return myRide; }, VEH, STYLES, doLogin, buySkin, buyKatana, KATANAS, get vm() { return vmKatana; }, openShop, usePower, POWERS, selectPower, enemyTarget: () => enemies.find(e => !e.dead), arenas, openDuel, startDuel, DUELS, onRoad, get duel() { return duel; }, S, P, C, G, places, etemples, temples, plots, airports, cars, planes, enemies, startGame, spawnPlane, enterVehicle, heightAt };
+window.__JE = { GESTURES, buildHumanoid, animH, playerCfg, scene, camera, NET, others, sendEmote, openPhone, doSpecial: () => doSpecial(stats()), summonVehicle, setWeather, get myRide() { return myRide; }, VEH, STYLES, doLogin, buySkin, buyKatana, KATANAS, get vm() { return vmKatana; }, openShop, usePower, POWERS, selectPower, enemyTarget: () => enemies.find(e => !e.dead), arenas, openDuel, startDuel, DUELS, onRoad, get duel() { return duel; }, S, P, C, G, places, etemples, temples, plots, airports, cars, planes, enemies, startGame, spawnPlane, enterVehicle, heightAt };
 })();
