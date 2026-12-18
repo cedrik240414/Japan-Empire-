@@ -4,6 +4,10 @@ const NAME_RE = /^[A-Za-z0-9_äöüÄÖÜß.-]{3,20}$/;
 const BAD = ['fick', 'fuck', 'hure', 'nazi', 'hitler', 'arsch', 'bitch', 'nigg', 'schlampe', 'wichs', 'porno', 'sex'];
 const okName = n => typeof n === 'string' && NAME_RE.test(n) && !BAD.some(b => n.toLowerCase().includes(b));
 const COLOR = /^#[0-9a-fA-F]{6}$/, WORD = /^[a-z]{1,12}$/;
+const ADMINS = ['crim'];
+const HEX = /^[0-9a-f]{20,80}$/;
+const ADM_ACTS = ['yen', 'heal', 'god', 'turbo', 'all', 'bring', 'place', 'kick'];
+async function sha(t) { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join(''); }
 const json = (o, st = 200) => new Response(JSON.stringify(o), { status: st, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
 function cleanCfg(c) {
   if (!c || typeof c !== 'object') return null;
@@ -19,7 +23,7 @@ function cleanCfg(c) {
   return o;
 }
 export class Room {
-  constructor(ctx, env) { this.ctx = ctx; this.socks = new Map(); this.nextId = 1; this.posted = new Map(); }
+  constructor(ctx, env) { this.ctx = ctx; this.socks = new Map(); this.nextId = 1; this.posted = new Map(); this.banned = new Map(); }
   bc(m, except) { const d = JSON.stringify(m); for (const p of this.socks.values()) if (p.id !== except) { try { p.ws.send(d); } catch (e) { } } }
   async fetch(req) {
     const url = new URL(req.url);
@@ -28,12 +32,20 @@ export class Room {
       const name = url.searchParams.get('name') || '';
       if (!okName(name)) return new Response('Name nicht erlaubt', { status: 400 });
       if (this.socks.size >= 40) return new Response('Server voll', { status: 503 });
+      const lname = name.toLowerCase();
+      if ((this.banned.get(lname) || 0) > Date.now()) return new Response('Vom Admin entfernt', { status: 403 });
+      // Name gehört dem, der ihn zuerst mit seinem Passwort benutzt hat
+      const key = url.searchParams.get('key') || '';
+      if (!HEX.test(key)) return new Response('Bitte neu anmelden', { status: 401 });
+      const kh = await sha('jeo|' + lname + '|' + key), stored = await this.ctx.storage.get('acc:' + lname);
+      if (stored && stored !== kh) return new Response('Name gehört jemand anderem', { status: 403 });
+      if (!stored) await this.ctx.storage.put('acc:' + lname, kh);
       const pair = new WebSocketPair(), c = pair[0], s = pair[1]; s.accept();
-      const id = this.nextId++, me = { id, name, ws: s, state: null, cfg: null, le: 0 };
+      const id = this.nextId++, me = { id, name, ws: s, state: null, cfg: null, le: 0, admin: ADMINS.includes(lname) };
       for (const p of this.socks.values()) if (p.name.toLowerCase() === name.toLowerCase()) { try { p.ws.close(4000, 'neu verbunden'); } catch (e) { } this.socks.delete(p.id); this.bc({ t: 'leave', id: p.id }); }
       this.socks.set(id, me);
-      s.send(JSON.stringify({ t: 'hello', id, players: [...this.socks.values()].filter(p => p.id !== id).map(p => ({ id: p.id, name: p.name, cfg: p.cfg, s: p.state })) }));
-      this.bc({ t: 'join', id, name }, id);
+      s.send(JSON.stringify({ t: 'hello', id, admin: me.admin, players: [...this.socks.values()].filter(p => p.id !== id).map(p => ({ id: p.id, name: p.name, cfg: p.cfg, s: p.state, admin: p.admin })) }));
+      this.bc({ t: 'join', id, name, admin: me.admin }, id);
       s.addEventListener('message', ev => {
         if (typeof ev.data !== 'string' || ev.data.length > 3000) return;
         let m; try { m = JSON.parse(ev.data); } catch (e) { return; }
@@ -42,6 +54,15 @@ export class Room {
           this.bc({ t: 's', id, s: me.state }, id);
         } else if (m.t === 'cfg') { me.cfg = cleanCfg(m.cfg); this.bc({ t: 'cfg', id, cfg: me.cfg }, id); }
         else if (m.t === 'e' && Number.isInteger(m.e) && m.e >= 0 && m.e < 12) { const now = Date.now(); if (now - me.le < 1500) return; me.le = now; this.bc({ t: 'e', id, e: m.e }, id); }
+        else if (m.t === 'adm' && me.admin && ADM_ACTS.includes(m.a)) {
+          // Admin-Befehl an einen Spieler oder an alle
+          const targets = m.to === 'all' ? [...this.socks.values()].filter(p => p.id !== id) : [this.socks.get(m.to)].filter(Boolean);
+          const arg = Array.isArray(m.arg) && m.arg.length <= 3 && m.arg.every(v => typeof v === 'number' && isFinite(v)) ? m.arg : typeof m.arg === 'string' && m.arg.length <= 40 ? m.arg : null;
+          for (const p of targets) {
+            if (m.a === 'kick') { if (p.admin) continue; this.banned.set(p.name.toLowerCase(), Date.now() + 10 * 60000); try { p.ws.send(JSON.stringify({ t: 'adm', a: 'kick', from: name })); p.ws.close(4002, 'Vom Admin entfernt'); } catch (e) { } this.socks.delete(p.id); this.bc({ t: 'leave', id: p.id }); }
+            else try { p.ws.send(JSON.stringify({ t: 'adm', a: m.a, arg, from: name })); } catch (e) { }
+          }
+        }
       });
       const bye = () => { if (this.socks.get(id) === me) { this.socks.delete(id); this.bc({ t: 'leave', id }); } };
       s.addEventListener('close', bye); s.addEventListener('error', bye);

@@ -121,7 +121,14 @@ function makeLabel(text, h = 6, opts) {
   const c = textCanvas(text, opts); const tex = new T.CanvasTexture(c);
   tex.encoding = T.sRGBEncoding;
   const s = new T.Sprite(new T.SpriteMaterial({ map: tex, fog: false, depthWrite: false, transparent: true, toneMapped: false }));
-  s.scale.set(h * c.width / c.height, h, 1); return s;
+  s.scale.set(h * c.width / c.height, h, 1); if (h >= 1) worldLabels.push(s); return s;
+}
+// Schilder in der Welt nur aus der Nähe zeigen (keine Namen im Himmel)
+const worldLabels = []; let labelT = 0;
+function updateLabels(dt) {
+  if ((labelT -= dt) > 0) return; labelT = .25;
+  const px = camera.position.x, pz = camera.position.z;
+  for (const l of worldLabels) { if (l.userData.off) { l.visible = false; continue; } const dx = l.position.x - px, dz = l.position.z - pz; l.visible = dx * dx + dz * dz < 95 * 95; }
 }
 
 /* ================= Geografie Japan ================= */
@@ -586,8 +593,7 @@ function buildTemples() {
       const [x, z] = findSpot(p.x, p.z, rr() * TAU, p.size * .72, 24);
       buildArena(x, z, Math.atan2(p.x - x, p.z - z), p);
     }
-    const lab = makeLabel(p.name, p.type === 'city' ? 14 : 9, { color: '#fff' });
-    lab.position.set(p.x, heightAt(p.x, p.z) + (p.type === 'city' ? 70 : 40), p.z); lab.material.depthTest = true; scene.add(lab);
+    // Ortsnamen stehen nur auf der Karte, nicht mehr im Himmel
   }
   for (const e of etemples) {
     const yaw = rand() * TAU;
@@ -600,7 +606,7 @@ function buildTemples() {
     const orbs = new T.Group();
     for (let i = 0; i < 4; i++) { const o = new T.Mesh(GEO.sphL, new T.MeshBasicMaterial({ color: 0xff2040 })); o.scale.setScalar(.8); o.userData.a = i * TAU / 4; orbs.add(o); }
     orbs.position.set(e.x, e.y + 13, e.z); scene.add(orbs); e.orbs = orbs;
-    const lab = makeLabel('Dämonentempel ' + e.name, 5, { color: '#ff8b8b' }); lab.position.set(e.x, e.y + 26, e.z); scene.add(lab); e.label = lab;
+    const lab = makeLabel('Dämonentempel ' + e.name, 5, { color: '#ff8b8b' }); lab.position.set(e.x, e.y + 17, e.z); scene.add(lab); e.label = lab;
     e.bar = makeBar(10, 0xff3355); e.bar.position.set(e.x, e.y + 22, e.z); scene.add(e.bar);
   }
 }
@@ -1595,7 +1601,7 @@ addEventListener('keydown', e => {
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(k)) e.preventDefault();
   if (!e.repeat) {
     if (k === 'KeyE') pressed.add('interact'); else if (k === 'KeyF') pressed.add('vehicle'); else if (k === 'KeyV') pressed.add('view');
-    else if (k === 'KeyM') pressed.add('map'); else if (k === 'KeyK') pressed.add('heroes'); else if (k === 'KeyH') pressed.add('help'); else if (k === 'KeyQ') pressed.add('power'); else if (k === 'KeyX') pressed.add('sheath'); else if (k === 'KeyG') pressed.add('special'); else if (k === 'KeyP') pressed.add('phone'); else if (k === 'KeyT') pressed.add('emotes');
+    else if (k === 'KeyM') pressed.add('map'); else if (k === 'KeyK') pressed.add('heroes'); else if (k === 'KeyH') pressed.add('help'); else if (k === 'KeyQ') pressed.add('power'); else if (k === 'KeyX') pressed.add('sheath'); else if (k === 'KeyG') pressed.add('special'); else if (k === 'KeyP') pressed.add('phone'); else if (k === 'KeyT') pressed.add('emotes'); else if (k === 'KeyL') pressed.add('flyaim');
     if (k === 'Space') pressed.add('jumpEdge');
     else if (/^Digit[1-6]$/.test(k)) selectPower(+k.slice(5) - 1);
   }
@@ -2059,7 +2065,7 @@ function hitTemple(t, dmg) {
   if (t.hp <= 0) destroyTemple(t, true);
 }
 function destroyTemple(t, reward) {
-  t.alive = false; t.mesh.visible = false; t.aura.visible = false; t.orbs.visible = false; t.bar.visible = false; t.label.visible = false;
+  t.alive = false; t.mesh.visible = false; t.aura.visible = false; t.orbs.visible = false; t.bar.visible = false; t.label.visible = false; t.label.userData.off = true;
   const r = ruinModel(); r.position.set(t.x, t.y, t.z); r.rotation.y = t.yaw; scene.add(r);
   for (const e of t.enemies) if (!e.dead) hitEnemy(e, 9999, null);
   if (reward) {
@@ -2164,9 +2170,10 @@ function enterVehicle(v) {
   P.veh = v; v.ai = false; P.model.root.visible = !!(CAR_KINDS[v.kind] && CAR_KINDS[v.kind].bike); P.fly = false;
   if (v.type === 'car') msg(CAR_KINDS[v.kind].boat ? 'Leinen los! W/S Gas, A/D lenken' : 'W/S Gas & Bremse, A/D lenken, Shift Turbo, F aussteigen');
   else if (v.kind === 'heli') msg(isTouch ? 'Joystick: fliegen und drehen · Steigen / Sinken: hoch und runter' : 'W/S vor/zurück, A/D drehen, Leertaste steigen, C sinken', true);
-  else msg(isTouch ? 'Vollgas drücken, schnell werden, dann „Nase hoch“ zum Abheben!' : 'Shift = Vollgas · bei Tempo Leertaste = Nase hoch · C = Nase runter · A/D lenken', true);
-  if (v.type === 'plane') setFlightButtons(v);
+  else msg(flyAim ? (isTouch ? 'Vollgas, dann wischen: das Flugzeug fliegt, wohin du schaust!' : 'Shift = Vollgas · Maus: das Flugzeug fliegt, wohin du schaust · L = Steuerung wechseln') : (isTouch ? 'Vollgas drücken, schnell werden, dann „Nase hoch“ zum Abheben!' : 'Shift = Vollgas · bei Tempo Leertaste = Nase hoch · C = Nase runter · A/D lenken'), true);
+  if (v.type === 'plane') { setFlightButtons(v); C.yaw = v.yaw; C.pitch = .04; }
 }
+let flyAim = true; try { flyAim = localStorage.getItem('je.flyAim') !== '0'; } catch (e) { }
 const BTN_DEFAULT = {};
 function setFlightButtons(v) {
   document.querySelectorAll('#tbtns button').forEach(b => {
@@ -2248,26 +2255,40 @@ function updatePlane(v, dt) {
   const mdx = inp.lx * .0025, mdy = inp.ly * .0025;
   const gr = Math.max(heightAt(v.pos.x, v.pos.z), 0) + info.gear;
   if (info.heli) {
-    v.yaw -= (inp.mx * 1.6 * dt + mdx * 2);
+    if (flyAim) { let dy = C.yaw - v.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); v.yaw += dy * Math.min(1, 2.5 * dt); }
+    else v.yaw -= (inp.mx * 1.6 * dt + mdx * 2);
     const tgt = inp.my * info.max; v.speed += (tgt - v.speed) * Math.min(1, 1.5 * dt);
     const vy = (inp.jump ? 12 : 0) - (inp.down ? 12 : 0);
     v.vy = lerp(v.vy || 0, vy, Math.min(1, 3 * dt));
     v.pos.x += Math.sin(v.yaw) * v.speed * dt; v.pos.z += Math.cos(v.yaw) * v.speed * dt; v.pos.y += v.vy * dt;
     if (v.pos.y < gr) { v.pos.y = gr; v.speed *= (1 - 2 * dt); }
-    v.pitch = lerp(v.pitch, -v.speed / info.max * .3, Math.min(1, 4 * dt)); v.roll = lerp(v.roll, -inp.mx * .25, Math.min(1, 4 * dt));
+    v.pitch = lerp(v.pitch, -v.speed / info.max * .3, Math.min(1, 4 * dt)); v.roll = lerp(v.roll, (flyAim ? -clamp(Math.atan2(Math.sin(C.yaw - v.yaw), Math.cos(C.yaw - v.yaw)), -1, 1) : inp.mx) * .25, Math.min(1, 4 * dt));
   } else {
     v.throttle = clamp((v.throttle || 0) + inp.my * dt * .6, 0, 1);
     if (inp.sprint) v.throttle = Math.min(1, v.throttle + dt);
     v.speed += (v.throttle * info.max - v.speed) * Math.min(1, info.acc / info.max * dt * 1.6);
     const onG = v.pos.y <= gr + .05, lift = clamp((v.speed - info.stall * .7) / (info.stall * .5), 0, 1);
-    const turn = clamp(inp.mx + mdx * 6, -1.5, 1.5);
-    v.roll = lerp(v.roll, onG ? 0 : -turn * .8, Math.min(1, 3 * dt));
-    v.yaw -= (onG ? turn * .9 : (-v.roll * 1.1 + turn * .25)) * info.turn * dt * (onG ? clamp(v.speed / 10, 0, 1) : 1);
-    let pin = (inp.jump ? 1 : 0) - (inp.down ? 1 : 0) - mdy * 6;
-    if (onG && !pin && v.speed > info.stall * 1.15 && v.throttle > .6) pin = .6; // Startassistent
-    v.pitch = clamp(v.pitch + pin * dt * 1.1 * lift, -1.1, 1.1);
-    if (!pin) v.pitch *= (1 - .3 * dt);
-    if (!onG && v.speed < info.stall) v.pitch = Math.max(-1.1, v.pitch - dt * .5);
+    if (flyAim) {
+      // Blicksteuerung: das Flugzeug fliegt dorthin, wo die Kamera hinschaut
+      const aim = _v3.copy(camera.position).addScaledVector(camDir(_v), 600).sub(v.pos).normalize();
+      const wantYaw = Math.atan2(aim.x, aim.z), wantPitch = clamp(Math.asin(clamp(aim.y, -1, 1)) * 1.6, -1.0, 1.0);
+      let dy = wantYaw - v.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+      if (onG) { v.yaw += clamp(dy, -1, 1) * info.turn * dt * clamp(v.speed / 10, 0, 1) * 1.2; v.roll = lerp(v.roll, 0, Math.min(1, 4 * dt)); }
+      else { v.roll = lerp(v.roll, clamp(-dy * 2.2, -1.2, 1.2), Math.min(1, 3 * dt)); v.yaw += (clamp(dy, -1, 1) * 1.4 + (-v.roll) * .5) * info.turn * dt; }
+      let wp = wantPitch; if (onG && v.speed > info.stall * 1.1 && v.throttle > .5) wp = Math.max(wp, .18); if (onG && v.speed < info.stall) wp = Math.max(0, Math.min(wp, 0));
+      v.pitch += clamp(wp - v.pitch, -1, 1) * Math.min(1, 2.2 * dt) * (onG ? 1 : Math.max(.35, lift));
+      if (!onG && v.speed < info.stall) v.pitch = Math.max(-1.1, v.pitch - dt * .5);
+    }
+    const turn = flyAim ? 0 : clamp(inp.mx + mdx * 6, -1.5, 1.5);
+    if (!flyAim) v.roll = lerp(v.roll, onG ? 0 : turn * .8, Math.min(1, 3 * dt));
+    if (!flyAim) v.yaw -= (onG ? turn * .9 : (v.roll * 1.1 + turn * .25)) * info.turn * dt * (onG ? clamp(v.speed / 10, 0, 1) : 1);
+    let pin = flyAim ? 0 : (inp.jump ? 1 : 0) - (inp.down ? 1 : 0) - mdy * 6;
+    if (!flyAim) {
+      if (onG && !pin && v.speed > info.stall * 1.15 && v.throttle > .6) pin = .6; // Startassistent
+      v.pitch = clamp(v.pitch + pin * dt * 1.1 * lift, -1.1, 1.1);
+      if (!pin) v.pitch *= (1 - .3 * dt);
+      if (!onG && v.speed < info.stall) v.pitch = Math.max(-1.1, v.pitch - dt * .5);
+    }
     const fx2 = Math.sin(v.yaw) * Math.cos(v.pitch), fy = Math.sin(v.pitch), fz2 = Math.cos(v.yaw) * Math.cos(v.pitch);
     v.pos.x += fx2 * v.speed * dt; v.pos.z += fz2 * v.speed * dt; v.pos.y += fy * v.speed * dt;
     if (!onG) v.pos.y -= (1 - lift) * 9 * dt;
@@ -2331,7 +2352,7 @@ function buyPlot(p) {
 }
 function ownPlot(p, fx) {
   p.owned = true; if (!S.owned.includes(p.id)) S.owned.push(p.id);
-  scene.remove(p.mesh); p.label.visible = false;
+  scene.remove(p.mesh); p.label.visible = false; p.label.userData.off = true;
   const t = placeTempleAt(p.x, p.z, p.yaw, 'owned', { name: 'Dein Tempel in ' + p.place.name, place: p.place, kind: 'owned' });
   temples.push(t);
   const lab = makeLabel('Dein Tempel', 3.4, { color: '#ffd23f' }); lab.position.set(t.front.x, t.y + 14, t.front.z); scene.add(lab);
@@ -2344,6 +2365,7 @@ function openUI(name) {
   G.ui = name; $(name === 'map' ? 'mapm' : name).classList.remove('hide');
   if (locked && name !== 'pause') { try { document.exitPointerLock(); } catch (e) { } }
   if (name === 'map') drawBigMap();
+  if (name === 'map') $('mapm').onclick = e => { if (e.target.id === 'mapm' || e.target.closest('[data-close]')) closeUI(); };
 }
 function closeUI() {
   if (!G.ui) return; $(G.ui === 'map' ? 'mapm' : G.ui).classList.add('hide'); G.ui = null;
@@ -2475,7 +2497,12 @@ function updateHUD() {
       vh.innerHTML = `${kmh} km/h<small>${info.name} · Höhe ${Math.max(0, alt)} m${info.heli ? '' : ` · Schub ${th}%`}</small>${info.heli ? '' : `<div style="height:6px;width:160px;background:#0006;border-radius:3px;margin-top:4px"><div style="height:100%;width:${th}%;background:#f5c24c;border-radius:3px"></div></div>`}<small style="color:#ffe08a">${state}</small>`;
     } else vh.innerHTML = `${kmh} km/h<small>${VEH[pv.kind] ? VEH[pv.kind].name + (pv.own && S.tune[pv.kind] && S.tune[pv.kind].eng ? ' · Tuning ' + S.tune[pv.kind].eng : '') : 'Auto'}</small>`; }
   else vh.classList.add('hide');
-  $('cross').style.display = P.veh ? 'none' : '';
+  const af = P.veh && P.veh.type === 'plane' && flyAim && !PLANE_INFO[P.veh.kind].heli;
+  $('cross').style.display = P.veh && !af ? 'none' : '';
+  const nm = $('noseMark');
+  if (af) { const v = P.veh, f = _v.set(Math.sin(v.yaw) * Math.cos(v.pitch), Math.sin(v.pitch), Math.cos(v.yaw) * Math.cos(v.pitch)).multiplyScalar(600).add(v.pos).project(camera);
+    if (f.z < 1) { nm.style.display = ''; nm.style.left = ((f.x + 1) / 2 * innerWidth) + 'px'; nm.style.top = ((1 - f.y) / 2 * innerHeight) + 'px'; } else nm.style.display = 'none'; }
+  else nm.style.display = 'none';
 }
 
 /* Karte */
@@ -2533,7 +2560,9 @@ function drawBigMap() {
 const camPos = new T.Vector3(), camLook = new T.Vector3();
 function updateCamera(dt) {
   const sens = .0024;
-  if (!P.veh || P.veh.type === 'car' || C.mode === 'fps') { C.yaw -= inp.lx * sens; C.pitch = clamp(C.pitch + inp.ly * sens, -1.3, 1.35); }
+  const aimFly = P.veh && P.veh.type === 'plane' && flyAim;
+  if (!P.veh || P.veh.type === 'car' || C.mode === 'fps' || aimFly) { C.yaw -= inp.lx * sens; C.pitch = clamp(C.pitch + inp.ly * sens, -1.3, 1.35); }
+  if (aimFly) { C.yaw -= inp.mx * 1.3 * dt; if (!PLANE_INFO[P.veh.kind].heli) C.pitch = clamp(C.pitch + ((inp.down ? 1 : 0) - (inp.jump ? 1 : 0)) * 1.1 * dt, -1.2, 1.2); }
   const v = P.veh;
   const fovT = 70 + (P.dash > 0 ? 12 : 0) + (v ? clamp(Math.abs(v.speed) / 8, 0, 14) : 0);
   camera.fov += (fovT - camera.fov) * Math.min(1, 4 * dt); camera.updateProjectionMatrix();
@@ -2544,6 +2573,7 @@ function updateCamera(dt) {
       seat.applyEuler(v.mesh.rotation).add(v.pos);
       camera.position.copy(seat);
       if (v.type === 'car') { C.yaw = lerp(C.yaw, v.yaw, G.time - C.lastMouse > 1 ? Math.min(1, 3 * dt) : 0); const d = camDir(_v2); camera.lookAt(_v3.copy(camera.position).add(d)); }
+      else if (aimFly) { camera.lookAt(_v3.copy(camera.position).add(camDir(_v2))); }
       else { camera.quaternion.setFromEuler(_e.set(v.pitch, v.yaw + Math.PI, -v.roll, 'YXZ')); }
     } else {
       const head = P.pos.clone().setY(P.pos.y + (P.swim ? .9 : 1.62) * P.model.scale);
@@ -2555,7 +2585,8 @@ function updateCamera(dt) {
     if (v) {
       dist = v.type === 'car' ? 9 : v.kind === 'heli' ? 16 : v.kind === 'jet' ? 24 : 18; sh = 0;
       target = v.pos.clone().setY(v.pos.y + (v.type === 'car' ? 1.8 : 3));
-      if (v.type !== 'car') { const want = v.yaw + Math.PI; let d = want - C.yaw - Math.PI; C.yaw += Math.atan2(Math.sin(d), Math.cos(d)) * Math.min(1, 3 * dt); C.pitch = lerp(C.pitch, .18 + v.pitch * .5 * -1, Math.min(1, 3 * dt)); }
+      if (v.type !== 'car' && aimFly) { /* Kamera folgt dem Blick, das Flugzeug folgt der Kamera */ }
+      else if (v.type !== 'car') { const want = v.yaw + Math.PI; let d = want - C.yaw - Math.PI; C.yaw += Math.atan2(Math.sin(d), Math.cos(d)) * Math.min(1, 3 * dt); C.pitch = lerp(C.pitch, .18 + v.pitch * .5 * -1, Math.min(1, 3 * dt)); }
       else if (G.time - C.lastMouse > 1.2) { let d = v.yaw - C.yaw; C.yaw += Math.atan2(Math.sin(d), Math.cos(d)) * Math.min(1, 2.5 * dt); C.pitch = lerp(C.pitch, .18, Math.min(1, 2 * dt)); }
     }
     const back = _v.set(-Math.sin(C.yaw) * Math.cos(C.pitch), Math.sin(C.pitch), -Math.cos(C.yaw) * Math.cos(C.pitch));
@@ -2587,6 +2618,10 @@ function updateCamera(dt) {
 function insideBuilding(p) { const l = nearColliders(p.x, p.z); if (!l) return false; for (const c of l) if (Math.abs(p.x - c.x) < c.hw + .3 && Math.abs(p.z - c.z) < c.hd + .3 && p.y < c.top + .3) return true; return false; }
 
 
+/* Kein Zoomen durch Doppeltippen oder Zwei-Finger-Geste (iPad/iPhone) */
+let lastTouchEnd = 0;
+document.addEventListener('touchend', e => { const n = Date.now(); if (n - lastTouchEnd < 320 && !(e.target.closest && e.target.closest('input'))) e.preventDefault(); lastTouchEnd = n; }, { passive: false });
+for (const ev of ['gesturestart', 'gesturechange', 'dblclick']) document.addEventListener(ev, e => e.preventDefault(), { passive: false });
 /* ================= Konten (nur auf diesem Gerät) ================= */
 const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const ADMINS = ['crim'];
@@ -2597,7 +2632,7 @@ async function pwHash(name, pw) {
   catch (e) { let h = ''; let k = txt; for (let i = 0; i < 8; i++) { k = strHash(k + i).toString(16); h += k; } return 'f' + h; }
 }
 function setUser(u) {
-  G.user = { name: u.name, admin: ADMINS.includes(u.name.toLowerCase()) };
+  G.user = { name: u.name, admin: ADMINS.includes(u.name.toLowerCase()), key: u.hash || '' };
   SAVE_KEY = BASE_SAVE + '.' + u.name.toLowerCase();
   try { sessionStorage.setItem('je.user', u.name.toLowerCase()); } catch (e) { }
 }
@@ -2653,7 +2688,7 @@ function buySkin(i) {
 
 /* ================= Handy ================= */
 let phoneApp = 'home', phoneArg = null;
-function openPhone(app = 'home', arg = null) { phoneApp = app; phoneArg = arg; renderPhone(); if (G.ui !== 'phone') openUI('phone'); }
+function openPhone(app = 'home', arg = null) { phoneApp = app; phoneArg = arg; if (app === 'map') { closeUI(); openUI('map'); return; } renderPhone(); if (G.ui !== 'phone') openUI('phone'); }
 const APPS = [
   ['map', '🗺', 'Karte', '#2f7a43'], ['style', '⚔', 'Kampfstil', '#c62f2f'], ['wardrobe', '👕', 'Kleider-schrank', '#7a3fb0'], ['skins', '🦸', 'Skins', '#e0a020'],
   ['garage', '🚗', 'Garage', '#1f4e9c'], ['weather', '⛅', 'Wetter', '#2fa6b5'], ['profile', '📊', 'Profil', '#5a5a64'], ['online', '🌐', 'Online', '#2f8f5b'], ['rank', '🏆', 'Rangliste', '#d4a017'], ['admin', '🛡', 'Admin', '#111']];
@@ -2736,17 +2771,59 @@ function renderProfile() {
     Object.entries(STYLES).map(([id, st]) => `<div class="lvl"><span>${st.icon} ${st.name}</span><i><s style="width:${clamp(((S.sxp[id] || 0) - styleXpFor(styleLvl(id))) / (styleXpFor(styleLvl(id) + 1) - styleXpFor(styleLvl(id))), 0, 1) * 100}%;background:${st.color}"></s></i><small>Stufe ${styleLvl(id)}</small></div>`).join('') +
     `<p class="pnote">Besiegte Gegner: ${S.kills} · Kräfte: ${S.powers.length} · Katanas: ${S.katanas.length} · Skins: ${CHARS.filter((c, i) => ownsChar(i)).length} · Fahrzeuge: ${S.vehicles.length}</p>`;
 }
+let admTo = 'me';
+const admName = () => admTo === 'me' ? 'dich' : admTo === 'all' ? 'alle Spieler' : (others.get(admTo) || { name: '?' }).name;
+// Admin-Befehl ausführen (bei sich selbst) oder vom Admin empfangen (bei anderen)
+function admApply(a, arg, from) {
+  const by = from ? '🛡 Admin ' + from + ': ' : '';
+  if (a === 'yen') { const n = arg === 'big' ? 100000 : 10000; S.yen += n; if (from) msg(by + 'du bekommst ¥' + n.toLocaleString('de-DE') + '!', true); }
+  else if (a === 'heal') { P.hp = P.maxHp; P.mana = P.maxMana; if (from) msg(by + 'Leben & Mana voll!', true); }
+  else if (a === 'god') { P.god = !P.god; if (from) msg(by + (P.god ? 'du bist unverwundbar!' : 'Unverwundbar ist aus'), true); }
+  else if (a === 'turbo') { P.turbo = !P.turbo; if (from) msg(by + (P.turbo ? 'Superschnell an!' : 'Superschnell aus'), true); }
+  else if (a === 'all') { for (const pw of POWERS) if (!S.powers.includes(pw.id)) S.powers.push(pw.id); for (const k of KATANAS) if (!S.katanas.includes(k.id)) S.katanas.push(k.id); renderHotbar(); if (from) msg(by + 'du hast alle Kräfte & Katanas!', true); }
+  else if (a === 'bring' && Array.isArray(arg)) { if (P.veh) exitVehicle(); const x = arg[0] + 3, z = arg[2] + 3; P.pos.set(x, groundAt(x, z) + .5, z); P.vel.set(0, 0, 0); if (from) msg(by + 'du wurdest geholt!', true); }
+  else if (a === 'place' && typeof arg === 'string') { const pl = places.find(p => p.name === arg); if (pl) { if (P.veh) exitVehicle(); P.pos.set(pl.x + 6, groundAt(pl.x + 6, pl.z + 6) + 1, pl.z + 6); P.vel.set(0, 0, 0); msg((by || '') + 'Teleport nach ' + pl.name, !!from); } }
+  else if (a === 'kick') { msg(by + 'du wurdest für 10 Minuten aus dem Online-Modus entfernt.', true); }
+  if (from) { sfx('buy'); save(); if (G.ui === 'phone') renderPhone(); }
+}
+function admDo(a, arg) {
+  if (!isAdmin()) return;
+  if (admTo === 'me') { admApply(a, arg); return; }
+  if (!NET.admin || NET.status !== 'online') { msg('Für andere Spieler musst du online sein (Online-App).'); return; }
+  if (a === 'bring') arg = [P.pos.x, P.pos.y, P.pos.z];
+  netSend({ t: 'adm', a, arg, to: admTo });
+  msg('🛡 ' + ({ yen: 'Geld geschickt an ', heal: 'Geheilt: ', god: 'Unverwundbar umgeschaltet für ', turbo: 'Superschnell umgeschaltet für ', all: 'Alle Kräfte für ', bring: 'Hergeholt: ', place: 'Teleportiert: ', kick: 'Entfernt: ' }[a] || '') + admName());
+  if (a === 'kick' && admTo !== 'all') admTo = 'me';
+}
 function renderAdmin() {
-  return phoneHead('🛡 Admin') + `<p class="pnote">Nur ${esc(G.user.name)} sieht diese Seite.</p>` +
+  if (admTo !== 'me' && admTo !== 'all' && !others.has(admTo)) admTo = 'me';
+  const pl = [...others.values()], other = admTo !== 'me';
+  return phoneHead('🛡 Admin') + `<p class="pnote">Nur Admins sehen diese Seite.</p>` +
+    `<h4>Für wen?</h4><div class="opts"><button class="opt ${admTo === 'me' ? 'on' : ''}" data-to="me">🙂 Mich (${esc(G.user.name)})</button>` +
+    (pl.length ? `<button class="opt ${admTo === 'all' ? 'on' : ''}" data-to="all">👥 Alle Spieler</button>` + pl.map(o => `<button class="opt ${admTo === o.id ? 'on' : ''}" data-to="${o.id}">${esc(o.name)}</button>`).join('') : '') + `</div>` +
+    (pl.length ? '' : `<p class="pnote">${NET.status === 'online' ? 'Gerade ist niemand sonst online.' : 'Schalte in der Online-App den Online-Modus an, um andere Spieler zu wählen.'}</p>`) +
+    (NET.status === 'online' && !NET.admin && pl.length ? '<p class="pnote" style="color:#ff8a8a">Der Server erkennt dich nicht als Admin.</p>' : '') +
+    `<p class="pnote">Gewählt: <b>${esc(admName())}</b></p>` +
     `<h4>Geld</h4><div class="opts"><button class="opt" data-adm="y10">+ ¥10.000</button><button class="opt" data-adm="y100">+ ¥100.000</button></div>` +
+    (other ? `<h4>Spieler</h4><div class="opts"><button class="opt" data-adm="bring">📍 Zu mir holen</button>${admTo !== 'all' ? '<button class="opt" data-adm="goto">✈ Hinreisen</button>' : ''}<button class="opt" data-adm="kick" style="background:#7a2020">🚫 Rauswerfen (10 Min.)</button></div>` : '') +
+    (other ? '<p class="pnote">Uhrzeit und Wetter gelten nur für dich.</p>' : '') +
     `<h4>Uhrzeit</h4><div class="opts"><button class="opt" data-adm="t7">Morgen</button><button class="opt" data-adm="t12">Mittag</button><button class="opt" data-adm="t18.5">Abend</button><button class="opt" data-adm="t23">Nacht</button></div>` +
     `<h4>Wetter</h4>${chips(Object.entries(WEATHER).map(([k, w]) => ['w' + k, w.name]), 'w' + weather.cur, 'data-adm')}` +
-    `<h4>Cheats</h4><div class="opts"><button class="opt ${P.god ? 'on' : ''}" data-adm="god">Unverwundbar</button><button class="opt ${P.turbo ? 'on' : ''}" data-adm="turbo">Superschnell</button><button class="opt" data-adm="mana">Volles Mana & Leben</button><button class="opt" data-adm="all">Alle Kräfte & Katanas</button></div>` +
+    `<h4>Cheats</h4><div class="opts"><button class="opt ${!other && P.god ? 'on' : ''}" data-adm="god">Unverwundbar</button><button class="opt ${!other && P.turbo ? 'on' : ''}" data-adm="turbo">Superschnell</button><button class="opt" data-adm="mana">Volles Mana & Leben</button><button class="opt" data-adm="all">Alle Kräfte & Katanas</button></div>` +
     `<h4>Teleport</h4><div class="opts">${places.filter(p => p.size > 30).slice(0, 24).map(p => `<button class="opt" data-adm="tp:${esc(p.name)}">${esc(p.name)}</button>`).join('')}</div>`;
 }
 function wireAdmin(b) {
+  b.querySelectorAll('[data-to]').forEach(x => x.onclick = () => { const v = x.dataset.to; admTo = v === 'me' || v === 'all' ? v : +v; renderPhone(); });
   b.querySelectorAll('[data-adm]').forEach(x => x.onclick = () => {
     if (!isAdmin()) return; const a = x.dataset.adm;
+    if (a === 'kick' && !confirm(admName() + ' für 10 Minuten aus dem Online-Modus entfernen?')) return;
+    if (admTo !== 'me' && !(a[0] === 't' && a[1] !== 'p' && a !== 'turbo') && a[0] !== 'w') {
+      if (a === 'goto') { const o = others.get(admTo); if (o) { if (P.veh) exitVehicle(); P.pos.set(o.pos.x + 3, groundAt(o.pos.x + 3, o.pos.z + 3) + .5, o.pos.z + 3); P.vel.set(0, 0, 0); closeUI(); msg('Du bist bei ' + o.name); } return; }
+      if (a === 'y10' || a === 'y100') admDo('yen', a === 'y100' ? 'big' : 'small');
+      else if (a === 'mana') admDo('heal'); else if (a.startsWith('tp:')) admDo('place', a.slice(3));
+      else admDo(a);
+      renderPhone(); return;
+    }
     if (a === 'y10') S.yen += 10000; else if (a === 'y100') S.yen += 100000;
     else if (a[0] === 't' && a[1] !== 'p' && a !== 'turbo') G.clock = +a.slice(1);
     else if (a[0] === 'w') setWeather(a.slice(1));
@@ -2951,20 +3028,21 @@ function remoteCfg(c) {
 function netConnect() {
   if (!NET.on || NET.ws || !G.user || G.state !== 'play') return;
   if (!onSite && !API) return;
-  let ws; try { ws = new WebSocket((API ? 'wss://' + ONLINE_HOST : (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host) + '/api/ws?name=' + encodeURIComponent(G.user.name)); } catch (e) { NET.status = 'nicht möglich'; return; }
+  let ws; try { ws = new WebSocket((API ? 'wss://' + ONLINE_HOST : (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host) + '/api/ws?name=' + encodeURIComponent(G.user.name) + '&key=' + encodeURIComponent(G.user.key || '')); } catch (e) { NET.status = 'nicht möglich'; return; }
   NET.ws = ws; NET.status = 'verbinde …';
-  ws.onopen = () => { NET.status = 'online'; NET.retry = 0; NET.cfgDirty = true; };
+  ws.onopen = () => { NET.ok = true; NET.tries = 0; NET.status = 'online'; NET.retry = 0; NET.cfgDirty = true; };
   ws.onmessage = ev => { let m; try { m = JSON.parse(ev.data); } catch (e) { return; } netMsg(m); };
-  ws.onclose = () => { NET.ws = null; NET.status = NET.on ? 'getrennt – neuer Versuch …' : 'aus'; for (const id of [...others.keys()]) dropOther(id); NET.retry = Math.min(30, (NET.retry || 2) * 2); setTimeout(netConnect, NET.retry * 1000); };
+  ws.onclose = ev => { NET.ws = null; if (ev && ev.code === 4002) { NET.on = false; NET.status = 'vom Admin entfernt (10 Min.)'; for (const id of [...others.keys()]) dropOther(id); return; } if (NET.tries > 3 && !NET.ok) { NET.status = 'Name schon vergeben oder Server nicht erreichbar'; } NET.ok = false; NET.tries = (NET.tries || 0) + 1; NET.status = NET.on ? 'getrennt – neuer Versuch …' : 'aus'; for (const id of [...others.keys()]) dropOther(id); NET.retry = Math.min(30, (NET.retry || 2) * 2); setTimeout(netConnect, NET.retry * 1000); };
   ws.onerror = () => { NET.status = 'Server nicht erreichbar'; };
 }
 function netSend(o) { if (NET.ws && NET.ws.readyState === 1) NET.ws.send(JSON.stringify(o)); }
 function netMsg(m) {
-  if (m.t === 'hello') { NET.id = m.id; for (const p of m.players) { addOther(p.id, p.name, p.cfg); if (p.s) others.get(p.id).tgt = p.s; } if (m.players.length) msg(`🌐 Online! ${m.players.length} andere Spieler sind da.`); else msg('🌐 Online! Du bist gerade allein auf dem Server.'); }
+  if (m.t === 'hello') { NET.id = m.id; NET.admin = !!m.admin; for (const p of m.players) { addOther(p.id, p.name, p.cfg); if (p.s) others.get(p.id).tgt = p.s; } if (m.players.length) msg(`🌐 Online! ${m.players.length} andere Spieler sind da.`); else msg('🌐 Online! Du bist gerade allein auf dem Server.'); }
   else if (m.t === 'join') { addOther(m.id, m.name, null); msg('🌐 ' + m.name + ' ist da!'); }
   else if (m.t === 'leave') { const o = others.get(m.id); if (o) msg('🌐 ' + o.name + ' ist gegangen'); dropOther(m.id); }
   else if (m.t === 's') { const o = others.get(m.id); if (o) { if (!o.tgt) { o.pos.set(m.s[0], m.s[1], m.s[2]); } o.tgt = m.s; } }
   else if (m.t === 'cfg') { const o = others.get(m.id); if (o) { o.cfg = m.cfg; buildOther(o); } }
+  else if (m.t === 'adm') admApply(m.a, m.arg, m.from);
   else if (m.t === 'e') { const o = others.get(m.id); if (o && EMOTES[m.e]) showEmote(o, EMOTES[m.e]); }
 }
 function addOther(id, name, cfg) {
@@ -3045,7 +3123,7 @@ function checkUpdate() {
   if (location.hostname !== ONLINE_HOST) return;
   fetch('/version.json', { cache: 'no-store' }).then(r => r.json()).then(d => {
     if (!d || !d.v) return; if (!UPD.v) { UPD.v = d.v; return; }
-    if (d.v !== UPD.v && !UPD.pending) { UPD.pending = true; let n = 5; const tick = () => { msg(`⬆ Neues Update! Spiel lädt in ${n} s neu …`, true); if (n-- <= 0) { save(); location.reload(); } else setTimeout(tick, 1000); }; tick(); }
+    if (d.v !== UPD.v && !UPD.pending) { UPD.pending = true; let n = 5; const tick = () => { msg(`⬆ Neues Update! Spiel lädt in ${n} s neu …`, true); if (n-- <= 0) { save(); try { if (G.state === 'play') sessionStorage.setItem('je.resume', '1'); } catch (e) { } location.reload(); } else setTimeout(tick, 1000); }; tick(); }
   }).catch(() => { });
 }
 checkUpdate(); setInterval(checkUpdate, 45000);
@@ -3062,6 +3140,7 @@ function update(dt) {
     if (pressed.has('heroes')) openHeroes();
     if (pressed.has('phone')) openPhone();
     if (pressed.has('emotes')) openPhone('online');
+    if (pressed.has('flyaim')) { flyAim = !flyAim; try { localStorage.setItem('je.flyAim', flyAim ? '1' : '0'); } catch (e) { } msg(flyAim ? '✈ Blicksteuerung an: das Flugzeug fliegt, wohin du schaust' : '✈ Klassische Steuerung'); if (P.veh && P.veh.type === 'plane') setFlightButtons(P.veh); }
     if ((G.time | 0) % 5 === 0) returnParkedPlanes();
     if (pressed.has('vehicle')) { if (P.veh) exitVehicle(); else { const v = findVehicle(); if (v) enterVehicle(v); } }
     curInteract = findInteract();
@@ -3110,7 +3189,7 @@ function update(dt) {
   particles.update(dt);
   grassTime.value = G.time; updateGrass();
   if (waterMesh.material.normalMap) waterMesh.material.normalMap.offset.set(G.time * .004, G.time * .0025);
-  updateCamera(dt); updateWorldTime(dt); updateOnline(dt);
+  updateCamera(dt); updateWorldTime(dt); updateLabels(dt); updateOnline(dt);
   updateHUD();
   if ((G.time * 10 | 0) % 2 === 0) drawMini();
 }
@@ -3150,7 +3229,7 @@ function setMenuChar(i) {
 }
 function menuOwns(i, fresh) {
   const c = CHARS[i]; if (G.user && G.user.admin) return true; if (c.adminOnly) return false; if (c.price === 0) return true;
-  if (fresh) return false; const s = loadSave(); return !!(s && s.skins && s.skins.includes(i));
+  const s = loadSave(); return !!(s && ((s.skins && s.skins.includes(i)) || s.char === i));
 }
 function markLocked() {
   document.querySelectorAll('#chars .ch').forEach(el => { const i = +el.dataset.i; el.classList.toggle('locked', !menuOwns(i)); });
@@ -3192,7 +3271,7 @@ function toMenu() {
   const lo = $('logout'); if (lo) lo.onclick = e => { e.preventDefault(); try { sessionStorage.removeItem('je.user'); } catch (er) { } G.user = null; showLogin(); };
 }
 function applySave(s) {
-  Object.assign(S, { skins: s.skins || [], look: s.look || null, style: s.style || 'samurai', sxp: s.sxp || {}, xp: s.xp || 0, vehicles: s.vehicles || [], tune: s.tune || {}, katanas: s.katanas || [], katana: s.katana || null, equip: s.equip || (s.powers || []).slice(0, SLOTS), lvl: s.lvl || {}, yen: s.yen, powers: s.powers || [], planes: s.planes || [], owned: s.owned || [], destroyed: s.destroyed || [], char: s.char || 0, sel: s.sel || 0, kills: s.kills || 0 });
+  Object.assign(S, { skins: (s.skins || []).concat(s.skins && s.skins.includes(s.char || 0) ? [] : [s.char || 0]), look: s.look || null, style: s.style || 'samurai', sxp: s.sxp || {}, xp: s.xp || 0, vehicles: s.vehicles || [], tune: s.tune || {}, katanas: s.katanas || [], katana: s.katana || null, equip: s.equip || (s.powers || []).slice(0, SLOTS), lvl: s.lvl || {}, yen: s.yen, powers: s.powers || [], planes: s.planes || [], owned: s.owned || [], destroyed: s.destroyed || [], char: s.char || 0, sel: s.sel || 0, kills: s.kills || 0 });
   for (const id of S.owned) { const p = plots.find(p => p.id === id); if (p && !p.owned) ownPlot(p, false); }
   for (const id of S.destroyed) { const t = etemples.find(t => t.id === id); if (t && t.alive) destroyTemple(t, false); }
 }
@@ -3201,7 +3280,12 @@ function startGame(s) {
   if (worldDirty) { location.reload(); return; }
   worldDirty = true;
   if (s) applySave(s);
-  else { Object.assign(S, { skins: [], look: null, style: 'samurai', sxp: {}, xp: 0, vehicles: [], tune: {}, katanas: [], katana: null, equip: [], lvl: {}, yen: selChar === 0 ? 800 : 300, powers: [], planes: [], owned: [], destroyed: [], char: selChar, sel: 0, kills: 0 }); }
+  else {
+    let k = null; try { k = JSON.parse(sessionStorage.getItem('je.keep')); sessionStorage.removeItem('je.keep'); } catch (e) { }
+    k = k || {};
+    Object.assign(S, { skins: k.skins || (k.char != null ? [k.char] : []), look: k.look || null, style: k.style || 'samurai', sxp: k.sxp || {}, xp: k.xp || 0, vehicles: k.vehicles || [], tune: k.tune || {}, katanas: k.katanas || [], katana: k.katana || null,
+      equip: k.equip || (k.powers || []).slice(0, SLOTS), lvl: k.lvl || {}, yen: selChar === 0 ? 800 : 300, powers: k.powers || [], planes: k.planes || [], owned: [], destroyed: [], char: selChar, sel: 0, kills: k.kills || 0 });
+  }
   spawnPlayerModel();
   if (s && s.pos) { P.pos.set(s.pos[0], s.pos[1], s.pos[2]); P.hp = s.hp || 100; }
   else placeAtTemple(temples.find(t => t.place.name === 'Tokio'));
@@ -3218,7 +3302,12 @@ function startGame(s) {
 }
 $('heroBtn').addEventListener('click', e => { e.stopPropagation(); if (G.state === 'play' && !G.ui) openHeroes(); });
 $('phoneBtn').addEventListener('click', e => { e.stopPropagation(); if (G.state === 'play' && !G.ui) openPhone(); });
-$('play').addEventListener('click', () => { try { localStorage.removeItem(SAVE_KEY); } catch (e) { } startGame(null); });
+$('play').addEventListener('click', () => {
+  const old = loadSave();
+  if (old && !confirm('Neues Spiel starten?\n\nYen, Tempel und Grundstücke fangen neu an.\nDeine Kräfte, Katanas, Skins, Fahrzeuge und Flugzeuge bleiben!')) return;
+  try { if (old) sessionStorage.setItem('je.keep', JSON.stringify(old)); localStorage.removeItem(SAVE_KEY); } catch (e) { }
+  startGame(null);
+});
 $('cont').addEventListener('click', () => { const s = loadSave(); if (s) { s.char = selChar; startGame(s); } });
 
 addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
@@ -3233,7 +3322,7 @@ async function boot(data) {
   } catch (err) { loadText.textContent = 'Fehler beim Laden: ' + err.message; console.error(err); return; }
   $('loading').classList.add('hide');
   if (hotData) { try { localStorage.setItem(SAVE_KEY, JSON.stringify(hotData)); } catch (e) { } startGame(hotData); }
-  else { let u = null; try { u = sessionStorage.getItem('je.user'); } catch (e) { } const us = getUsers(); if (u && us[u]) { setUser(us[u]); toMenu(); } else showLogin(); }
+  else { let u = null; try { u = sessionStorage.getItem('je.user'); } catch (e) { } const us = getUsers(); if (u && us[u]) { setUser(us[u]); let r = null; try { r = sessionStorage.getItem('je.resume'); sessionStorage.removeItem('je.resume'); } catch (e) { } const sv = r && loadSave(); if (sv) { selChar = sv.char || 0; startGame(sv); } else toMenu(); } else showLogin(); }
   requestAnimationFrame(t => { last = t; loop(t); });
 }
 const hot = window.claude?.hot;

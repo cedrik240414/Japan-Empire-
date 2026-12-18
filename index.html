@@ -103,7 +103,8 @@ h2{margin:0 0 8px;font-size:24px}
 .item .p{color:var(--gold);font-weight:800}
 .item button.own{background:#2f6d3a}
 .close{background:#33293b;min-width:44px;padding:0 14px}
-#bigmapc{width:min(86vh,92vw);height:min(86vh,92vw);border-radius:14px;background:#1b4f7a}
+#bigmapc{width:min(76vh,76dvh,92vw);height:min(76vh,76dvh,92vw);border-radius:14px;background:#1b4f7a}
+#mapX{position:fixed;top:max(12px,env(safe-area-inset-top));right:14px;width:54px;height:54px;border-radius:50%;font-size:26px;font-weight:900;background:#e63b2e;color:#fff;border:3px solid #fff;z-index:60;box-shadow:0 4px 14px #0008}
 #help ul{margin:0;padding-left:18px;columns:2 240px;font-size:14px}
 #help li{margin:3px 0;break-inside:avoid}
 #help kbd{background:#3a2f42;border-radius:5px;padding:0 6px;font-weight:800}
@@ -158,6 +159,8 @@ button:disabled{opacity:.45;cursor:not-allowed}
 #tbtns button[data-b=special]{background:rgba(122,63,176,.9)}
 @media(max-width:700px){#phone{place-items:center;padding:0}#phoneBtn{top:auto;bottom:300px;left:22px;min-height:40px;font-size:12px}#combo{font-size:28px;right:12px}}
 .rank{width:100%;border-collapse:collapse;font-size:13px}.rank th,.rank td{padding:6px 4px;text-align:left;border-bottom:1px solid #ffffff14}.rank tr.me td{color:var(--gold);font-weight:800}
+#noseMark{position:absolute;width:26px;height:26px;margin:-13px 0 0 -13px;border:3px solid #ffe08a;border-radius:50%;pointer-events:none;display:none;box-shadow:0 0 6px #0008}
+*{touch-action:manipulation}#game,#game canvas,#joy,#tbtns button{touch-action:none}
 </style>
 </head>
 <body>
@@ -185,7 +188,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
     <h2>Wähle deinen Helden</h2>
     <div class="sub">Anime-Helden mit eigenen Stärken – gesperrte Skins kaufst du im Spiel</div>
     <div id="chars"></div>
-    <div id="mbtns"><button id="cont" class="hide">Weiterspielen</button><button id="play">Neues Spiel starten</button></div>
+    <div id="mbtns"><button id="cont" class="hide">Weiterspielen</button><button id="play" class="sec">Neues Spiel starten</button></div>
   </div>
 </div>
 
@@ -203,6 +206,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
   <div id="combo"></div>
   <canvas id="mini" width="170" height="170"></canvas>
   <div id="cross"></div>
+  <div id="noseMark"></div>
   <div id="prompt" class="panel hide"></div>
   <div id="msgs"></div>
   <div id="veh" class="panel hide"></div>
@@ -225,9 +229,9 @@ button:disabled{opacity:.45;cursor:not-allowed}
   <div class="items" id="items"></div>
 </div></div>
 
-<div id="mapm" class="modal hide"><div style="display:grid;gap:8px;justify-items:center">
+<div id="mapm" class="modal hide"><button id="mapX" data-close aria-label="Karte schließen">✕</button><div style="display:grid;gap:8px;justify-items:center">
   <canvas id="bigmapc" width="900" height="900"></canvas>
-  <button class="close" data-close>Karte schließen (M)</button>
+  <button class="close" data-close>Karte schließen (M)</button><div style="color:#fff;font-size:13px;opacity:.8">Tippe neben die Karte zum Schließen</div>
 </div></div>
 
 <div id="help" class="modal hide"><div class="panel">
@@ -246,6 +250,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
     <li><kbd>V</kbd> Ego-Sicht oder Sicht von hinten</li>
     <li><kbd>M</kbd> Japan-Karte, <kbd>H</kbd> diese Hilfe</li>
     <li><kbd>K</kbd> Held jederzeit wechseln · <kbd>P</kbd> Handy (Kleiderschrank, Kampfstil, Garage, Skins, Online, Rangliste)</li>
+    <li>✈ Flugzeug: es fliegt dahin, wo du hinschaust (Maus oder Wischen). <kbd>L</kbd> wechselt zur klassischen Steuerung</li>
     <li><kbd>T</kbd> Emotes für andere Spieler · Online spielst du automatisch mit allen auf der Website</li>
     <li><kbd>G</kbd> Spezialangriff deines Kampfstils · Ninja: Doppelsprung mit Leertaste</li>
     <li>✈ An jedem Flughafen stehen Gratis-Flugzeug und Helikopter: hingehen, <kbd>F</kbd> drücken, Shift = Vollgas, Leertaste = Nase hoch</li>
