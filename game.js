@@ -2223,8 +2223,49 @@ function updateNPCs(dt) {
 }
 
 /* ================= Fahrzeuge steuern ================= */
+// Einsteige-Animation (nach Cedriks Video): hingehen, Tür öffnen, bücken, reinsetzen, Beine nach vorne
+const isSeatCar = v => v && v.type === 'car' && CAR_KINDS[v.kind] && !CAR_KINDS[v.kind].bike && !CAR_KINDS[v.kind].boat;
+function seatWorld(v, out) {
+  const K2 = CAR_KINDS[v.kind], g = K2.glass && K2.glass[1] ? K2.glass[1] : [.3, 1.3];
+  const lx = -.42, ly = g[1] - .28 - 1.22, lz = g[0] - .62, c = Math.cos(v.yaw), sn = Math.sin(v.yaw);
+  return out.set(v.pos.x + c * lx + sn * lz, v.pos.y + ly, v.pos.z - sn * lx + c * lz);
+}
+function doorWorld(v, out) { const c = Math.cos(v.yaw), sn = Math.sin(v.yaw), K2 = CAR_KINDS[v.kind], hw = (K2.w || 1.8) / 2 + .75, lz = (K2.glass && K2.glass[1] ? K2.glass[1][0] : .3) - .4; return out.set(v.pos.x - c * hw + sn * lz, v.pos.y, v.pos.z + sn * hw + c * lz); }
+const BOARD = 1.3;
+function carSeatPose(dt) {
+  const v = P.veh; if (!isSeatCar(v)) return;
+  const h = P.model, b = P.board, a = P.alight;
+  let t = b ? b.t : a ? BOARD - a.t * 1.6 : BOARD;
+  if (b) { b.t += dt; if (b.t >= BOARD) P.board = null; }
+  if (a) { a.t += dt; if (BOARD - a.t * 1.6 <= .55) { P.alight = null; finishExit(v); return; } }
+  t = clamp(t, 0, BOARD);
+  const door = doorWorld(v, new T.Vector3()), seat = seatWorld(v, new T.Vector3()), faceCar = v.yaw + Math.PI / 2;
+  const sm = u => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); };
+  let pos, face, speed = 0;
+  if (t < .42) { const from = b ? b.from : door, u = sm(t / .42); pos = from.clone().lerp(door, u); face = Math.atan2(door.x - from.x, door.z - from.z); speed = from.distanceTo(door) > .3 && u < .95 ? 3.2 : 0; pos.y = groundAt(pos.x, pos.z); }
+  else if (t < .65) { pos = door.clone(); pos.y = Math.max(groundAt(pos.x, pos.z), v.pos.y); face = faceCar; }
+  else { const u = sm((t - .65) / .32); pos = door.clone().lerp(seat, u); pos.y = lerp(Math.max(groundAt(door.x, door.z), v.pos.y), seat.y, u); face = faceCar + (v.yaw - faceCar) * sm((t - .75) / .3); }
+  h.root.position.copy(pos); h.root.rotation.set(0, face, 0);
+  animH(h, dt, { speed });
+  if (t >= .42 && t < .65) { const u = Math.sin(clamp((t - .42) / .23, 0, 1) * Math.PI); h.sL.rotation.x = -1.35 * u; h.sL.rotation.z = .35 * u; h.eL.rotation.x = -.2; h.spine.rotation.y = .3 * u; }
+  if (t >= .65) {
+    const bend = Math.sin(clamp((t - .65) / .35, 0, 1) * Math.PI), sit = sm((t - .85) / .4);
+    h.body.position.y = lerp(.93 - bend * .2, .5, sm((t - .7) / .3)); h.body.rotation.x = bend * .55 - sit * .12;
+    h.hL.rotation.x = h.hR.rotation.x = lerp(-bend * .7, -1.45, sit); h.kL.rotation.x = h.kR.rotation.x = lerp(bend * 1.1, .45, sit);
+    h.hL.rotation.z = .08; h.hR.rotation.z = -.08;
+    h.sL.rotation.x = h.sR.rotation.x = lerp(-.3, -1.0, sit); h.eL.rotation.x = h.eR.rotation.x = lerp(-.3, -.6, sit); h.sL.rotation.z = -.12 * sit; h.sR.rotation.z = .12 * sit;
+    h.head.rotation.x = 0;
+  }
+  if (b || a) { P.pos.copy(pos); P.face = face; }
+}
+function finishExit(v) {
+  P.veh = null; P.model.root.visible = C.mode !== 'fps'; setFlightButtons(false);
+  P.pos.copy(doorWorld(v, _v)); P.pos.y = Math.max(groundAt(P.pos.x, P.pos.z), v.pos.y); P.vel.set(0, 0, 0); P.face = v.yaw + Math.PI / 2;
+  P.model.body.rotation.x = 0; P.model.body.position.y = .93; v.speed = 0; v.parked = true; engineSound(false, 0);
+}
 function enterVehicle(v) {
-  P.veh = v; v.ai = false; P.model.root.visible = !!(CAR_KINDS[v.kind] && CAR_KINDS[v.kind].bike); P.fly = false;
+  if (isSeatCar(v) && !P.veh) { P.board = { t: 0, from: P.pos.clone() }; v.speed = 0; }
+  P.veh = v; v.ai = false; P.model.root.visible = !!(CAR_KINDS[v.kind] && (CAR_KINDS[v.kind].bike || isSeatCar(v))); P.fly = false;
   if (v.type === 'car') msg(CAR_KINDS[v.kind].boat ? 'Leinen los! W/S Gas, A/D lenken' : 'W/S Gas & Bremse, A/D lenken, Shift Turbo, F aussteigen');
   else if (v.kind === 'heli') msg(isTouch ? 'Joystick: fliegen und drehen · Steigen / Sinken: hoch und runter' : 'W/S vor/zurück, A/D drehen, Leertaste steigen, C sinken', true);
   else msg(flyAim ? (isTouch ? 'Vollgas, dann wischen: das Flugzeug fliegt, wohin du schaust!' : 'Shift = Vollgas · Maus: das Flugzeug fliegt, wohin du schaust · L = Steuerung wechseln') : (isTouch ? 'Vollgas drücken, schnell werden, dann „Nase hoch“ zum Abheben!' : 'Shift = Vollgas · bei Tempo Leertaste = Nase hoch · C = Nase runter · A/D lenken'), true);
@@ -2247,6 +2288,8 @@ function setFlightButtons(v) {
   });
 }
 function exitVehicle() {
+  if (isSeatCar(P.veh) && !P.board && !P.alight && G.ui == null && Math.abs(P.veh.speed) < 25) { P.alight = { t: 0 }; P.veh.speed = 0; engineSound(false, 0); return; }
+  P.board = P.alight = null;
   const v = P.veh; P.veh = null; P.model.root.visible = C.mode !== 'fps'; setFlightButtons(false);
   const side = _v.set(Math.cos(v.yaw), 0, -Math.sin(v.yaw)).multiplyScalar(v.type === 'car' ? 2.4 : 4.5);
   P.pos.copy(v.pos).add(side); P.pos.y = Math.max(P.pos.y, groundAt(P.pos.x, P.pos.z));
@@ -2639,7 +2682,8 @@ function updateCamera(dt) {
     }
   } else {
     let dist = 4.6, target = P.pos.clone().setY(P.pos.y + 1.55), sh = .65;
-    if (v) {
+    if (v && (P.board || P.alight)) { dist = 6.5; sh = .2; target = P.pos.clone().setY(P.pos.y + 1.2); }
+    else if (v) {
       dist = v.type === 'car' ? 9 : v.kind === 'heli' ? 16 : v.kind === 'jet' ? 24 : 18; sh = 0;
       target = v.pos.clone().setY(v.pos.y + (v.type === 'car' ? 1.8 : 3));
       if (v.type !== 'car' && aimFly) { /* Kamera folgt dem Blick, das Flugzeug folgt der Kamera */ }
@@ -2658,7 +2702,7 @@ function updateCamera(dt) {
   }
   if (C.shake > 0) { C.shake = Math.max(0, C.shake - dt * 1.8); camera.position.add(_v.set(rand() - .5, rand() - .5, rand() - .5).multiplyScalar(C.shake * .5)); }
   inp.lx = inp.ly = 0;
-  P.model.root.visible = (!P.veh || (P.veh.type === 'car' && CAR_KINDS[P.veh.kind].bike)) && C.mode !== 'fps';
+  P.model.root.visible = (!P.veh || (P.veh.type === 'car' && (CAR_KINDS[P.veh.kind].bike || isSeatCar(P.veh)))) && (C.mode !== 'fps' || !!P.board || !!P.alight);
   if (vmKatana) {
     vmKatana.visible = !P.veh && C.mode === 'fps' && !P.sheathed;
     const u = 1 - P.slash, d = P.side ? 1 : -1, bob = Math.sin(G.time * 9) * Math.min(1, Math.hypot(P.vel.x, P.vel.z) / 6) * .02;
@@ -3205,8 +3249,8 @@ function update(dt) {
     if (pressed.has('interact') && curInteract) curInteract.act();
     for (const id in P.cds) P.cds[id] = Math.max(0, P.cds[id] - dt);
     if (P.veh) {
-      if (P.veh.type === 'car') updateCar(P.veh, dt); else updatePlane(P.veh, dt);
-      P.model.root.position.copy(P.pos); riderPose(dt);
+      if (P.veh.type === 'car') { if (P.board || P.alight) { P.veh.speed = 0; } else updateCar(P.veh, dt); } else updatePlane(P.veh, dt);
+      if (P.veh) { P.model.root.position.copy(P.pos); riderPose(dt); carSeatPose(dt); }
     } else {
       engineSound(false, 0);
       updatePlayer(dt);
