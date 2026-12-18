@@ -22,6 +22,7 @@
 - Ego-Sicht oder Sicht von hinten (Taste V), Touch-Steuerung auf Handy/Tablet
 - **Neo-Tokio**: Wolkenkratzer-Stadt mit 8 kaufbaren Türmen und dem **Sky Garden** (London) – jeder Turm hat Etagen, Aufzug, unten eine Garage mit Autos und oben einen Hangar mit Hubschrauber; Türme bringen Miete
 - **Militärbasis**: Zaun, Wachtürme, Kasernen, Hangars, Radar, Start- und Landebahn, Kampfjets, Hubschrauber und Panzer (schießen mit der Schlag-Taste)
+- Katana-Kombo mit 5 Schlägen: Querschlag, Schulterhieb, Stich, Hieb von oben, Drehschlag
 - Kräfte-Gesten: Druckwelle, Himmelszeichen, Energie sammeln, Ausbruch
 - Einsteige-Animation fürs Auto, Flugzeuge fliegen dorthin, wo man hinschaut (Taste L wechselt)
 - Admins können sich selbst, einzelne Spieler oder alle auswählen (Geld, Heilen, Herholen, Rauswerfen); Namen sind online durch das Passwort geschützt
