@@ -12,6 +12,8 @@
 - Skins kosten Yen, Goldschatten nur für Admins; Kleiderschrank mit Kleidung gekaufter Skins
 - 5 Kampfstile (Samurai, Ninja, Magier, Kampfkünstler, Dämonenjäger) mit Spezialangriffen und Leveln
 - Tag und Nacht, Regen, Gewitter, Nebel, Schneestürme
+- Online-Modus: alle Spieler auf der Website sehen sich, Emotes (kein freier Chat), Rangliste
+- Automatische Updates: das Spiel lädt neue Versionen selbst nach
 - Handy mit Apps, Garage mit Motorrad, Roller, Supersportwagen, SUV, Geländewagen, Speedboot und Tuning
 - Städte, Dörfer, Tempelgegenden, Flughäfen, Berge (inkl. Fuji), Wälder, Reisfelder, Strommasten
 - Autos (Linksverkehr) zum Übernehmen, Flugzeuge, Helikopter und Kampfjet
@@ -25,3 +27,8 @@
 Steuerung: WASD, Maus, Leertaste, Shift, E, F, V, Q/Rechtsklick, 1–9, M (Karte), H (Hilfe).
 
 Three.js (MIT-Lizenz) liegt in `vendor/`.
+
+## Server
+
+- `server/online.js`: Cloudflare Worker mit Durable Object `Room` (Spieler, Emotes, Rangliste)
+- `server/build_site.py`: baut `_worker.js` für Cloudflare Pages (Spieldateien, `/version.json`, `/api/*` zum Online-Server)

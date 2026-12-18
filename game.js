@@ -1595,7 +1595,7 @@ addEventListener('keydown', e => {
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(k)) e.preventDefault();
   if (!e.repeat) {
     if (k === 'KeyE') pressed.add('interact'); else if (k === 'KeyF') pressed.add('vehicle'); else if (k === 'KeyV') pressed.add('view');
-    else if (k === 'KeyM') pressed.add('map'); else if (k === 'KeyK') pressed.add('heroes'); else if (k === 'KeyH') pressed.add('help'); else if (k === 'KeyQ') pressed.add('power'); else if (k === 'KeyX') pressed.add('sheath'); else if (k === 'KeyG') pressed.add('special'); else if (k === 'KeyP') pressed.add('phone');
+    else if (k === 'KeyM') pressed.add('map'); else if (k === 'KeyK') pressed.add('heroes'); else if (k === 'KeyH') pressed.add('help'); else if (k === 'KeyQ') pressed.add('power'); else if (k === 'KeyX') pressed.add('sheath'); else if (k === 'KeyG') pressed.add('special'); else if (k === 'KeyP') pressed.add('phone'); else if (k === 'KeyT') pressed.add('emotes');
     if (k === 'Space') pressed.add('jumpEdge');
     else if (/^Digit[1-6]$/.test(k)) selectPower(+k.slice(5) - 1);
   }
@@ -1671,7 +1671,7 @@ function stats() {
 }
 function spawnPlayerModel() {
   if (P.model) scene.remove(P.model.root);
-  P.cfg = playerCfg();
+  P.cfg = playerCfg(); if (typeof NET !== 'undefined') NET.cfgDirty = true;
   P.model = buildHumanoid(P.cfg);
   scene.add(P.model.root);
   attachKatana();
@@ -2351,7 +2351,7 @@ function closeUI() {
 }
 document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); closeUI(); }));
 $('pause').addEventListener('click', e => { if (e.target.id === 'tomenu') return; closeUI(); if (!isTouch) { try { const r = canvas.requestPointerLock(); if (r && r.catch) r.catch(() => { }); } catch (err) { } } });
-$('tomenu').addEventListener('click', e => { e.stopPropagation(); save(); closeUI(); toMenu(); });
+$('tomenu').addEventListener('click', e => { e.stopPropagation(); save(); closeUI(); toMenu(); if (NET.ws) { NET.on = false; NET.ws.close(); } });
 let shopTab = 'mine', shopTemple = null;
 function openShop(t) { shopTemple = t; $('shopt').textContent = t.name; renderShop(); openUI('shop'); }
 function renderShop() {
@@ -2656,7 +2656,7 @@ let phoneApp = 'home', phoneArg = null;
 function openPhone(app = 'home', arg = null) { phoneApp = app; phoneArg = arg; renderPhone(); if (G.ui !== 'phone') openUI('phone'); }
 const APPS = [
   ['map', '🗺', 'Karte', '#2f7a43'], ['style', '⚔', 'Kampfstil', '#c62f2f'], ['wardrobe', '👕', 'Kleider-schrank', '#7a3fb0'], ['skins', '🦸', 'Skins', '#e0a020'],
-  ['garage', '🚗', 'Garage', '#1f4e9c'], ['weather', '⛅', 'Wetter', '#2fa6b5'], ['profile', '📊', 'Profil', '#5a5a64'], ['admin', '🛡', 'Admin', '#111']];
+  ['garage', '🚗', 'Garage', '#1f4e9c'], ['weather', '⛅', 'Wetter', '#2fa6b5'], ['profile', '📊', 'Profil', '#5a5a64'], ['online', '🌐', 'Online', '#2f8f5b'], ['rank', '🏆', 'Rangliste', '#d4a017'], ['admin', '🛡', 'Admin', '#111']];
 function phoneHead(title) { return `<div class="phd"><button class="pback" data-app="home">‹</button><h3>${title}</h3></div>`; }
 function chips(list, cur, attr) { return `<div class="opts">${list.map(([v, l]) => `<button class="opt ${String(v) === String(cur) ? 'on' : ''}" ${attr}="${esc(v)}">${l}</button>`).join('')}</div>`; }
 function swatches(list, cur, attr) { return `<div class="opts">${list.map(c => `<button class="sw ${c === cur ? 'on' : ''}" ${attr}="${c}" style="background:${c}" aria-label="${c}"></button>`).join('')}</div>`; }
@@ -2676,13 +2676,15 @@ function renderPhone() {
   else if (phoneApp === 'garage') h = renderGarage();
   else if (phoneApp === 'weather') h = phoneHead('Wetter & Zeit') + `<div class="pwall"><div class="pbig">${clockText()}</div><div>${weatherName()}</div></div><p class="pnote">Ein Tag dauert 16 Minuten. Das Wetter wechselt von selbst: Sonne, Regen, Gewitter, Nebel und im Norden und auf hohen Bergen Schneestürme.</p>`;
   else if (phoneApp === 'profile') h = renderProfile();
+  else if (phoneApp === 'online') h = renderOnline();
+  else if (phoneApp === 'rank') h = renderRanking();
   else if (phoneApp === 'admin' && isAdmin()) h = renderAdmin();
   else if (phoneApp === 'map') { closeUI(); openUI('map'); return; }
   b.innerHTML = h;
   b.querySelectorAll('[data-app]').forEach(x => x.onclick = () => openPhone(x.dataset.app));
   b.querySelectorAll('[data-buy]').forEach(x => x.onclick = () => { buySkin(+x.dataset.buy); renderPhone(); });
   b.querySelectorAll('[data-play]').forEach(x => x.onclick = () => { S.look = null; closeUI(); switchChar(+x.dataset.play); });
-  wireWardrobe(b); wireStyles(b); wireGarage(b); wireAdmin(b);
+  wireWardrobe(b); wireStyles(b); wireGarage(b); wireAdmin(b); wireOnline(b);
 }
 function renderWardrobe() {
   const L = ensureLook(), owned = CHARS.map((c, i) => i).filter(ownsChar);
@@ -2771,7 +2773,7 @@ const styleLvl = id => Math.min(20, Math.floor(Math.sqrt(((S.sxp && S.sxp[id]) |
 function addXp(n) {
   const before = charLevel(); S.xp = (S.xp || 0) + n; const now = charLevel();
   P.maxHp = 100 + (now - 1) * 6;
-  if (now > before) { P.hp = P.maxHp; msg(`⭐ Level ${now}! Mehr Leben. ${personaLine()}`, true); sfx('buy'); particles.emit(_v.copy(P.pos).setY(P.pos.y + 1), 60, '#ffd23f', { speed: 6, up: 4, size: 1.4, life: .9 }); }
+  if (now > before) { NET.scoreT = Math.min(NET.scoreT, 2); P.hp = P.maxHp; msg(`⭐ Level ${now}! Mehr Leben. ${personaLine()}`, true); sfx('buy'); particles.emit(_v.copy(P.pos).setY(P.pos.y + 1), 60, '#ffd23f', { speed: 6, up: 4, size: 1.4, life: .9 }); }
 }
 function addStyleXp(n) {
   const id = S.style, b = styleLvl(id); S.sxp[id] = (S.sxp[id] || 0) + n;
@@ -2929,6 +2931,125 @@ function wireGarage(b) {
   }
 }
 
+
+/* ================= Online-Modus, Rangliste & automatische Updates ================= */
+const ONLINE_HOST = 'japan-empire.pages.dev';
+const onSite = location.hostname === ONLINE_HOST || location.hostname === 'localhost';
+const API = location.hostname === ONLINE_HOST ? '' : 'https://' + ONLINE_HOST;
+const EMOTES = ['👋 Hallo!', '😂 Haha', '👍 GG', '🔥 Krass!', '🏁 Rennen?', '⚔ Duell?', '🤝 Freunde?', '🚗 Komm mit!', '🎉 Party!', '😎 Cool', '🙏 Danke', '👀 Hier!'];
+const NET = { on: false, ws: null, id: 0, status: 'aus', sendT: 0, cfgDirty: true, retry: 0, scoreT: 30, top: null };
+const others = new Map();
+try { NET.on = localStorage.getItem('je.online') !== '0'; } catch (e) { NET.on = true; }
+const HAIR_OK = new Set(HAIR_M.concat(HAIR_F));
+function remoteCfg(c) {
+  const base = CHARS[(c && CHARS[c.char]) ? c.char : 0];
+  if (!c || !c.look) return base;
+  const o = Object.assign({}, base, c.look); o.extras = (c.look.extras || []).slice();
+  if (!HAIR_OK.has(o.hair)) o.hair = base.hair; if (!OUTFIT_NAMES[o.outfit]) o.outfit = base.outfit;
+  if (o.extras.includes('aura') && !o.glow) o.glow = o.acc1; return o;
+}
+function netConnect() {
+  if (!NET.on || NET.ws || !G.user || G.state !== 'play') return;
+  if (!onSite && !API) return;
+  let ws; try { ws = new WebSocket((API ? 'wss://' + ONLINE_HOST : (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host) + '/api/ws?name=' + encodeURIComponent(G.user.name)); } catch (e) { NET.status = 'nicht möglich'; return; }
+  NET.ws = ws; NET.status = 'verbinde …';
+  ws.onopen = () => { NET.status = 'online'; NET.retry = 0; NET.cfgDirty = true; };
+  ws.onmessage = ev => { let m; try { m = JSON.parse(ev.data); } catch (e) { return; } netMsg(m); };
+  ws.onclose = () => { NET.ws = null; NET.status = NET.on ? 'getrennt – neuer Versuch …' : 'aus'; for (const id of [...others.keys()]) dropOther(id); NET.retry = Math.min(30, (NET.retry || 2) * 2); setTimeout(netConnect, NET.retry * 1000); };
+  ws.onerror = () => { NET.status = 'Server nicht erreichbar'; };
+}
+function netSend(o) { if (NET.ws && NET.ws.readyState === 1) NET.ws.send(JSON.stringify(o)); }
+function netMsg(m) {
+  if (m.t === 'hello') { NET.id = m.id; for (const p of m.players) { addOther(p.id, p.name, p.cfg); if (p.s) others.get(p.id).tgt = p.s; } if (m.players.length) msg(`🌐 Online! ${m.players.length} andere Spieler sind da.`); else msg('🌐 Online! Du bist gerade allein auf dem Server.'); }
+  else if (m.t === 'join') { addOther(m.id, m.name, null); msg('🌐 ' + m.name + ' ist da!'); }
+  else if (m.t === 'leave') { const o = others.get(m.id); if (o) msg('🌐 ' + o.name + ' ist gegangen'); dropOther(m.id); }
+  else if (m.t === 's') { const o = others.get(m.id); if (o) { if (!o.tgt) { o.pos.set(m.s[0], m.s[1], m.s[2]); } o.tgt = m.s; } }
+  else if (m.t === 'cfg') { const o = others.get(m.id); if (o) { o.cfg = m.cfg; buildOther(o); } }
+  else if (m.t === 'e') { const o = others.get(m.id); if (o && EMOTES[m.e]) showEmote(o, EMOTES[m.e]); }
+}
+function addOther(id, name, cfg) {
+  if (others.has(id)) return;
+  const o = { id, name, cfg, pos: new T.Vector3(0, -500, 0), face: 0, tgt: null, model: null, label: makeLabel(name, .42, { color: '#ffe08a', bg: 'rgba(20,14,26,.7)' }), veh: null, vk: '', emote: null, flags: 0 };
+  scene.add(o.label); others.set(id, o); buildOther(o);
+}
+function buildOther(o) { if (o.model) scene.remove(o.model.root); o.model = buildHumanoid(remoteCfg(o.cfg)); scene.add(o.model.root); }
+function dropOther(id) { const o = others.get(id); if (!o) return; if (o.model) scene.remove(o.model.root); scene.remove(o.label); if (o.veh) scene.remove(o.veh); if (o.emote) scene.remove(o.emote); others.delete(id); }
+function showEmote(o, txt) { if (o.emote) scene.remove(o.emote); o.emote = makeLabel(txt, .6, { bg: 'rgba(255,255,255,.92)', color: '#17121c', stroke: null }); o.emoteT = 4; scene.add(o.emote); sfx('coin'); }
+function sendEmote(i) { netSend({ t: 'e', e: i }); const me = { pos: P.pos, emote: null }; if (myEmote) scene.remove(myEmote); myEmote = makeLabel(EMOTES[i], .6, { bg: 'rgba(255,255,255,.92)', color: '#17121c', stroke: null }); myEmoteT = 4; scene.add(myEmote); }
+let myEmote = null, myEmoteT = 0;
+function updateOnline(dt) {
+  if (NET.on && !NET.ws && G.user && !NET.pending) { NET.pending = true; setTimeout(() => { NET.pending = false; netConnect(); }, 400); }
+  if (NET.ws && NET.ws.readyState === 1) {
+    if (NET.cfgDirty) { NET.cfgDirty = false; netSend({ t: 'cfg', cfg: { char: S.char, look: S.look ? Object.fromEntries(Object.entries(S.look).filter(([k]) => k !== 'voice' && k !== 'persona')) : null } }); }
+    NET.sendT -= dt;
+    if (NET.sendT <= 0) { NET.sendT = .1; const v = P.veh; const fl = (P.punch > .5 ? 1 : 0) | (P.slash > .5 ? 2 : 0) | (P.cast > .5 ? 4 : 0) | (P.onGround ? 8 : 0) | (P.fly ? 16 : 0);
+      netSend({ t: 's', s: [P.pos.x, P.pos.y, P.pos.z, P.face, Math.hypot(P.vel.x, P.vel.z), fl, v ? v.kind : '', v ? v.yaw : 0, v ? v.pitch : 0, v ? v.roll : 0] }); }
+  }
+  for (const o of others.values()) {
+    const t = o.tgt; if (!t) continue;
+    const k = Math.min(1, 10 * dt); o.pos.x += (t[0] - o.pos.x) * k; o.pos.y += (t[1] - o.pos.y) * k; o.pos.z += (t[2] - o.pos.z) * k;
+    let df = t[3] - o.face; df = Math.atan2(Math.sin(df), Math.cos(df)); o.face += df * k;
+    const far = o.pos.distanceToSquared(camera.position) > 700 * 700, vk = t[6] || '';
+    if (vk !== o.vk) { if (o.veh) scene.remove(o.veh); o.veh = null; o.vk = vk; if (CAR_KINDS[vk]) { o.veh = makeCar(vk, '#9aa3ad'); } else if (PLANE_INFO[vk]) { o.veh = planeMesh(vk); scene.add(o.veh); } }
+    const bike = CAR_KINDS[vk] && CAR_KINDS[vk].bike;
+    if (o.veh) { o.veh.visible = !far; o.veh.position.copy(o.pos); o.veh.rotation.set(PLANE_INFO[vk] ? -t[8] : t[8], t[7], t[9]); if (o.veh.userData.prop) o.veh.userData.prop.rotation[vk === 'heli' ? 'y' : 'z'] += dt * 30; }
+    const m = o.model; m.root.visible = !far && (!o.veh || bike);
+    if (m.root.visible) {
+      m.root.position.copy(o.pos); m.root.rotation.set(0, o.face, 0);
+      if ((t[5] & 1) && !(o.flags & 1)) o.punch = 1; if ((t[5] & 4) && !(o.flags & 4)) o.cast = 1; o.flags = t[5];
+      o.punch = Math.max(0, (o.punch || 0) - dt * 3); o.cast = Math.max(0, (o.cast || 0) - dt * 2);
+      animH(m, dt, { speed: bike ? 0 : t[4], air: !(t[5] & 8) && !(t[5] & 16), fly: !!(t[5] & 16), punch: o.punch, side: 0, cast: o.cast, slash: (t[5] & 2) ? .5 : 0 });
+      if (bike) { m.root.rotation.set(0, t[7], 0); m.hL.rotation.x = m.hR.rotation.x = -1.35; m.kL.rotation.x = m.kR.rotation.x = 1.6; m.sL.rotation.x = m.sR.rotation.x = -1.15; }
+    }
+    o.label.visible = !far; o.label.position.copy(o.pos).setY(o.pos.y + (o.veh && !bike ? 4 : 2.35));
+    if (o.emote) { o.emoteT -= dt; o.emote.position.copy(o.pos).setY(o.pos.y + (o.veh && !bike ? 5 : 3.1)); if (o.emoteT <= 0) { scene.remove(o.emote); o.emote = null; } }
+  }
+  if (myEmote) { myEmoteT -= dt; myEmote.position.copy(P.pos).setY(P.pos.y + 3); if (myEmoteT <= 0) { scene.remove(myEmote); myEmote = null; } }
+  NET.scoreT -= dt; if (NET.scoreT <= 0 && NET.on && G.user) { NET.scoreT = 60; postScore(); }
+}
+function postScore() {
+  fetch(API + '/api/score', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: G.user.name, lvl: charLevel(), kills: S.kills | 0, temples: S.destroyed.length, style: S.style }) }).then(r => r.json()).then(d => { if (d && d.rank) NET.rank = d.rank; }).catch(() => { });
+}
+function renderOnline() {
+  const list = [...others.values()].map(o => ({ o, d: o.pos.distanceTo(P.pos) })).sort((a, b) => a.d - b.d);
+  return phoneHead('🌐 Online') + `<div class="pwall"><div class="pbig">${NET.on ? (NET.status === 'online' ? '🟢 Online' : '🟡 ' + NET.status) : '⚪ Aus'}</div><div>${others.size + (NET.status === 'online' ? 1 : 0)} Spieler auf dem Server</div></div>` +
+    `<div class="opts"><button class="opt ${NET.on ? 'on' : ''}" data-net="toggle">${NET.on ? 'Online-Modus an' : 'Online-Modus aus'}</button></div>` +
+    (!onSite && !API ? '<p class="pnote">Online geht nur auf der Website.</p>' : '') +
+    `<h4>Emotes</h4><div class="opts">${EMOTES.map((e, i) => `<button class="opt" data-emote="${i}">${e}</button>`).join('')}</div>` +
+    `<h4>Spieler</h4>${list.length ? list.map(({ o, d }) => `<div class="scard"><div class="t">${esc(o.name)}<small>${Math.round(d)} m</small></div><div class="opts"><button class="opt" data-goto="${o.id}">Hinreisen</button></div></div>`).join('') : '<p class="pnote">Gerade ist niemand sonst online. Schick deinen Freunden den Link!</p>'}` +
+    `<p class="pnote">Zum Schutz gibt es keinen freien Chat, nur Emotes. Melde dich bei einem Erwachsenen, wenn jemand komisch ist.</p>`;
+}
+function renderRanking() {
+  const t = NET.top;
+  if (!t) { fetch(API + '/api/top').then(r => r.json()).then(d => { NET.top = d; if (G.ui === 'phone' && phoneApp === 'rank') renderPhone(); }).catch(() => { NET.top = { err: true }; if (G.ui === 'phone' && phoneApp === 'rank') renderPhone(); }); }
+  const me = G.user ? G.user.name.toLowerCase() : '';
+  return phoneHead('🏆 Rangliste') + `<p class="pnote">Punkte = Level × 1000 + Dämonentempel × 500 + Siege × 5. Wird jede Minute im Online-Modus gesendet.</p>` +
+    (!t ? '<p>Lädt …</p>' : t.err ? '<p class="pnote">Rangliste nicht erreichbar.</p>' :
+      `<table class="rank"><tr><th>#</th><th>Name</th><th>Lv</th><th>Punkte</th></tr>${t.top.map((e, i) => `<tr class="${e.name.toLowerCase() === me ? 'me' : ''}"><td>${i < 3 ? ['🥇', '🥈', '🥉'][i] : i + 1}</td><td>${esc(e.name)} ${STYLES[e.style] ? STYLES[e.style].icon : ''}</td><td>${e.lvl}</td><td>${e.score.toLocaleString('de-DE')}</td></tr>`).join('')}</table>` + (t.top.length ? '' : '<p class="pnote">Noch leer – sei der Erste!</p>')) +
+    `<div class="opts" style="margin-top:10px"><button class="opt" data-net="refresh">Aktualisieren</button><button class="opt" data-net="post">Meine Punkte senden</button></div>`;
+}
+function wireOnline(b) {
+  b.querySelectorAll('[data-net]').forEach(x => x.onclick = () => {
+    const a = x.dataset.net;
+    if (a === 'toggle') { NET.on = !NET.on; try { localStorage.setItem('je.online', NET.on ? '1' : '0'); } catch (e) { } if (!NET.on && NET.ws) NET.ws.close(); NET.status = NET.on ? 'verbinde …' : 'aus'; }
+    if (a === 'refresh') NET.top = null;
+    if (a === 'post') { NET.scoreT = 0; setTimeout(() => { NET.top = null; renderPhone(); }, 1200); }
+    renderPhone();
+  });
+  b.querySelectorAll('[data-emote]').forEach(x => x.onclick = () => { sendEmote(+x.dataset.emote); closeUI(); });
+  b.querySelectorAll('[data-goto]').forEach(x => x.onclick = () => { const o = others.get(+x.dataset.goto); if (!o) return; if (P.veh) exitVehicle(); P.pos.set(o.pos.x + 3, groundAt(o.pos.x + 3, o.pos.z + 3) + .5, o.pos.z + 3); P.vel.set(0, 0, 0); closeUI(); msg('Du bist bei ' + o.name); });
+}
+// Automatische Updates: neue Version wird erkannt, Spiel speichert und lädt neu
+const UPD = { v: null, t: 20 };
+function checkUpdate() {
+  if (location.hostname !== ONLINE_HOST) return;
+  fetch('/version.json', { cache: 'no-store' }).then(r => r.json()).then(d => {
+    if (!d || !d.v) return; if (!UPD.v) { UPD.v = d.v; return; }
+    if (d.v !== UPD.v && !UPD.pending) { UPD.pending = true; let n = 5; const tick = () => { msg(`⬆ Neues Update! Spiel lädt in ${n} s neu …`, true); if (n-- <= 0) { save(); location.reload(); } else setTimeout(tick, 1000); }; tick(); }
+  }).catch(() => { });
+}
+checkUpdate(); setInterval(checkUpdate, 45000);
+
 /* ================= Hauptschleife ================= */
 let incomeT = 0, saveT = 0, last = performance.now();
 function update(dt) {
@@ -2940,6 +3061,7 @@ function update(dt) {
     if (pressed.has('help')) openUI('help');
     if (pressed.has('heroes')) openHeroes();
     if (pressed.has('phone')) openPhone();
+    if (pressed.has('emotes')) openPhone('online');
     if ((G.time | 0) % 5 === 0) returnParkedPlanes();
     if (pressed.has('vehicle')) { if (P.veh) exitVehicle(); else { const v = findVehicle(); if (v) enterVehicle(v); } }
     curInteract = findInteract();
@@ -2988,7 +3110,7 @@ function update(dt) {
   particles.update(dt);
   grassTime.value = G.time; updateGrass();
   if (waterMesh.material.normalMap) waterMesh.material.normalMap.offset.set(G.time * .004, G.time * .0025);
-  updateCamera(dt); updateWorldTime(dt);
+  updateCamera(dt); updateWorldTime(dt); updateOnline(dt);
   updateHUD();
   if ((G.time * 10 | 0) % 2 === 0) drawMini();
 }
@@ -3117,5 +3239,5 @@ async function boot(data) {
 const hot = window.claude?.hot;
 if (hot && hot.ready) hot.ready(d => boot(d)); else boot(null);
 // Test-Hook
-window.__JE = { openPhone, doSpecial: () => doSpecial(stats()), summonVehicle, setWeather, get myRide() { return myRide; }, VEH, STYLES, doLogin, buySkin, buyKatana, KATANAS, get vm() { return vmKatana; }, openShop, usePower, POWERS, selectPower, enemyTarget: () => enemies.find(e => !e.dead), arenas, openDuel, startDuel, DUELS, onRoad, get duel() { return duel; }, S, P, C, G, places, etemples, temples, plots, airports, cars, planes, enemies, startGame, spawnPlane, enterVehicle, heightAt };
+window.__JE = { NET, others, sendEmote, openPhone, doSpecial: () => doSpecial(stats()), summonVehicle, setWeather, get myRide() { return myRide; }, VEH, STYLES, doLogin, buySkin, buyKatana, KATANAS, get vm() { return vmKatana; }, openShop, usePower, POWERS, selectPower, enemyTarget: () => enemies.find(e => !e.dead), arenas, openDuel, startDuel, DUELS, onRoad, get duel() { return duel; }, S, P, C, G, places, etemples, temples, plots, airports, cars, planes, enemies, startGame, spawnPlane, enterVehicle, heightAt };
 })();
