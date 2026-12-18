@@ -2,7 +2,12 @@
 
 3D-Open-World-Spiel im Browser auf einer Karte von ganz Japan (Hokkaido, Honshu, Shikoku, Kyushu).
 
-- 61 Helden zur Auswahl (u. a. Kaito im schwarzen Anzug, Spezial-Skins **Avocado3seb** und **entety_2806**, eigene Gruppen Fluch-Akademie, Piratenbande, Spionfamilie)
+**Spielen:** https://japan-empire.pages.dev
+
+- 62 Helden zur Auswahl (u. a. Kaito im schwarzen Anzug, Spezial-Skins **Avocado3seb**, **entety_2806** und **Goldschatten**)
+- 98 Kräfte, verbesserbar bis Stufe 5, 6 Ausrüstungsplätze
+- 8 Katanas mit Spezialeffekten
+- Gratis-Flugzeug und Helikopter an jedem Flughafen, Duell-Tempel
 - Städte, Dörfer, Tempelgegenden, Flughäfen, Berge (inkl. Fuji), Wälder, Reisfelder, Strommasten
 - Autos (Linksverkehr) zum Übernehmen, Flugzeuge, Helikopter und Kampfjet
 - Tempel-Shops: Zauberkräfte, Anime-Kräfte und Flugzeuge kaufen

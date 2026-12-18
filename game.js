@@ -1331,7 +1331,7 @@ function updateAICar(c, dt) {
 }
 
 const PLANE_INFO = {
-  prop: { name: 'Propellerflugzeug', max: 75, acc: 16, stall: 22, turn: .9, gear: 1.15, price: 1000, desc: 'Langsam und leicht zu fliegen.', color: '#d7263d' },
+  prop: { name: 'Propellerflugzeug', max: 75, acc: 26, stall: 22, turn: .9, gear: 1.15, price: 1000, desc: 'Leicht zu fliegen. Gratis – steht an jedem Flughafen!', color: '#d7263d' },
   heli: { name: 'Helikopter', max: 55, heli: true, gear: 1.45, price: 2000, desc: 'Kann in der Luft stehen bleiben.', color: '#f2a516' },
   jet: { name: 'Privatjet', max: 150, acc: 24, stall: 38, turn: .75, gear: 1.3, price: 3000, desc: 'Sehr schnell über ganz Japan.', color: '#1f4e9c' },
   fighter: { name: 'Kampfjet', max: 210, acc: 42, stall: 42, turn: 1.25, gear: 1.2, price: 6000, desc: 'Extrem schnell, feuert Raketen (Linksklick / Schlag).', color: '#5c6670' },
@@ -2088,11 +2088,27 @@ function updateNPCs(dt) {
 function enterVehicle(v) {
   P.veh = v; v.ai = false; P.model.root.visible = false; P.fly = false;
   if (v.type === 'car') msg('W/S Gas & Bremse, A/D lenken, F aussteigen');
-  else if (v.kind === 'heli') msg('W/S vor/zurück, A/D drehen, Leertaste hoch, C runter');
-  else msg('W Gas, S bremsen, A/D lenken, Leertaste/C oder Maus: Nase hoch/runter');
+  else if (v.kind === 'heli') msg(isTouch ? 'Joystick: fliegen und drehen · Steigen / Sinken: hoch und runter' : 'W/S vor/zurück, A/D drehen, Leertaste steigen, C sinken', true);
+  else msg(isTouch ? 'Vollgas drücken, schnell werden, dann „Nase hoch“ zum Abheben!' : 'Shift = Vollgas · bei Tempo Leertaste = Nase hoch · C = Nase runter · A/D lenken', true);
+  if (v.type === 'plane') setFlightButtons(v);
+}
+const BTN_DEFAULT = {};
+function setFlightButtons(v) {
+  document.querySelectorAll('#tbtns button').forEach(b => {
+    const a = b.dataset.b; if (!(a in BTN_DEFAULT)) BTN_DEFAULT[a] = b.textContent;
+    let t = BTN_DEFAULT[a];
+    if (v) {
+      if (a === 'jump') t = v.kind === 'heli' ? 'Steigen' : 'Nase hoch';
+      if (a === 'down') t = v.kind === 'heli' ? 'Sinken' : 'Nase runter';
+      if (a === 'sprint') t = v.kind === 'heli' ? 'Rennen' : 'Vollgas';
+      if (a === 'attack' && v.kind === 'fighter') t = 'Raketen';
+      if (a === 'vehicle') t = 'Aussteigen';
+    }
+    b.textContent = t;
+  });
 }
 function exitVehicle() {
-  const v = P.veh; P.veh = null; P.model.root.visible = C.mode !== 'fps';
+  const v = P.veh; P.veh = null; P.model.root.visible = C.mode !== 'fps'; setFlightButtons(false);
   const side = _v.set(Math.cos(v.yaw), 0, -Math.sin(v.yaw)).multiplyScalar(v.type === 'car' ? 2.4 : 4.5);
   P.pos.copy(v.pos).add(side); P.pos.y = Math.max(P.pos.y, groundAt(P.pos.x, P.pos.z));
   P.vel.set(0, 0, 0); P.face = v.yaw;
@@ -2146,6 +2162,7 @@ function updatePlane(v, dt) {
     v.roll = lerp(v.roll, onG ? 0 : -turn * .8, Math.min(1, 3 * dt));
     v.yaw -= (onG ? turn * .9 : (-v.roll * 1.1 + turn * .25)) * info.turn * dt * (onG ? clamp(v.speed / 10, 0, 1) : 1);
     let pin = (inp.jump ? 1 : 0) - (inp.down ? 1 : 0) - mdy * 6;
+    if (onG && !pin && v.speed > info.stall * 1.15 && v.throttle > .6) pin = .6; // Startassistent
     v.pitch = clamp(v.pitch + pin * dt * 1.1 * lift, -1.1, 1.1);
     if (!pin) v.pitch *= (1 - .3 * dt);
     if (!onG && v.speed < info.stall) v.pitch = Math.max(-1.1, v.pitch - dt * .5);
@@ -2160,6 +2177,24 @@ function updatePlane(v, dt) {
   P.pos.copy(v.pos);
   if (v.speed > 40) particles.emit(_v.copy(v.pos).addScaledVector(_v2.set(Math.sin(v.yaw), 0, Math.cos(v.yaw)), -6), 1, '#ffffff', { speed: .3, size: 1.2, life: .6 });
   engineSound(true, v.speed * .6);
+}
+function spawnParkedPlanes() {
+  for (const ap of airports) {
+    for (const [kind, dx, dz, yaw] of [['prop', -20, 20, Math.PI / 2], ['heli', 2, 26, 0]]) {
+      const m = planeMesh(kind); scene.add(m);
+      const pos = new T.Vector3(ap.x + dx, 0, ap.z + dz); pos.y = Math.max(heightAt(pos.x, pos.z), 0) + PLANE_INFO[kind].gear;
+      const v = { type: 'plane', kind, mesh: m, prop: m.userData.prop, pos, yaw, pitch: 0, roll: 0, speed: 0, throttle: 0, free: true, home: { ap, pos: pos.clone(), yaw } };
+      m.position.copy(pos); m.rotation.set(0, yaw, 0); planes.push(v);
+    }
+    const lab = makeLabel('✈ Gratis fliegen', 2.6, { color: '#ffe08a' }); lab.position.set(ap.x - 9, ap.y + 7, ap.z + 23); scene.add(lab);
+  }
+}
+// Gratis-Flugzeuge kehren zurück, wenn sie weit weg verlassen wurden
+function returnParkedPlanes() {
+  for (const v of planes) if (v.free && v !== P.veh && v.home && v.pos.distanceTo(v.home.pos) > 30 && v.pos.distanceTo(P.pos) > 300) {
+    v.pos.copy(v.home.pos); v.yaw = v.home.yaw; v.pitch = v.roll = v.speed = v.throttle = 0; v.vy = 0;
+    v.mesh.position.copy(v.pos); v.mesh.rotation.set(0, v.yaw, 0);
+  }
 }
 function spawnPlane(kind, ap) {
   const m = planeMesh(kind); scene.add(m);
@@ -2251,7 +2286,7 @@ function renderShop() {
     $('items').querySelectorAll('button[data-eq]').forEach(b => b.onclick = () => toggleEquip(b.dataset.eq));
     return;
   }
-  if (shopTab === 'plane') items = Object.entries(PLANE_INFO).map(([id, p]) => ({ id, name: p.name, price: p.price, desc: p.desc, color: p.color, own: S.planes.includes(id) }));
+  if (shopTab === 'plane') items = Object.entries(PLANE_INFO).map(([id, p]) => ({ id, name: p.name, price: p.price, desc: p.desc, color: p.color, own: S.planes.includes(id) || id === 'prop' }));
   else items = POWERS.filter(p => p.cat === shopTab).map(p => ({ id: p.id, name: p.name, price: p.price, desc: p.desc + (p.mana ? ` Mana: ${p.mana}.` : ''), color: p.color, own: S.powers.includes(p.id) }));
   $('items').innerHTML = items.map(it => `<div class="item"><div class="t"><i style="background:${it.color}"></i>${it.name}</div><p>${it.desc}</p><div class="p">¥ ${it.price}</div><button data-id="${it.id}" class="${it.own ? 'own' : ''}" ${it.own || S.yen < it.price ? 'disabled' : ''}>${it.own ? 'Gekauft' : S.yen < it.price ? 'Zu teuer' : 'Kaufen'}</button></div>`).join('');
   $('items').querySelectorAll('button[data-id]').forEach(b => b.onclick = () => buy(b.dataset.id));
@@ -2326,10 +2361,16 @@ function updateHUD() {
   else if (curInteract) txt = `<kbd>${isTouch ? 'Aktion' : 'E'}</kbd>${curInteract.label}`;
   else if (veh) txt = `<kbd>${isTouch ? 'Einsteigen' : 'F'}</kbd>${veh.type === 'car' ? 'Auto übernehmen' : 'Ins Flugzeug steigen'}`;
   if (duel) txt = 'Besiege deinen Gegner im Ring!';
-  if (P.veh) txt = `<kbd>${isTouch ? 'Einsteigen' : 'F'}</kbd>Aussteigen`;
+  if (P.veh) txt = isTouch ? '' : '<kbd>F</kbd>Aussteigen';
+  $('hotbar').style.display = P.veh ? 'none' : '';
   if (pr.dataset.t !== txt) { pr.dataset.t = txt; pr.innerHTML = txt; pr.classList.toggle('hide', !txt); }
   const vh = $('veh');
-  if (P.veh) { vh.classList.remove('hide'); const kmh = Math.round(Math.abs(P.veh.speed) * 3.6); vh.innerHTML = `${kmh} km/h<small>${P.veh.type === 'plane' ? 'Höhe ' + Math.round(P.veh.pos.y) + ' m · Schub ' + Math.round((P.veh.throttle || 0) * 100) + '%' : 'Auto'}</small>`; }
+  if (P.veh) { vh.classList.remove('hide'); const kmh = Math.round(Math.abs(P.veh.speed) * 3.6); const pv = P.veh, info = PLANE_INFO[pv.kind];
+    if (pv.type === 'plane') {
+      const alt = Math.round(pv.pos.y - Math.max(heightAt(pv.pos.x, pv.pos.z), 0) - info.gear), th = Math.round((pv.throttle || 0) * 100);
+      const state = info.heli ? (alt < 1 ? 'Am Boden – steigen zum Abheben' : 'In der Luft') : alt < 1 ? (pv.speed < info.stall ? 'Vollgas geben…' : 'Jetzt Nase hoch!') : pv.speed < info.stall ? '⚠ Zu langsam!' : 'Im Flug';
+      vh.innerHTML = `${kmh} km/h<small>${info.name} · Höhe ${Math.max(0, alt)} m${info.heli ? '' : ` · Schub ${th}%`}</small>${info.heli ? '' : `<div style="height:6px;width:160px;background:#0006;border-radius:3px;margin-top:4px"><div style="height:100%;width:${th}%;background:#f5c24c;border-radius:3px"></div></div>`}<small style="color:#ffe08a">${state}</small>`;
+    } else vh.innerHTML = `${kmh} km/h<small>Auto</small>`; }
   else vh.classList.add('hide');
   $('cross').style.display = P.veh ? 'none' : '';
 }
@@ -2452,6 +2493,7 @@ function update(dt) {
     if (pressed.has('map')) openUI('map');
     if (pressed.has('help')) openUI('help');
     if (pressed.has('heroes')) openHeroes();
+    if ((G.time | 0) % 5 === 0) returnParkedPlanes();
     if (pressed.has('vehicle')) { if (P.veh) exitVehicle(); else { const v = findVehicle(); if (v) enterVehicle(v); } }
     curInteract = findInteract();
     if (pressed.has('interact') && curInteract) curInteract.act();
@@ -2474,7 +2516,7 @@ function update(dt) {
       if (pl.pos.y > gr + .1) {
         pl.pos.y -= 28 * dt; pl.pos.x += Math.sin(pl.yaw) * pl.speed * dt * .5; pl.pos.z += Math.cos(pl.yaw) * pl.speed * dt * .5; pl.pitch = Math.max(-.9, pl.pitch - dt);
         pl.mesh.position.copy(pl.pos); pl.mesh.rotation.set(-pl.pitch, pl.yaw, pl.roll);
-        if (pl.pos.y <= gr + .1) { explode(pl.pos.clone(), 8, 40); scene.remove(pl.mesh); planes.splice(i, 1); }
+        if (pl.pos.y <= gr + .1) { if (pl.speed < 12 && Math.abs(pl.pitch) < .5) { pl.pos.y = gr; pl.speed = 0; pl.pitch = 0; } else if (pl.free && pl.home) { explode(pl.pos.clone(), 8, 40); pl.pos.copy(pl.home.pos); pl.yaw = pl.home.yaw; pl.speed = pl.pitch = pl.roll = 0; pl.mesh.position.copy(pl.pos); pl.mesh.rotation.set(0, pl.yaw, 0); } else { explode(pl.pos.clone(), 8, 40); scene.remove(pl.mesh); planes.splice(i, 1); } }
       }
     }
     updateEnemies(dt); updateDuel(); updateProjectiles(dt); updateEffects(dt); updateClones(dt); updateNPCs(dt);
@@ -2578,6 +2620,8 @@ function startGame(s) {
   spawnPlayerModel();
   if (s && s.pos) { P.pos.set(s.pos[0], s.pos[1], s.pos[2]); P.hp = s.hp || 100; }
   else placeAtTemple(temples.find(t => t.place.name === 'Tokio'));
+  spawnParkedPlanes();
+  if (!S.planes.includes('prop')) S.planes.unshift('prop');
   $('menu').classList.add('hide'); $('hud').classList.remove('hide'); if (isTouch) $('touch').classList.remove('hide');
   G.state = 'play'; renderHotbar(); audio();
   if (!s) { openUI('help'); msg('Willkommen in Japan, ' + CHARS[S.char].name + '!', true); }
