@@ -8,6 +8,11 @@
 - 98 Kräfte, verbesserbar bis Stufe 5, 6 Ausrüstungsplätze
 - 8 Katanas mit Spezialeffekten
 - Gratis-Flugzeug und Helikopter an jedem Flughafen, Duell-Tempel
+- Anmeldung mit Name und Passwort (nur auf dem Gerät), Admin-Konto „crim“
+- Skins kosten Yen, Goldschatten nur für Admins; Kleiderschrank mit Kleidung gekaufter Skins
+- 5 Kampfstile (Samurai, Ninja, Magier, Kampfkünstler, Dämonenjäger) mit Spezialangriffen und Leveln
+- Tag und Nacht, Regen, Gewitter, Nebel, Schneestürme
+- Handy mit Apps, Garage mit Motorrad, Roller, Supersportwagen, SUV, Geländewagen, Speedboot und Tuning
 - Städte, Dörfer, Tempelgegenden, Flughäfen, Berge (inkl. Fuji), Wälder, Reisfelder, Strommasten
 - Autos (Linksverkehr) zum Übernehmen, Flugzeuge, Helikopter und Kampfjet
 - Tempel-Shops: Zauberkräfte, Anime-Kräfte und Flugzeuge kaufen

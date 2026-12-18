@@ -120,6 +120,43 @@ h2{margin:0 0 8px;font-size:24px}
 #tbtns button[data-b=jump]{background:rgba(47,109,58,.9)}
 @media(max-width:700px){#heroBtn{top:auto;bottom:250px;left:22px;min-height:40px;font-size:12px}#stats{width:170px;padding:8px 10px}#yen{font-size:22px}#mini{width:116px;height:116px}.slot{width:50px;height:50px;font-size:9px}#prompt{bottom:76px;font-size:13px}}
 @media (prefers-reduced-motion:reduce){#msgs div{animation:none}}
+
+#login{position:fixed;inset:0;z-index:40;display:grid;place-items:center;background:radial-gradient(circle at 50% 30%,#e63b2e 0 110px,transparent 111px),#17121c}
+.lbox{width:min(400px,92vw);padding:24px;display:flex;flex-direction:column;gap:12px}
+.lbox .logo{display:flex;align-items:center;gap:10px}.lbox .logo b{width:28px;height:28px;border-radius:50%;background:#e63b2e}.lbox h1{margin:0;font-size:28px}
+.lbox p{margin:0;opacity:.85}.lbox label{display:flex;flex-direction:column;gap:4px;font-weight:700;font-size:14px}
+.lbox input{font:inherit;padding:12px;border-radius:12px;border:2px solid #3b2f48;background:#120e16;color:#fff;min-height:44px}
+.lbox input:focus{outline:none;border-color:var(--gold)}
+#lerr{color:#ff8a80;min-height:1.2em;font-weight:700;font-size:14px}
+.lbtns{display:flex;gap:8px}.lbtns button{flex:1}button.sec{background:#33293b}
+.lbox small{opacity:.6;font-size:12px}
+#who{font-size:13px;opacity:.9;margin-bottom:6px}#who a{color:var(--gold)}.adm{background:#ffd23f;color:#111;border-radius:6px;padding:1px 6px;font-weight:900;font-size:11px}
+.ch.locked img{filter:grayscale(.85) brightness(.55)}.ch.locked span::before{content:'🔒 '}
+button:disabled{opacity:.45;cursor:not-allowed}
+#phoneBtn{position:absolute;left:14px;top:240px;pointer-events:auto;background:rgba(23,18,28,.85);border:2px solid #4ff6ff;font-size:13px}
+#clock{font-size:12px;opacity:.85;margin-top:2px}
+#combo{position:absolute;right:30px;top:42%;font-size:42px;font-weight:900;color:#ffd23f;text-shadow:0 3px 0 #b3201f,0 0 18px rgba(255,180,40,.6);opacity:0;transition:opacity .4s;pointer-events:none;font-style:italic}
+#combo.pop{animation:pop .25s}@keyframes pop{0%{transform:scale(1.6)}100%{transform:scale(1)}}
+#phone{place-items:center end;padding-right:5vw}
+.phone{width:min(400px,94vw);height:min(760px,92vh);background:#0f0c14;border:4px solid #2c2633;border-radius:36px;display:flex;flex-direction:column;padding:12px 14px;box-shadow:0 20px 60px rgba(0,0,0,.6)}
+.pbar{display:flex;justify-content:space-between;align-items:center;font-size:13px;font-weight:800;margin-bottom:8px}.pbar .notch{width:90px;height:22px;background:#000;border-radius:12px}.pbar .close{min-height:34px;padding:0 12px;background:#33293b}
+#pbody{overflow-y:auto;flex:1;padding:2px}
+.pwall{background:linear-gradient(135deg,#e63b2e,#7a3fb0);border-radius:22px;padding:18px;margin-bottom:16px}.pbig{font-size:34px;font-weight:900}
+.apps{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.app{display:flex;flex-direction:column;align-items:center;gap:4px;background:none;padding:4px;font-size:11px;font-weight:700;min-height:0;line-height:1.15;text-align:center}
+.app b{width:56px;height:56px;border-radius:16px;display:grid;place-items:center;font-size:28px}
+.phd{display:flex;align-items:center;gap:8px;margin-bottom:6px}.phd h3{margin:0}.pback{min-height:36px;padding:0 12px;background:#33293b;font-size:20px}
+.pnote{font-size:13px;opacity:.8;margin:4px 0 10px}
+#pbody h4{margin:14px 0 6px;font-size:14px}.sub2{font-size:12px;opacity:.75;margin:8px 0 4px}
+.opts{display:flex;flex-wrap:wrap;gap:6px}.opt{background:#33293b;min-height:38px;padding:0 10px;font-size:13px;display:inline-flex;align-items:center;gap:6px}.opt.on{background:var(--red)}
+.opt .dot{width:12px;height:12px;border-radius:50%;display:inline-block;border:1px solid #fff6}
+.sw{width:36px;height:36px;min-height:36px;border-radius:50%;padding:0;border:3px solid #ffffff22}.sw.on{border-color:#fff;box-shadow:0 0 0 2px var(--red)}
+.pgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.pcard{background:#2a2231;border-radius:12px;padding:5px;display:flex;flex-direction:column;gap:4px;font-size:12px;text-align:center;border:2px solid transparent}.pcard.on{border-color:var(--gold)}
+.pcard img{width:100%;aspect-ratio:4/5;border-radius:8px;background:#241c2b}.pcard b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pcard button{min-height:34px;padding:0 4px;font-size:12px}
+.scard{background:#2a2231;border-radius:14px;padding:12px;margin-bottom:10px;border:2px solid transparent}.scard .t{display:flex;align-items:center;gap:8px;font-weight:800}.scard .t b{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;font-size:20px}.scard .t small{opacity:.7;margin-left:auto}.scard p{font-size:13px;margin:6px 0}
+.lvl{display:grid;grid-template-columns:120px 1fr auto;gap:8px;align-items:center;font-size:13px;margin:8px 0}.lvl i{height:10px;background:#0006;border-radius:5px;overflow:hidden}.lvl s{display:block;height:100%;background:var(--gold)}
+#tbtns button[data-b=special]{background:rgba(122,63,176,.9)}
+@media(max-width:700px){#phone{place-items:center;padding:0}#phoneBtn{top:auto;bottom:300px;left:22px;min-height:40px;font-size:12px}#combo{font-size:28px;right:12px}}
 </style>
 </head>
 <body>
@@ -127,14 +164,25 @@ h2{margin:0 0 8px;font-size:24px}
 
 <div id="loading"><div class="box"><h1>Japan Empire</h1><div id="lbar"><i></i></div><div id="ltext">Japan wird erschaffen …</div></div></div>
 
+<div id="login" class="hide"><div class="panel lbox">
+  <div class="logo"><b></b><h1>Japan Empire</h1></div>
+  <p>Melde dich an oder erstelle ein neues Konto.</p>
+  <label>Name<input id="lname" maxlength="20" autocomplete="username" spellcheck="false"></label>
+  <label>Passwort<input id="lpass" type="password" autocomplete="current-password"></label>
+  <div id="lerr" role="alert"></div>
+  <div class="lbtns"><button id="lin">Anmelden</button><button id="lnew" class="sec">Neues Konto</button></div>
+  <small>Konten und Spielstände werden nur auf diesem Gerät gespeichert. Benutze kein Passwort, das du woanders verwendest.</small>
+</div></div>
+
 <div id="menu" class="hide">
   <div id="preview">
     <div class="logo"><b></b><h1>Japan Empire</h1></div>
     <div id="cinfo" class="panel"></div>
   </div>
   <div id="side" class="panel">
+    <div id="who"></div>
     <h2>Wähle deinen Helden</h2>
-    <div class="sub">62 Anime-Helden mit eigenen Stärken</div>
+    <div class="sub">Anime-Helden mit eigenen Stärken – gesperrte Skins kaufst du im Spiel</div>
     <div id="chars"></div>
     <div id="mbtns"><button id="cont" class="hide">Weiterspielen</button><button id="play">Neues Spiel starten</button></div>
   </div>
@@ -146,9 +194,12 @@ h2{margin:0 0 8px;font-size:24px}
     <div class="bar" id="hpb"><i></i></div>
     <div class="bar" id="mpb"><i></i></div>
     <div id="loc">Japan</div>
+    <div id="clock"></div>
     <div id="quest"></div>
   </div>
   <button id="heroBtn">Held wechseln (K)</button>
+  <button id="phoneBtn">📱 Handy (P)</button>
+  <div id="combo"></div>
   <canvas id="mini" width="170" height="170"></canvas>
   <div id="cross"></div>
   <div id="prompt" class="panel hide"></div>
@@ -163,7 +214,7 @@ h2{margin:0 0 8px;font-size:24px}
   <div id="tbtns">
     <button data-b="interact">Aktion</button><button data-b="vehicle">Einsteigen</button><button data-b="view">Ansicht</button>
     <button data-b="down">Runter</button><button data-b="jump">Sprung</button><button data-b="map">Karte</button>
-    <button data-b="power">Kraft</button><button data-b="attack">Schlag</button><button data-b="sprint">Rennen</button><button data-b="sheath" style="grid-column:2">Katana</button>
+    <button data-b="power">Kraft</button><button data-b="attack">Schlag</button><button data-b="sprint">Rennen</button><button data-b="sheath" style="grid-column:2">Katana</button><button data-b="special">Spezial</button>
   </div>
 </div>
 
@@ -193,7 +244,8 @@ h2{margin:0 0 8px;font-size:24px}
     <li><kbd>F</kbd> ins Auto / Flugzeug ein- und aussteigen</li>
     <li><kbd>V</kbd> Ego-Sicht oder Sicht von hinten</li>
     <li><kbd>M</kbd> Japan-Karte, <kbd>H</kbd> diese Hilfe</li>
-    <li><kbd>K</kbd> Held jederzeit wechseln</li>
+    <li><kbd>K</kbd> Held jederzeit wechseln · <kbd>P</kbd> Handy (Kleiderschrank, Kampfstil, Garage, Skins)</li>
+    <li><kbd>G</kbd> Spezialangriff deines Kampfstils · Ninja: Doppelsprung mit Leertaste</li>
     <li>✈ An jedem Flughafen stehen Gratis-Flugzeug und Helikopter: hingehen, <kbd>F</kbd> drücken, Shift = Vollgas, Leertaste = Nase hoch</li>
     <li><kbd>X</kbd> Katana ziehen / wegstecken (Katanas gibt es im Tempel-Shop)</li>
     <li>Rote Dämonentempel zerstören bringt viele Yen</li>
@@ -212,6 +264,11 @@ h2{margin:0 0 8px;font-size:24px}
 <div id="airport" class="modal hide"><div class="panel">
   <div class="mhead"><h2 id="airt">Flughafen</h2><span class="y" id="airy"></span><button class="close" data-close>Schließen</button></div>
   <div class="items" id="airitems"></div>
+</div></div>
+
+<div id="phone" class="modal hide"><div class="phone">
+  <div class="pbar"><span id="pclock"></span><span class="notch"></span><button class="close" data-close aria-label="Schließen">✕</button></div>
+  <div id="pbody"></div>
 </div></div>
 
 <div id="pause" class="modal hide"><div class="panel" style="text-align:center;width:auto;padding:26px 34px">
