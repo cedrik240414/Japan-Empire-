@@ -188,6 +188,7 @@ const PLACE_DEF = [
   ['Shirakawa-go', 136.91, 36.26, 'village', 28], ['Takayama', 137.25, 36.12, 'village', 32], ['Hakone', 139.05, 35.27, 'village', 28], ['Asahikawa', 142.36, 43.77, 'village', 32],
   ['Akita', 140.15, 39.72, 'village', 30], ['Morioka', 141.15, 39.7, 'village', 30], ['Tottori', 134.24, 35.45, 'village', 28], ['Nagano', 138.19, 36.65, 'village', 32],
   ['Kushiro', 144.38, 43.05, 'village', 30], ['Wakayama', 135.33, 34.17, 'village', 28], ['Miyazaki', 131.4, 31.92, 'village', 30], ['Kochi', 133.53, 33.58, 'village', 30],
+  ['Neo-Tokio', 141.1, 39.0, 'metro', 95], ['Militärbasis', 133.6, 35.0, 'military', 70],
   ['Flughafen Narita', 140.39, 35.79, 'airport', 0], ['Flughafen Kansai', 135.38, 34.36, 'airport', 0], ['Flughafen Chitose', 141.68, 42.8, 'airport', 0],
   ['Flughafen Kitakyushu', 130.88, 33.75, 'airport', 0], ['Flughafen Sendai', 140.85, 37.95, 'airport', 0], ['Flughafen Kagoshima', 130.74, 31.82, 'airport', 0],
 ];
@@ -195,7 +196,7 @@ const ENEMY_DEF = [['Aokigahara', 138.62, 35.48], ['Osorezan', 141.09, 41.3], ['
   ['Iya-Tal', 133.83, 33.87], ['Dewa Sanzan', 140.0, 38.7], ['Kii-Berge', 135.9, 33.95], ['Shiretoko', 144.9, 43.95], ['Hida-Alpen', 137.6, 36.0],
   ['Bandai', 140.07, 37.6], ['Chugoku-Berge', 132.9, 34.95], ['Tsugaru', 140.35, 40.55], ['Yubari', 142.1, 43.05], ['Chichibu', 138.85, 35.95], ['Ashizuri', 132.98, 32.9]];
 const ROADS_DEF = [['Sapporo', 'Asahikawa'], ['Sapporo', 'Hakodate'], ['Asahikawa', 'Kushiro'], ['Sapporo', 'Flughafen Chitose'], ['Hakodate', 'Aomori'], ['Aomori', 'Akita'], ['Aomori', 'Morioka'],
-  ['Morioka', 'Sendai'], ['Akita', 'Niigata'], ['Sendai', 'Flughafen Sendai'], ['Sendai', 'Nikko'], ['Nikko', 'Tokio'], ['Tokio', 'Flughafen Narita'], ['Tokio', 'Kamakura'], ['Kamakura', 'Hakone'],
+  ['Morioka', 'Neo-Tokio Nord'], ['Neo-Tokio Süd', 'Sendai'], ['Militärbasis Tor', 'Tottori'], ['Akita', 'Niigata'], ['Sendai', 'Flughafen Sendai'], ['Sendai', 'Nikko'], ['Nikko', 'Tokio'], ['Tokio', 'Flughafen Narita'], ['Tokio', 'Kamakura'], ['Kamakura', 'Hakone'],
   ['Hakone', 'Nagoya'], ['Niigata', 'Nagano'], ['Nagano', 'Tokio'], ['Nagano', 'Takayama'], ['Takayama', 'Shirakawa-go'], ['Shirakawa-go', 'Kanazawa'], ['Kanazawa', 'Kyoto'],
   ['Takayama', 'Nagoya'], ['Nagoya', 'Ise'], ['Nagoya', 'Kyoto'], ['Kyoto', 'Osaka'], ['Kyoto', 'Nara'], ['Nara', 'Ise'], ['Osaka', 'Flughafen Kansai'], ['Osaka', 'Wakayama'],
   ['Wakayama', 'Koyasan'], ['Koyasan', 'Nara'], ['Osaka', 'Tottori'], ['Osaka', 'Hiroshima'], ['Tottori', 'Izumo'], ['Izumo', 'Hiroshima'], ['Hiroshima', 'Flughafen Kitakyushu'],
@@ -215,10 +216,10 @@ function addCollider(c) {
   }
 }
 function nearColliders(x, z) { return colGrid.get(Math.floor(x / CG) * 100000 + Math.floor(z / CG)); }
-function overlapsCollider(x, z, hw, hd, gap) {
+function overlapsCollider(x, z, hw, hd, gap, y) {
   for (let gx2 = Math.floor((x - hw - gap) / CG); gx2 <= Math.floor((x + hw + gap) / CG); gx2++) for (let gz2 = Math.floor((z - hd - gap) / CG); gz2 <= Math.floor((z + hd + gap) / CG); gz2++) {
     const l = colGrid.get(gx2 * 100000 + gz2); if (!l) continue;
-    for (const c of l) if (Math.abs(c.x - x) < c.hw + hw + gap && Math.abs(c.z - z) < c.hd + hd + gap) return true;
+    for (const c of l) if (Math.abs(c.x - x) < c.hw + hw + gap && Math.abs(c.z - z) < c.hd + hd + gap && (y === undefined || (c.top > y + .5 && (c.bot === undefined || c.bot < y + 1.6)))) return true;
   }
   return false;
 }
@@ -281,6 +282,8 @@ async function buildWorld() {
     const [x, z] = snap(gx(lon), gz(lat), type === 'airport' ? 3 : 2);
     const p = { name, x, z, type, size: type === 'airport' ? 115 : size, npcs: [], npcOn: false };
     places.push(p); placeBy[name] = p;
+    if (type === 'metro') { placeBy[name + ' Nord'] = { name: name + ' Nord', x: x + 22, z: z - 80 }; placeBy[name + ' Süd'] = { name: name + ' Süd', x: x - 22, z: z + 80 }; }
+    if (type === 'military') placeBy[name + ' Tor'] = { name: name + ' Tor', x, z: z - 66 };
   }
   const flatten = (x, z, R, fall, minH = 2.2, maxH = 70) => {
     const ix = Math.round((x + HALF) / CELL), iz = Math.round((z + HALF) / CELL);
@@ -292,7 +295,7 @@ async function buildWorld() {
       const t = 1 - smooth(R, R + fall, d); if (t > 0) H[j] = lerp(H[j], target, t);
     }
   };
-  for (const p of places) flatten(p.x, p.z, p.size + 6, p.type === 'airport' ? 45 : 40);
+  for (const p of places) flatten(p.x, p.z, p.type === 'metro' ? 116 : p.type === 'military' ? 90 : p.size + 6, p.type === 'airport' ? 45 : p.type === 'metro' || p.type === 'military' ? 26 : 40);
   for (const [name, lon, lat] of ENEMY_DEF) {
     const [x, z] = snap(gx(lon), gz(lat), 3);
     etemples.push({ name, x, z, id: name });
@@ -436,13 +439,19 @@ function roadTexture() {
 function buildRoads() {
   const mat = new T.MeshLambertMaterial({ map: roadTexture(), polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   const HW = 3.6;
-  for (const [a, b] of ROADS_DEF) {
-    const A = placeBy[a], B = placeBy[b]; if (!A || !B) continue;
+  const list = ROADS_DEF.map(([a, b]) => [placeBy[a], placeBy[b], a, b, false]);
+  for (const p of places) if (p.type === 'metro') for (const o of [-66, -22, 22, 66]) {
+    list.push([{ x: p.x + o, z: p.z - 80 }, { x: p.x + o, z: p.z + 80 }, p.name + o + 'a', p.name + o + 'b', true]);
+    list.push([{ x: p.x - 80, z: p.z + o }, { x: p.x + 80, z: p.z + o }, p.name + o + 'c', p.name + o + 'd', true]);
+  }
+  for (const p of places) if (p.type === 'military') list.push([{ x: p.x, z: p.z - 66 }, { x: p.x, z: p.z - 26 }, 'mil1', 'mil2', true]);
+  for (const [A, B, a, b, straight] of list) {
+    if (!A || !B) continue;
     const len = Math.hypot(B.x - A.x, B.z - A.z), n = Math.max(2, Math.ceil(len / 4));
     const dx = (B.x - A.x) / len, dz = (B.z - A.z) / len, rx = dz, rz = -dx;
     const pts = [];
     // leichte Kurven
-    const seed = strHash(a + b), amp = Math.min(len * .06, 40);
+    const seed = strHash(a + b), amp = straight ? 0 : Math.min(len * .06, 40);
     for (let i = 0; i <= n; i++) {
       const t = i / n, w = Math.sin(t * Math.PI) * amp * Math.sin(t * Math.PI * 2 + seed % 7);
       const x = A.x + (B.x - A.x) * t + rx * w, z = A.z + (B.z - A.z) * t + rz * w;
@@ -557,7 +566,7 @@ function placeTempleAt(x, z, yaw, style, extra) {
 
 function buildTemples() {
   for (const p of places) {
-    reserved.push({ x: p.x, z: p.z, r: p.type === 'airport' ? 125 : 11 });
+    reserved.push({ x: p.x, z: p.z, r: p.type === 'airport' ? 125 : p.type === 'metro' ? 122 : p.type === 'military' ? 92 : 11 });
     const facing = (x, z) => Math.atan2(p.x - x, p.z - z);
     const at = (ang, d) => [p.x + Math.sin(ang) * d, p.z + Math.cos(ang) * d];
     const rr = mulberry(strHash(p.name));
@@ -724,6 +733,8 @@ function windowTexture() {
 }
 function buildPlace(p) {
   if (p.type === 'airport') return;
+  if (p.type === 'metro') { buildMetro(p); return; }
+  if (p.type === 'military') { buildBase(p); return; }
   const rr = mulberry(strHash(p.name) + 7);
   const houses = new PB(), towers = new PB(), roofs = new PB();
   const city = p.type === 'city', trad = p.type !== 'city';
@@ -783,6 +794,332 @@ function buildPlace(p) {
     const m = new T.Mesh(towers.geo(), new T.MeshStandardMaterial({ map: winTex, vertexColors: true, roughness: .55, metalness: .15 }));
     m.castShadow = true; m.receiveShadow = true; scene.add(m);
   }
+}
+
+/* ================= Neo-Tokio: Wolkenkratzer-Stadt mit Sky Garden ================= */
+const towersList = [], spinners = [];
+const TOWER_GLASS = new T.MeshStandardMaterial({ color: 0x8fb6d6, roughness: .08, metalness: .35, transparent: true, opacity: .34, depthWrite: false, side: T.DoubleSide });
+const SG_GLASS = new T.MeshStandardMaterial({ color: 0xbfe3ef, roughness: .05, metalness: .2, transparent: true, opacity: .22, depthWrite: false, side: T.DoubleSide });
+// Lokale Koordinaten eines Turms: +z ist die Vorderseite (Garagen-Einfahrt)
+function towerLocal(t, lx, lz, out = new T.Vector3()) { const c = Math.cos(t.yaw), s = Math.sin(t.yaw); return out.set(t.x + lx * c + lz * s, 0, t.z - lx * s + lz * c); }
+function towerToLocal(t, x, z) { const dx = x - t.x, dz = z - t.z, c = Math.cos(t.yaw), s = Math.sin(t.yaw); return [dx * c - dz * s, dx * s + dz * c]; }
+function towerCollider(t, lx, lz, hw, hd, bot, top) {
+  // Türme stehen immer achsparallel (yaw = 0 oder PI), daher reichen Boxen
+  const p = towerLocal(t, lx, lz, _v3); addCollider({ x: p.x, z: p.z, hw, hd, bot, top });
+}
+function towerDecorFloor(b, t, k, rr, depthAt) {
+  const y = t.y0 + k * t.FH + .2, d = depthAt(k), hw = t.W / 2 - 1.2, hd = d / 2 - 1.2, office = rr() < .5;
+  const P2 = (lx, lz) => towerLocal(t, lx, lz, _v3);
+  if (office) {
+    for (let i = 0; i < 6; i++) {
+      const lx = -hw + 3 + (i % 3) * (hw - 1.5), lz = (i < 3 ? 1 : -1) * Math.min(hd - 2.5, 4) + 2, q = P2(lx, lz);
+      b.box('#8b6b4a', q.x, y + .74, q.z, 1.7, .08, .85).box('#555', q.x, y + .37, q.z, .1, .74, .1).box('#18191c', q.x, y + 1.05, q.z - .2 * Math.cos(t.yaw), .7, .45, .05).box('#2a2d33', q.x, y + .45, q.z + .7 * Math.cos(t.yaw), .55, .1, .55);
+    }
+    const q = P2(hw - .8, hd - .8); b.cyl('#6b4a2e', q.x, y + .3, q.z, .3, .6).sph('#3f8a3a', q.x, y + 1.1, q.z, .6, .7, .6);
+  } else {
+    const col = pick(['#c0392b', '#2c3e50', '#7f8c8d', '#16a085', '#8e44ad', '#d35400'], rr);
+    let q = P2(-hw + 2, 1); b.box(col, q.x, y + .4, q.z, 1.0, .8, 2.6).box(col, q.x - .45, y + .8, q.z, .2, .8, 2.6);
+    q = P2(-hw + 4, 1); b.box('#6d4c41', q.x, y + .25, q.z, 1.0, .45, 1.4).box(pick(['#b23a48', '#3a6ea5', '#e0c068'], rr), q.x, y + .02, q.z, 3.6, .04, 3.2);
+    q = P2(-hw + .3, 1); b.box('#0d0e10', q.x, y + 1.5, q.z, .08, .9, 1.6);
+    q = P2(hw - 2, -hd + 2.5); b.box('#f4f1ea', q.x, y + .3, q.z, 2, .5, 2.3).box('#ffffff', q.x, y + .62, q.z - .8 * Math.cos(t.yaw), 1.6, .15, .5).box(pick(['#2e86de', '#e84393', '#20bf6b'], rr), q.x, y + .58, q.z + .3 * Math.cos(t.yaw), 2.02, .1, 1.5);
+    q = P2(hw - 1, hd - 1); b.cyl('#333', q.x, y + .8, q.z, .05, 1.6).sph('#fff2c4', q.x, y + 1.7, q.z, .3);
+    q = P2(2, hd - 1); b.box('#e8e2d6', q.x, y + .45, q.z, 2.4, .9, .6);
+  }
+}
+function buildTower(t) {
+  const b = new PB(), gl = new PB(), H = t.NF * t.FH, top = t.y0 + H, W = t.W, D = t.D, hw = W / 2, hd = D / 2, y0 = t.y0, FH = t.FH;
+  const rr = mulberry(strHash(t.id));
+  const at = (lx, lz) => towerLocal(t, lx, lz, _v3);
+  const ry = t.yaw;
+  const facade = t.color;
+  // Erdgeschoss = Garage (Beton) mit Einfahrt vorne
+  let q = at(0, 0); b.box('#4a4d52', q.x, y0 - .15, q.z, W, .3, D, ry);
+  q = at(0, -hd + .25); b.box('#8a8f96', q.x, y0 + FH / 2, q.z, W, FH, .5, ry);
+  for (const s of [-1, 1]) { q = at(s * (hw - .25), 0); b.box('#8a8f96', q.x, y0 + FH / 2, q.z, .5, FH, D, ry); q = at(s * (hw - 2), hd - .25); b.box('#8a8f96', q.x, y0 + FH / 2, q.z, 4, FH, .5, ry); }
+  q = at(0, hd - .25); b.box('#8a8f96', q.x, y0 + 4.65, q.z, W - 8, .7, .5, ry);
+  for (let i = -3; i <= 3; i++) { q = at(i * 1.6, hd); b.box(i % 2 ? '#f2c200' : '#1a1a1a', q.x, y0 + 4.2, q.z, 1.6, .2, .1, ry); }
+  for (let i = -1; i <= 1; i++) { q = at(i * 6 - 3, 0); b.box('#e8e8e8', q.x, y0 + .02, q.z, .12, .02, 7, ry); q = at(i * 6, -1); b.box('#fff7d6', q.x, y0 + FH - .35, q.z, 2.4, .1, .4, ry); }
+  q = at(0, hd + .6); b.box('#1f6fd0', q.x, y0 + 5.6, q.z, 8, 1.1, .2, ry);
+  // Etagen: Glas zwischen Stahlbändern
+  for (let k = 1; k <= t.NF; k++) {
+    const y = y0 + k * FH;
+    q = at(0, 0); b.box(k === t.NF ? '#6f747b' : '#d8d2c6', q.x, y, q.z, W - .3, .4, D - .3, ry);
+    for (const s of [-1, 1]) { q = at(0, s * (hd - .05)); b.box(facade, q.x, y, q.z, W + .2, .55, .3, ry); q = at(s * (hw - .05), 0); b.box(facade, q.x, y, q.z, .3, .55, D + .2, ry); }
+    if (k < t.NF) towerDecorFloor(b, t, k, rr, () => D);
+  }
+  for (const s of [-1, 1]) {
+    q = at(0, s * (hd - .1)); gl.box('#fff', q.x, y0 + FH + (H - FH) / 2, q.z, W - .4, H - FH, .12, ry);
+    q = at(s * (hw - .1), 0); gl.box('#fff', q.x, y0 + FH + (H - FH) / 2, q.z, .12, H - FH, D - .4, ry);
+    for (let i = -2; i <= 2; i++) { q = at(i * W / 5, s * hd); b.box(facade, q.x, y0 + FH + (H - FH) / 2, q.z, .25, H - FH, .3, ry); q = at(s * hw, i * D / 5); b.box(facade, q.x, y0 + FH + (H - FH) / 2, q.z, .3, H - FH, .25, ry); }
+  }
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) { q = at(sx * hw, sz * hd); b.box(facade, q.x, y0 + H / 2, q.z, .8, H + .6, .8, ry); }
+  // Dach: Geländer, Hubschrauber-Landeplatz und Hangar (Garage oben)
+  for (const s of [-1, 1]) { q = at(0, s * hd); b.box('#c9ced6', q.x, top + .75, q.z, W, .1, .1, ry); q = at(s * hw, 0); b.box('#c9ced6', q.x, top + .75, q.z, .1, .1, D, ry); }
+  const padZ = hd * .45; q = at(0, padZ);
+  b.cyl('#2b2d31', q.x, top + .23, q.z, 4.4, .06).cyl('#f2c200', q.x, top + .25, q.z, 4.0, .06).cyl('#2b2d31', q.x, top + .27, q.z, 3.6, .06);
+  for (const s of [-1, 1]) { const r = at(s * 1.1, padZ); b.box('#ffffff', r.x, top + .3, r.z, .45, .04, 3.0, ry); }
+  q = at(0, padZ); b.box('#ffffff', q.x, top + .3, q.z, 1.8, .04, .45, ry);
+  const hz0 = -hd + .3, hz1 = -1.2, hzc = (hz0 + hz1) / 2, hdp = hz1 - hz0;
+  q = at(0, hz0 + .2); b.box('#7b8088', q.x, top + 2.6, q.z, W - .6, 5, .4, ry);
+  for (const s of [-1, 1]) { q = at(s * (hw - .5), hzc); b.box('#7b8088', q.x, top + 2.6, q.z, .4, 5, hdp, ry); }
+  q = at(0, hzc); b.box('#5c6168', q.x, top + 5.2, q.z, W - .4, .4, hdp + .4, ry);
+  q = at(0, hz1); b.box('#9aa0a7', q.x, top + 4.6, q.z, W - 1, .8, .3, ry);
+  q = at(0, hz1 + .2); b.box('#f2c200', q.x, top + 4.1, q.z, W - 1.4, .15, .05, ry);
+  for (let i = 0; i < 3; i++) { q = at(-hw + 2 + i * 1.3, hz0 + 1); b.box('#b0332a', q.x, top + .8, q.z, 1, 1.3, .7, ry); }
+  // Aufzugsschacht hinten mittig
+  const shZ = -hd + 2.4; q = at(0, shZ);
+  b.box('#6c7179', q.x, y0 + (H + 2.4) / 2, q.z, 3, H + 2.4, 3, ry);
+  for (let k = 0; k <= t.NF; k++) { const fy = k === 0 ? y0 : k === t.NF ? top + .3 : y0 + k * FH + .2; const r = at(0, shZ + 1.52); b.box('#d6dadf', r.x, fy + 1.2, r.z, 1.7, 2.4, .06, ry).box('#2ecc71', r.x, fy + 2.65, r.z, .35, .18, .07, ry); }
+  const mesh = b.mesh(); scene.add(mesh);
+  const gm = new T.Mesh(gl.geo(), TOWER_GLASS); gm.renderOrder = 2; scene.add(gm);
+  // Kollision
+  towerCollider(t, 0, 0, hw, hd, y0 - 3, y0);
+  towerCollider(t, 0, -hd + .25, hw, .3, y0 - 2, top);
+  for (const s of [-1, 1]) towerCollider(t, s * (hw - .25), 0, .3, hd, y0 - 2, top);
+  for (const s of [-1, 1]) towerCollider(t, s * (hw - 2), hd - .25, 2, .3, y0 - 2, y0 + FH);
+  towerCollider(t, 0, hd - .25, hw, .3, y0 + 4.3, top);
+  for (let k = 1; k <= t.NF; k++) towerCollider(t, 0, 0, hw - .3, hd - .3, y0 + k * FH - .25, y0 + k * FH + .2 + (k === t.NF ? .1 : 0));
+  towerCollider(t, 0, shZ, 1.5, 1.5, y0 - 2, top + 2.4);
+  towerCollider(t, 0, hz0 + .2, hw, .3, top, top + 5);
+  for (const s of [-1, 1]) towerCollider(t, s * (hw - .5), hzc, .3, hdp / 2, top, top + 5);
+  t.levels = []; for (let k = 0; k <= t.NF; k++) t.levels.push(k === 0 ? y0 : k === t.NF ? top + .3 : y0 + k * FH + .2);
+  t.liftL = [0, shZ + 3.2]; t.top = top; t.padL = [0, padZ];
+  finishTower(t);
+}
+// Sky Garden (London, 20 Fenchurch Street): oben breiter als unten, ganz oben ein Garten unter Glas
+function buildSkyGarden(t) {
+  const b = new PB(), gl = new PB(), y0 = t.y0, FH = t.FH, NF = t.NF, W = t.W, hw = W / 2, D0 = t.D, Dt = 30;
+  const dAt = k => D0 + (Dt - D0) * Math.pow(clamp(k / NF, 0, 1), 1.5);
+  const at = (lx, lz) => towerLocal(t, lx, lz, _v3), ry = t.yaw, top = y0 + NF * FH;
+  const rr = mulberry(strHash(t.id));
+  let q = at(0, 0); b.box('#4a4d52', q.x, y0 - .15, q.z, W, .3, D0, ry);
+  const hd0 = D0 / 2;
+  q = at(0, -hd0 + .25); b.box('#cfd3d8', q.x, y0 + FH / 2, q.z, W, FH, .5, ry);
+  for (const s of [-1, 1]) { q = at(s * (hw - .25), 0); b.box('#cfd3d8', q.x, y0 + FH / 2, q.z, .5, FH, D0, ry); q = at(s * (hw - 2.5), hd0 - .25); b.box('#cfd3d8', q.x, y0 + FH / 2, q.z, 5, FH, .5, ry); }
+  q = at(0, hd0 - .25); b.box('#cfd3d8', q.x, y0 + 4.65, q.z, W - 10, .7, .5, ry);
+  for (let i = -1; i <= 1; i++) { q = at(i * 6 - 3, 0); b.box('#e8e8e8', q.x, y0 + .02, q.z, .12, .02, 6, ry); }
+  for (let k = 1; k <= NF; k++) {
+    const y = y0 + k * FH, d = dAt(k), dPrev = dAt(k - 1), hdk = d / 2;
+    q = at(0, 0); b.box('#e4e1da', q.x, y, q.z, W - .3, .45, d - .3, ry);
+    for (const s of [-1, 1]) {
+      q = at(0, s * (hdk - .05)); b.box('#eef1f4', q.x, y, q.z, W + .3, .5, .35, ry);
+      q = at(s * (hw - .05), 0); b.box('#eef1f4', q.x, y, q.z, .35, .5, d + .3, ry);
+      if (k < NF || true) {
+        const band = (k === 1 ? dPrev : dAt(k - 1));
+        // Glas des Bandes unter dieser Etage (k-1 .. k)
+        if (k > 1) { const dd = dAt(k - 1); q = at(0, s * (dd / 2 - .1)); gl.box('#fff', q.x, y - FH / 2, q.z, W - .4, FH - .5, .12, ry); q = at(s * (hw - .1), 0); gl.box('#fff', q.x, y - FH / 2, q.z, .12, FH - .5, dd - .4, ry);
+          for (let i = -7; i <= 7; i++) { q = at(i * W / 15, s * dd / 2); b.box('#d9dde2', q.x, y - FH / 2, q.z, .14, FH, .5, ry); } }
+      }
+    }
+    if (k > 1) for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const dd = dAt(k - 1); q = at(sx * hw, sz * dd / 2); b.box('#eef1f4', q.x, y - FH / 2, q.z, .6, FH, .6, ry); }
+    if (k < NF) towerDecorFloor(b, t, k, rr, k2 => dAt(k2 - 1) * .9);
+  }
+  // Der Garten ganz oben
+  const gy = top + .25, hdt = Dt / 2;
+  q = at(0, hdt + 4); b.box('#d9d4c8', q.x, top, q.z, W, .5, 8, ry);
+  for (let i = 0; i < 4; i++) {
+    const lz = -hdt + 2 + i * 2.6, h = 2.6 - i * .6;
+    q = at(0, lz); b.box('#b9a98a', q.x, gy + h / 2, q.z, W - 2, h, 2.6, ry).box('#4f8f3a', q.x, gy + h + .1, q.z, W - 2.2, .25, 2.4, ry);
+    for (let j = 0; j < 6; j++) { const r = at(-hw + 2.5 + j * (W - 5) / 5 + (rr() - .5), lz); const hh = 1.2 + rr() * 1.6; b.cyl('#5b3a22', r.x, gy + h + hh / 2, r.z, .14, hh).sph(pick(['#3f8a3a', '#56a347', '#2f6e33', '#7cbf4a'], rr), r.x, gy + h + hh + .6, r.z, .9 + rr() * .4, .8, .9 + rr() * .4); }
+  }
+  for (let i = 0; i < 4; i++) { q = at(-hw + 3 + i * 6, 3); b.box('#7a5a3a', q.x, gy + .45, q.z, 2, .1, .6, ry).box('#555', q.x, gy + .22, q.z, 1.8, .45, .1, ry); }
+  q = at(hw - 4, 7); b.box('#2b2d31', q.x, gy + .55, q.z, 4, 1.1, 1.2, ry).box('#f4f1ea', q.x, gy + 1.15, q.z, 4.1, .1, 1.3, ry);
+  // Glashaus: hinten 15 m hoch, vorne 8 m, schräges Glasdach mit Bögen
+  const hB = 15, hF = 8, slope = Math.atan2(hB - hF, Dt);
+  for (const s of [-1, 1]) {
+    for (let i = 0; i < 8; i++) { const z0 = -hdt + i * Dt / 8 + Dt / 16, h = hB + (hF - hB) * ((z0 + hdt) / Dt); q = at(s * (hw - .1), z0); gl.box('#fff', q.x, gy + h / 2, q.z, .12, h, Dt / 8, ry); b.box('#eef1f4', q.x, gy + h / 2, q.z + 0, .3, h, .25, ry); }
+  }
+  q = at(0, -hdt + .1); gl.box('#fff', q.x, gy + hB / 2, q.z, W, hB, .12, ry);
+  for (const s of [-1, 1]) { q = at(s * (hw / 2 + 2.2), hdt - .1); gl.box('#fff', q.x, gy + hF / 2, q.z, hw - 4.4 + 2.2, hF, .12, ry); }
+  q = at(0, hdt - .1); gl.box('#fff', q.x, gy + hF - 1.5, q.z, 4.4, 3, .12, ry);
+  q = at(0, 0); gl.add(GEO.box, '#fff', q.x, gy + (hB + hF) / 2, q.z, W, .15, Math.hypot(Dt, hB - hF), slope, ry, 0);
+  for (let i = -4; i <= 4; i++) { q = at(i * W / 8, 0); b.add(GEO.box, '#eef1f4', q.x, gy + (hB + hF) / 2 + .1, q.z, .25, .3, Math.hypot(Dt, hB - hF), slope, ry, 0); }
+  // Heli-Terrasse vorne mit kleinem Hangar (Garage oben)
+  const padZ = hdt + 4.2; q = at(-2, padZ);
+  b.cyl('#2b2d31', q.x, top + .27, q.z, 3.8, .06).cyl('#f2c200', q.x, top + .29, q.z, 3.4, .06).cyl('#2b2d31', q.x, top + .31, q.z, 3.0, .06);
+  for (const s of [-1, 1]) { const r = at(-2 + s * 1, padZ); b.box('#fff', r.x, top + .34, r.z, .4, .04, 2.6, ry); }
+  q = at(-2, padZ); b.box('#fff', q.x, top + .34, q.z, 1.6, .04, .4, ry);
+  q = at(hw - 3.2, padZ); b.box('#7b8088', q.x, top + 2.6, q.z, 5.6, 4.6, 6.5, ry).box('#2b2d31', q.x, top + 1.9, q.z + 3.26 * Math.cos(ry), 4.4, 3.4, .1, ry);
+  for (const s of [-1, 1]) { q = at(0, hdt + 4 + s * 4); b.box('#c9ced6', q.x, top + 1, q.z, W, .1, .1, ry); } for (const s of [-1, 1]) { q = at(s * hw, hdt + 4); b.box('#c9ced6', q.x, top + 1, q.z, .1, .1, 8, ry); }
+  // Aufzug hinten mittig (durch alle Etagen)
+  const shZ = -hd0 + 2.4; q = at(0, shZ); b.box('#9aa0a7', q.x, y0 + (NF * FH) / 2, q.z, 3, NF * FH, 3, ry);
+  for (let k = 0; k <= NF; k++) { const fy = k === 0 ? y0 : k === NF ? gy : y0 + k * FH + .25; const r = at(0, shZ + 1.52); b.box('#d6dadf', r.x, fy + 1.2, r.z, 1.7, 2.4, .06, ry).box('#2ecc71', r.x, fy + 2.65, r.z, .35, .18, .07, ry); }
+  scene.add(b.mesh());
+  const gm = new T.Mesh(gl.geo(), SG_GLASS); gm.renderOrder = 2; scene.add(gm);
+  const lab = makeLabel('Sky Garden', 5, { color: '#bfefff' }); const lp = at(0, 0); lab.position.set(lp.x, top + hB + 5, lp.z); scene.add(lab);
+  // Kollision
+  towerCollider(t, 0, 0, hw, hd0, y0 - 3, y0);
+  towerCollider(t, 0, -hd0 + .25, hw, .3, y0 - 2, y0 + FH);
+  for (const s of [-1, 1]) { towerCollider(t, s * (hw - .25), 0, .3, hd0, y0 - 2, y0 + FH); towerCollider(t, s * (hw - .25), 0, .3, Dt / 2, y0 + FH, top + hB); towerCollider(t, s * (hw - 2.5), hd0 - .25, 2.5, .3, y0 - 2, y0 + FH); }
+  towerCollider(t, 0, hd0 - .25, hw, .3, y0 + 4.3, y0 + FH);
+  for (let k = 1; k <= NF; k++) {
+    const d = dAt(k), dd = dAt(k - 1), y = y0 + k * FH;
+    towerCollider(t, 0, 0, hw - .3, d / 2 - .3, y - .25, y + .25);
+    if (k > 1) for (const s of [-1, 1]) towerCollider(t, 0, s * (dd / 2 - .15), hw, .3, y - FH + .25, y - .2);
+  }
+  towerCollider(t, 0, hdt + 4, hw, 4, top - .3, top + .25);
+  towerCollider(t, 0, -hdt + .1, hw, .3, top, top + hB);
+  for (const s of [-1, 1]) towerCollider(t, s * (hw / 2 + 2.2), hdt - .1, (hw - 2.2) / 2, .3, top + .2, top + hF);
+  towerCollider(t, 0, shZ, 1.5, 1.5, y0 - 2, top);
+  t.levels = []; for (let k = 0; k <= NF; k++) t.levels.push(k === 0 ? y0 : k === NF ? gy : y0 + k * FH + .25);
+  t.liftL = [0, shZ + 3.2]; t.top = top; t.padL = [-2, padZ]; t.D = Dt; t.hdMax = hdt + 8;
+  finishTower(t);
+}
+function finishTower(t) {
+  const lp = towerLocal(t, 0, (t.sky ? t.D0 : t.D) / 2 + 3.5);
+  t.front = new T.Vector3(lp.x, t.y0, lp.z);
+  t.label = makeLabel(t.name + '  ¥' + t.price.toLocaleString('de-DE'), 2.2, { color: '#fff', bg: 'rgba(31,111,208,.9)', stroke: null });
+  t.label.position.set(lp.x, t.y0 + 7.4, lp.z); scene.add(t.label);
+  // Autos in der Garage unten
+  t.cars = [];
+  const kinds = t.sky ? ['super', 'sport', 'suv'] : [pick(['sedan', 'sport', 'suv'], rand), pick(['super', 'offroad', 'kei'], rand), pick(['taxi', 'sport', 'sedan'], rand)];
+  kinds.forEach((kind, i) => {
+    const p = towerLocal(t, (i - 1) * 4.6, 0);
+    const m = makeCar(kind, pick(['#c0392b', '#f1c40f', '#ecf0f1', '#2c3e50', '#16a085', '#8e44ad', '#e67e22'], rand));
+    const c = { kind, mesh: m, ai: false, parked: true, pos: new T.Vector3(p.x, t.y0 + .02, p.z), yaw: t.yaw, pitch: 0, roll: 0, type: 'car', speed: 0, tower: t };
+    m.position.copy(c.pos); m.rotation.set(0, c.yaw, 0); cars.push(c); t.cars.push(c);
+  });
+  // Hubschrauber oben
+  const hp = towerLocal(t, t.padL[0], t.padL[1]), hm = planeMesh('heli'); scene.add(hm);
+  const pos = new T.Vector3(hp.x, t.top + .3 + PLANE_INFO.heli.gear, hp.z);
+  const hy = t.yaw + Math.PI, hv = { type: 'plane', kind: 'heli', mesh: hm, prop: hm.userData.prop, pos, yaw: hy, pitch: 0, roll: 0, speed: 0, throttle: 0, free: true, tower: t, home: { pos: pos.clone(), yaw: hy } };
+  hm.position.copy(pos); hm.rotation.set(0, hy, 0); planes.push(hv); t.heli = hv;
+  towersList.push(t);
+}
+// Oberste Fläche unter einem Punkt (für Hubschrauber auf Dächern)
+function surfaceBelow(x, z, y) {
+  let g = Math.max(heightAt(x, z), 0); const l = nearColliders(x, z); if (!l) return g;
+  for (const c of l) if (Math.abs(x - c.x) < c.hw && Math.abs(z - c.z) < c.hd && c.top <= y + .6 && c.top > g) g = c.top;
+  return g;
+}
+function buildMetro(p) {
+  const base = heightAt(p.x, p.z) + .05, rr = mulberry(strHash(p.name) + 3);
+  const lights = new PB();
+  for (const o of [-66, -22, 22, 66]) for (let s = -78; s <= 78; s += 13) for (const side of [-1, 1]) {
+    for (const [x, z, yaw] of [[p.x + o + side * 5.2, p.z + s, 0], [p.x + s, p.z + o + side * 5.2, 1]]) {
+      if (Math.abs(((yaw ? x - p.x : z - p.z) + 22) % 44) < 6) continue;
+      const h = heightAt(x, z); lights.cyl('#3a3d42', x, h + 3, z, .1, 6).box('#3a3d42', x - (yaw ? 0 : side) * .7, h + 6, z - (yaw ? side : 0) * .7, yaw ? .15 : 1.4, .12, yaw ? 1.4 : .15).box('#fff4cf', x - (yaw ? 0 : side) * 1.2, h + 5.9, z - (yaw ? side : 0) * 1.2, .5, .1, .5);
+    }
+  }
+  scene.add(lights.mesh());
+  // 8 kaufbare Wolkenkratzer + Sky Garden in der Mitte
+  const blocks = [[-44, -44], [0, -44], [44, -44], [-44, 0], [44, 0], [-44, 44], [0, 44], [44, 44]];
+  const names = ['Sakura Tower', 'Kaito Plaza', 'Neo Spire', 'Fuji Heights', 'Ryu Tower', 'Sora Center', 'Kumo Tower', 'Hikari Hills'];
+  const cols = ['#d9dde2', '#2c3e50', '#b7c3cf', '#8e6f4e', '#1f2a36', '#c4ccd6', '#5d6d7e', '#e8e2d6'];
+  blocks.forEach(([bx, bz], i) => {
+    const NF = 8 + ((i * 5) % 9), x = p.x + bx, z = p.z + bz;
+    const y0 = Math.max(heightAt(x - 10, z - 10), heightAt(x + 10, z - 10), heightAt(x - 10, z + 10), heightAt(x + 10, z + 10)) + .08;
+    buildTower({ id: 'tw' + i, name: names[i], x, z, y0, W: 20, D: 20, NF, FH: 5, yaw: bz > 0 || (bz === 0 && rr() < .5) ? 0 : Math.PI, price: 30000 + NF * 6000, color: cols[i], owned: false });
+  });
+  const y0 = Math.max(heightAt(p.x - 12, p.z - 9), heightAt(p.x + 12, p.z - 9), heightAt(p.x - 12, p.z + 9), heightAt(p.x + 12, p.z + 9)) + .08;
+  buildSkyGarden({ id: 'skygarden', name: 'Sky Garden', sky: true, x: p.x, z: p.z - 4, y0, W: 24, D: 16, D0: 16, NF: 14, FH: 5, yaw: 0, price: 500000, color: '#eef1f4', owned: false });
+  // Skyline außen herum (nicht betretbar)
+  winTex = winTex || windowTexture();
+  const sky = new PB();
+  for (let i = 0; i < 26; i++) {
+    const a = i / 26 * TAU + rr() * .1, d = 96 + rr() * 14, x = p.x + Math.sin(a) * d, z = p.z + Math.cos(a) * d;
+    const w = 12 + rr() * 8, dd = 12 + rr() * 8;
+    if (!clearOfRoads(x, z, Math.max(w, dd) * .75) || overlapsCollider(x, z, w / 2, dd / 2, 3)) continue;
+    const hs = [heightAt(x - w / 2, z - dd / 2), heightAt(x + w / 2, z - dd / 2), heightAt(x - w / 2, z + dd / 2), heightAt(x + w / 2, z + dd / 2)];
+    const lo = Math.min(...hs), h = 40 + rr() * 80;
+    const g = new T.BoxGeometry(w, h, dd), uv = g.attributes.uv;
+    for (let f = 0; f < 6; f++) for (let v = 0; v < 4; v++) { const j = f * 4 + v; let u = uv.getX(j), vv = uv.getY(j); if (f === 2 || f === 3) { u = .02; vv = .98; } else { u *= (f < 2 ? dd : w) / 4; vv *= h / 4; } uv.setXY(j, u, vv); }
+    sky.add(g, pick(['#d9dde2', '#9fb0c2', '#6d7f92', '#c4ccd6', '#2f3e4e', '#b7c3cf'], rr), x, lo - .5 + h / 2, z);
+    if (rr() < .4) sky.cyl('#cfd3d8', x, lo + h + 6, z, .3, 12);
+    addCollider({ x, z, hw: w / 2, hd: dd / 2, top: lo + h });
+  }
+  const m = new T.Mesh(sky.geo(), new T.MeshStandardMaterial({ map: winTex, vertexColors: true, roughness: .5, metalness: .2 })); m.castShadow = true; m.receiveShadow = true; scene.add(m);
+}
+function towerAt(pos) {
+  for (const t of towersList) {
+    const [lx, lz] = towerToLocal(t, pos.x, pos.z);
+    if (Math.abs(lx) < t.W / 2 && lz > -(t.D / 2) && lz < (t.hdMax || t.D / 2) && pos.y > t.y0 - 1 && pos.y < t.top + 8) return t;
+  }
+  return null;
+}
+function towerFloorOf(t, y) { let k = 0; for (let i = 0; i < t.levels.length; i++) if (y >= t.levels[i] - 1.2) k = i; return k; }
+function levelName(t, k) {
+  if (k === 0) return '🚗 Garage (Autos)';
+  if (k === t.NF) return t.sky ? '🌳 Sky Garden & Heli-Terrasse' : '🚁 Dach-Hangar (Hubschrauber)';
+  return (t.sky ? '🏢 Büro-Etage ' : '🏠 Etage ') + k;
+}
+function openLift(t) {
+  G.liftT = t; const cur = towerFloorOf(t, P.pos.y);
+  $('liftT').textContent = t.name + (t.owned ? ' – dein Turm' : '');
+  $('liftB').innerHTML = (t.owned ? '' : `<p class="pnote">Der Turm gehört dir noch nicht. Du kannst ihn anschauen, aber Autos und Hubschrauber gibt es erst nach dem Kauf.</p><button class="opt buy" data-lbuy="1" ${S.yen < t.price ? 'disabled' : ''}>Kaufen für ¥${t.price.toLocaleString('de-DE')}</button>`) +
+    `<div class="lfloors">${t.levels.map((y, k) => k).reverse().map(k => `<button class="opt ${k === cur ? 'on' : ''}" data-lift="${k}">${levelName(t, k)}</button>`).join('')}</div>`;
+  $('liftB').querySelectorAll('[data-lift]').forEach(x => x.onclick = () => rideLift(t, +x.dataset.lift));
+  const bb = $('liftB').querySelector('[data-lbuy]'); if (bb) bb.onclick = () => { buyTower(t); openLift(t); };
+  openUI('lift');
+}
+function rideLift(t, k) {
+  closeUI(); const p = towerLocal(t, t.liftL[0], t.liftL[1]);
+  P.pos.set(p.x, t.levels[k] + .05, p.z); P.vel.set(0, 0, 0); P.face = t.yaw; C.yaw = t.yaw + Math.PI;
+  sfx('buy'); msg('🛗 ' + levelName(t, k));
+}
+function buyTower(t) {
+  if (t.owned) return; if (S.yen < t.price) { msg('Dir fehlen noch ¥' + (t.price - S.yen).toLocaleString('de-DE')); return; }
+  S.yen -= t.price; ownTower(t, true); save();
+}
+function ownTower(t, fx) {
+  t.owned = true; if (!S.towers.includes(t.id)) S.towers.push(t.id);
+  scene.remove(t.label); t.label.userData.off = true;
+  t.label = makeLabel('Dein Turm: ' + t.name, 2.2, { color: '#ffd23f', bg: 'rgba(20,14,26,.85)', stroke: null }); t.label.position.copy(t.front).setY(t.y0 + 7.4); scene.add(t.label);
+  if (fx) { particles.emit(_v.copy(t.front).setY(t.y0 + 4), 140, '#ffd23f', { speed: 12, size: 2, life: 1.2, up: 4 }); msg(t.name + ' gehört jetzt dir! Autos unten, Hubschrauber oben – und er bringt dir Miete.', true); }
+}
+
+/* ================= Militärbasis ================= */
+function makeTank(color) {
+  const g = new T.Group(); g.rotation.order = 'YXZ';
+  const b = new PB(), c = color || '#4b5320';
+  b.box(c, 0, .95, 0, 3.0, .9, 6.2).box(c, 0, 1.25, 2.9, 2.8, .4, .8, 0, -.5).box('#2b2b2b', 1.55, .6, 0, .6, 1.0, 6.6).box('#2b2b2b', -1.55, .6, 0, .6, 1.0, 6.6);
+  for (const s of [-1, 1]) for (let i = -2; i <= 2; i++) b.cyl('#3b3b3b', s * 1.55, .5, i * 1.3, .42, .65, 0, 0, Math.PI / 2);
+  b.box('#1e1e1e', 0, 1.42, -2.9, 2.4, .1, .3).box('#ffcc66', 1.2, 1.2, 3.12, .25, .15, .05).box('#ffcc66', -1.2, 1.2, 3.12, .25, .15, .05);
+  const m = new T.Mesh(b.geo(), new T.MeshStandardMaterial({ vertexColors: true, roughness: .8, metalness: .2 })); m.castShadow = true; g.add(m);
+  const tur = new T.Group(); tur.position.set(0, 1.4, -.3); g.add(tur);
+  const tb = new PB(); tb.box(c, 0, .45, 0, 2.2, .9, 2.8).cyl(c, 0, .95, -.5, .45, .3).box('#2b2b2b', .6, 1.0, -.4, .3, .2, .5).cyl('#3a3f33', 0, .45, 3.0, .14, 3.6, Math.PI / 2).cyl('#2b2b2b', 0, .45, 4.8, .2, .4, Math.PI / 2);
+  const tm = new T.Mesh(tb.geo(), new T.MeshStandardMaterial({ vertexColors: true, roughness: .8, metalness: .2 })); tm.castShadow = true; tur.add(tm);
+  g.userData.turret = tur; g.userData.wheels = []; scene.add(g); return g;
+}
+function buildBase(p) {
+  const y = heightAt(p.x, p.z), R = 62, rr = mulberry(strHash(p.name));
+  const b = new PB(), at = (lx, lz) => [p.x + lx, heightAt(p.x + lx, p.z + lz), p.z + lz];
+  // Zaun mit Tor im Norden
+  for (const side of [0, 1, 2, 3]) for (let s = -R; s < R; s += 4) {
+    const lx = side < 2 ? s + 2 : (side === 2 ? -R : R), lz = side < 2 ? (side === 0 ? -R : R) : s + 2;
+    if (side === 0 && Math.abs(lx) < 8) continue;
+    const [x, h, z] = at(lx, lz);
+    b.box('#5f6368', x, h + 1.6, z, .15, 3.2, .15).box('#9aa0a6', x, h + 1.2, z, side < 2 ? 4 : .05, .05, side < 2 ? .05 : 4).box('#9aa0a6', x, h + 2.2, z, side < 2 ? 4 : .05, .05, side < 2 ? .05 : 4).box('#7b8088', x, h + 3.2, z, side < 2 ? 4 : .08, .08, side < 2 ? .08 : 4);
+    addCollider({ x, z, hw: side < 2 ? 2 : .2, hd: side < 2 ? .2 : 2, top: h + 3.2 });
+  }
+  { const [x, h, z] = at(11, -R + 3); b.box('#d9d4c8', x, h + 1.5, z, 3, 3, 3).box('#3a3d42', x, h + 3.1, z, 3.6, .3, 3.6).box('#8fb6d6', x, h + 1.8, z - 1.52, 2, 1, .05); addCollider({ x, z, hw: 1.5, hd: 1.5, top: h + 3 }); }
+  { const [x, h, z] = at(-7, -R); b.box('#d0201d', x + 3.5, h + 1.1, z, 7, .18, .18).box('#fff', x + 2, h + 1.1, z, 1, .2, .2).box('#fff', x + 5, h + 1.1, z, 1, .2, .2).box('#333', x, h + .55, z, .3, 1.1, .3); }
+  const gl = makeLabel('Militärbasis', 3, { color: '#fff', bg: 'rgba(60,70,40,.92)', stroke: null }); { const [x, h, z] = at(0, -R - 1); gl.position.set(x, h + 6, z); scene.add(gl); }
+  // Start- und Landebahn
+  { const [x, h, z] = at(0, 40); b.box('#33363b', x, h + .06, z, 118, .1, 13); for (let i = -55; i <= 55; i += 8) b.box('#f2f2f2', x + i, h + .13, z, 4, .02, .35); for (const s of [-1, 1]) b.box('#f2f2f2', x, h + .13, z + s * 6, 118, .02, .25); }
+  // Hangars (halbrund)
+  const hangG = new T.CylinderGeometry(9, 9, 18, 20, 1, true, 0, Math.PI); hangG.rotateZ(Math.PI / 2); hangG.rotateY(Math.PI / 2);
+  const hangM = new T.MeshStandardMaterial({ color: 0x5b6248, roughness: .8, metalness: .3, side: T.DoubleSide });
+  for (const lx of [-34, -8]) { const [x, h, z] = at(lx, 10); const m = new T.Mesh(hangG, hangM); m.position.set(x, h, z); m.castShadow = true; scene.add(m); b.box('#3a3d42', x, h + .05, z, 18, .1, 18); b.box('#5b6248', x, h + 4.5, z - 9, 18, 9, .3); addCollider({ x, z: z - 9, hw: 9, hd: .3, top: h + 9 }); }
+  // Kontrollturm, Kasernen, Wachtürme
+  { const [x, h, z] = at(40, 18); b.box('#d9d4c8', x, h + 7, z, 5, 14, 5).box('#8fb6d6', x, h + 15.5, z, 7, 3, 7).box('#3a3d42', x, h + 17.2, z, 7.6, .4, 7.6).cyl('#c0392b', x, h + 19, z, .1, 3.2); addCollider({ x, z, hw: 3.5, hd: 3.5, top: h + 17.4 }); }
+  for (let i = 0; i < 3; i++) { const [x, h, z] = at(-42, -40 + i * 13); b.box('#b5ad8f', x, h + 2, z, 22, 4, 8).box('#6b5f45', x, h + 4.3, z, 22.6, .6, 8.6); for (let k = -4; k <= 4; k++) b.box('#2c3e50', x + k * 2.3, h + 2.4, z + 4.02, 1, .9, .05); addCollider({ x, z, hw: 11, hd: 4, top: h + 4.6 }); }
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const [x, h, z] = at(sx * (R - 4), sz * (R - 4)); for (const a of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) b.box('#6b5f45', x + a[0] * 1.2, h + 3, z + a[1] * 1.2, .25, 6, .25); b.box('#7a6c50', x, h + 6.6, z, 3.4, 1.2, 3.4).box('#3a3d42', x, h + 7.6, z, 4, .3, 4); }
+  // Fahnenmast mit Japan-Flagge, Sandsäcke, Kisten
+  { const [x, h, z] = at(0, -20); b.cyl('#cfd3d8', x, h + 6, z, .12, 12).box('#ffffff', x + 1.6, h + 11, z, 3, 2, .05).cyl('#bc002d', x + 1.6, h + 11, z + .03, .6, .02, Math.PI / 2); b.cyl('#9d978c', x, h + .1, z, 6, .2); }
+  for (let i = 0; i < 14; i++) { const a = i / 14 * TAU, [x, h, z] = at(Math.sin(a) * 9, -20 + Math.cos(a) * 9); if (i % 7 === 0) continue; b.box('#a89a6a', x, h + .35, z, 1.4, .7, .7, a); }
+  for (let i = 0; i < 10; i++) { const [x, h, z] = at(20 + (i % 5) * 2.2, -42 + Math.floor(i / 5) * 2.2); b.box(i % 3 ? '#4b5320' : '#6b5f45', x, h + .6, z, 1.8, 1.2, 1.8); }
+  for (let i = 0; i < 3; i++) { const [x, h, z] = at(48, -44 + i * 7); b.box(['#2e5e3e', '#5b6248', '#6b5f45'][i], x, h + 1.3, z, 12, 2.6, 2.5); addCollider({ x, z, hw: 6, hd: 1.25, top: h + 2.6 }); }
+  scene.add(b.mesh());
+  // Radar dreht sich
+  { const [x, h, z] = at(-50, 40); const mast = new PB().cyl('#8a8f96', x, h + 4, z, .3, 8); scene.add(mast.mesh()); const dish = new T.Group(); dish.position.set(x, h + 8.5, z); const dm = new PB().box('#d9dde2', 0, 0, 0, 6, 2.4, .25).box('#8a8f96', 0, 0, -.5, .4, .4, 1); const dmm = dm.mesh(); dmm.rotation.x = -.3; dish.add(dmm); scene.add(dish); spinners.push({ mesh: dish, speed: 1.2 }); }
+  // Fahrzeuge der Basis: Panzer, Jeeps, Kampfjets, Hubschrauber
+  const park = (kind, lx, lz, yaw, color) => { const [x, h, z] = at(lx, lz), m = makeCar(kind, color); const c = { kind, mesh: m, ai: false, parked: true, pos: new T.Vector3(x, groundAt(x, z), z), yaw, pitch: 0, roll: 0, type: 'car', speed: 0, own: false }; m.position.copy(c.pos); m.rotation.set(0, yaw, 0); cars.push(c); };
+  park('panzer', -12, -40, 0, '#4b5320'); park('panzer', -4, -40, 0, '#5a5f3a'); park('panzer', 4, -40, 0, '#6b5f45');
+  park('offroad', 22, -28, Math.PI / 2, '#4b5320'); park('offroad', 22, -22, Math.PI / 2, '#4b5320'); park('suv', 22, -16, Math.PI / 2, '#3d4a2c');
+  const plane = (kind, lx, lz, yaw) => { const [x, h, z] = at(lx, lz), m = planeMesh(kind); scene.add(m); const pos = new T.Vector3(x, Math.max(h, 0) + PLANE_INFO[kind].gear, z); const v = { type: 'plane', kind, mesh: m, prop: m.userData.prop, pos, yaw, pitch: 0, roll: 0, speed: 0, throttle: 0, free: true, home: { pos: pos.clone(), yaw } }; m.position.copy(pos); m.rotation.set(0, yaw, 0); planes.push(v); };
+  plane('fighter', -52, 36, Math.PI / 2); plane('fighter', -52, 45, Math.PI / 2); plane('fighter', -8, 10, 0);
+  for (const lx of [32, 50]) { const [x, h, z] = at(lx, -10); const hp = new PB().cyl('#2b2d31', x, h + .05, z, 5, .1).cyl('#f2c200', x, h + .07, z, 4.6, .1).cyl('#2b2d31', x, h + .09, z, 4.2, .1).box('#fff', x - 1.1, h + .12, z, .45, .04, 3).box('#fff', x + 1.1, h + .12, z, .45, .04, 3).box('#fff', x, h + .12, z, 1.8, .04, .45); scene.add(hp.mesh()); plane('heli', lx, -10, 0); }
 }
 
 /* ---------- Bäume ---------- */
@@ -1305,6 +1642,7 @@ const CAR_KINDS = {
   offroad: { w: 1.95, wheelZ: 1.45, r: .52, body: [[-2.1, .55], [2.2, .55], [2.3, 1.0], [2.2, 1.3], [1.0, 1.35], [.85, 2.1], [-2.0, 2.1], [-2.15, 1.4], [-2.2, 1.0]], glass: [[.98, 1.36], [.83, 2.05], [-1.9, 2.05], [-2.05, 1.4]], spare: true },
   moto: { w: .5, wheelZ: .78, r: .34, bike: true },
   roller: { w: .5, wheelZ: .62, r: .25, bike: true, scooter: true },
+  panzer: { w: 3.4, wheelZ: 2.2, r: .5, tank: true },
   boat: { w: 2.3, wheelZ: 0, r: .3, boat: true },
   truck: { w: 2.1, wheelZ: 1.6, r: .42, body: [[.9, .4], [2.5, .4], [2.6, .8], [2.5, 1.4], [2.3, 2.5], [.9, 2.55]], glass: [[2.42, 1.55], [2.25, 2.4], [1.2, 2.42], [1.2, 1.55]], cargo: true },
 };
@@ -1363,6 +1701,7 @@ function makeBoat(color) {
 function makeCar(kind, color) {
   if (CAR_KINDS[kind].bike) return makeBike(kind, color);
   if (CAR_KINDS[kind].boat) return makeBoat(color);
+  if (CAR_KINDS[kind].tank) return makeTank(color);
   const P2 = carParts0(kind), K2 = CAR_KINDS[kind], g = new T.Group(); g.rotation.order = 'YXZ';
   const b = new T.Mesh(P2.body, carMat(kind === 'taxi' ? '#121214' : color)); b.castShadow = true; g.add(b);
   const gl = new T.Mesh(P2.glass, GLASS); g.add(gl);
@@ -1614,7 +1953,7 @@ const manaOf = id => Math.round(POW[id].mana * (1 - (lvlOf(id) - 1) * .06));
 /* ================= Spielzustand ================= */
 let SAVE_KEY = 'japanEmpire.save.v1';
 const BASE_SAVE = 'japanEmpire.save.v1', USERS_KEY = 'japanEmpire.users';
-const S = { yen: 300, skins: [], look: null, style: 'samurai', sxp: {}, xp: 0, vehicles: [], tune: {}, katanas: [], katana: null, powers: [], equip: [], lvl: {}, planes: [], owned: [], destroyed: [], char: 0, sel: 0, kills: 0 };
+const S = { towers: [], yen: 300, skins: [], look: null, style: 'samurai', sxp: {}, xp: 0, vehicles: [], tune: {}, katanas: [], katana: null, powers: [], equip: [], lvl: {}, planes: [], owned: [], destroyed: [], char: 0, sel: 0, kills: 0 };
 const P = { slash: 0, sheathed: false, shield: 0, regen: 0, rage: 0, pos: new T.Vector3(), vel: new T.Vector3(), face: 0, onGround: false, hp: 100, maxHp: 100, mana: 100, maxMana: 100, fly: false, dash: 0, punch: 0, side: 0, cast: 0, atkCd: 0, cds: {}, model: null, veh: null, dead: 0, swim: false, inv: 0, cfg: null };
 const C = { yaw: Math.PI, pitch: .22, mode: 'tps', shake: 0, lastMouse: 0 };
 const G = { clock: 9, state: 'loading', ui: null, time: 0 };
@@ -1622,7 +1961,7 @@ const enemies = [], projectiles = [], effects = [], clones = [];
 let selChar = 0;
 
 function loadSave() { try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); return s && s.v === 1 ? s : null; } catch (e) { return null; } }
-function snapshot() { return { v: 1, skins: S.skins, look: S.look, style: S.style, sxp: S.sxp, xp: S.xp, vehicles: S.vehicles, tune: S.tune, clock: G.clock, katanas: S.katanas, katana: S.katana, yen: S.yen, powers: S.powers, equip: S.equip, lvl: S.lvl, planes: S.planes, owned: S.owned, destroyed: S.destroyed, char: S.char, sel: S.sel, kills: S.kills, pos: [P.pos.x, P.pos.y, P.pos.z], hp: P.hp }; }
+function snapshot() { return { v: 1, towers: S.towers, skins: S.skins, look: S.look, style: S.style, sxp: S.sxp, xp: S.xp, vehicles: S.vehicles, tune: S.tune, clock: G.clock, katanas: S.katanas, katana: S.katana, yen: S.yen, powers: S.powers, equip: S.equip, lvl: S.lvl, planes: S.planes, owned: S.owned, destroyed: S.destroyed, char: S.char, sel: S.sel, kills: S.kills, pos: [P.pos.x, P.pos.y, P.pos.z], hp: P.hp }; }
 function save() { if (G.state !== 'play') return; try { localStorage.setItem(SAVE_KEY, JSON.stringify(snapshot())); } catch (e) { } }
 let hotData = null;
 
@@ -1826,6 +2165,7 @@ function collide(pos, r, ground) {
   for (const c of l1) {
     const dx = pos.x - c.x, dz = pos.z - c.z, ox = c.hw + r - Math.abs(dx), oz = c.hd + r - Math.abs(dz);
     if (ox > 0 && oz > 0) {
+      if (c.bot !== undefined && pos.y + 1.75 < c.bot) continue;
       if (pos.y >= c.top - 1.1) { ground = Math.max(ground, c.top); continue; }
       if (ox < oz) pos.x += Math.sign(dx || 1) * ox; else pos.z += Math.sign(dz || 1) * oz;
     }
@@ -2224,7 +2564,7 @@ function updateNPCs(dt) {
 
 /* ================= Fahrzeuge steuern ================= */
 // Einsteige-Animation (nach Cedriks Video): hingehen, Tür öffnen, bücken, reinsetzen, Beine nach vorne
-const isSeatCar = v => v && v.type === 'car' && CAR_KINDS[v.kind] && !CAR_KINDS[v.kind].bike && !CAR_KINDS[v.kind].boat;
+const isSeatCar = v => v && v.type === 'car' && CAR_KINDS[v.kind] && !CAR_KINDS[v.kind].bike && !CAR_KINDS[v.kind].boat && !CAR_KINDS[v.kind].tank;
 function seatWorld(v, out) {
   const K2 = CAR_KINDS[v.kind], g = K2.glass && K2.glass[1] ? K2.glass[1] : [.3, 1.3];
   const lx = -.42, ly = g[1] - .28 - 1.22, lz = g[0] - .62, c = Math.cos(v.yaw), sn = Math.sin(v.yaw);
@@ -2299,6 +2639,7 @@ function exitVehicle() {
   engineSound(false, 0);
 }
 const VEH = {
+  panzer: { name: 'Panzer', price: 30000, max: 34, acc: 12, desc: 'Fährt überall durch und schießt mit der Kanone (Schlag-Taste). Gibt es auch gratis in der Militärbasis.', icon: '🪖', off: true },
   roller: { name: 'Roller', price: 500, max: 30, acc: 16, desc: 'Klein, wendig und günstig.', icon: '🛵' },
   moto: { name: 'Motorrad', price: 2200, max: 74, acc: 34, desc: 'Schnell und mit Schräglage in den Kurven.', icon: '🏍' },
   sport: { name: 'Sportwagen', price: 3000, max: 66, acc: 28, desc: 'Flach, schnell und laut.', icon: '🏎' },
@@ -2334,7 +2675,7 @@ function updateCar(v, dt) {
     return;
   }
   const g = groundAt(v.pos.x, v.pos.z);
-  if (overlapsCollider(v.pos.x, v.pos.z, K2.bike ? .5 : 1.1, K2.bike ? .5 : 1.1, 0) || g < -.6) { v.pos.x = ox; v.pos.z = oz; if (Math.abs(v.speed) > 12) { C.shake = .3; sfx('hit'); } v.speed *= -.3; }
+  if (overlapsCollider(v.pos.x, v.pos.z, K2.bike ? .5 : K2.tank ? 1.6 : 1.1, K2.bike ? .5 : K2.tank ? 1.6 : 1.1, 0, v.pos.y) || g < -.6) { v.pos.x = ox; v.pos.z = oz; if (Math.abs(v.speed) > 12) { C.shake = .3; sfx('hit'); } v.speed *= -.3; }
   const lx = Math.cos(v.yaw), lz = -Math.sin(v.yaw), fx2 = Math.sin(v.yaw), fz2 = Math.cos(v.yaw);
   const hf = groundAt(v.pos.x + fx2 * 1.8, v.pos.z + fz2 * 1.8), hb = groundAt(v.pos.x - fx2 * 1.8, v.pos.z - fz2 * 1.8);
   const hl = groundAt(v.pos.x + lx, v.pos.z + lz), hr = groundAt(v.pos.x - lx, v.pos.z - lz);
@@ -2345,6 +2686,18 @@ function updateCar(v, dt) {
   if (!onRoad(v.pos.x, v.pos.z) && !info.off && !K2.bike && Math.abs(v.speed) > 30) v.speed *= (1 - .6 * dt);
   v.mesh.position.copy(v.pos); v.mesh.rotation.set(v.pitch, v.yaw, v.roll); v.mesh.visible = true;
   spinWheels(v, v.speed, dt, -st * .45);
+  if (K2.tank) {
+    const d = camDir(_v2), aimYaw = Math.atan2(d.x, d.z), tur = v.mesh.userData.turret;
+    if (tur) { let dy = aimYaw - v.yaw - tur.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); tur.rotation.y += dy * Math.min(1, 4 * dt); }
+    v.fireCd = Math.max(0, (v.fireCd || 0) - dt);
+    if ((pressed.has('attack') || inp.attackHeld) && v.fireCd <= 0 && tur) {
+      v.fireCd = 1.1; const ay = v.yaw + tur.rotation.y, dir = new T.Vector3(Math.sin(ay), clamp(d.y + .12, -.02, .35), Math.cos(ay)).normalize();
+      const o = v.pos.clone().add(_v.set(0, 1.85, 0)).addScaledVector(dir, 5.2);
+      spawnProj('rocket', o, dir, 'p', 140, { color: '#ffb347', speed: 120, size: .35, boom: 10 });
+      particles.emit(o, 30, '#ffd27a', { speed: 6, size: 1.6, life: .35 }); particles.emit(o, 20, '#777', { speed: 3, size: 2.2, life: .9, up: 1 });
+      sfx('boom'); C.shake = Math.max(C.shake, .35);
+    }
+  }
   P.pos.copy(v.pos);
   engineSound(true, Math.abs(v.speed));
   for (const c of cars) if (c !== v && c.mesh.visible && c.mesh.position.distanceTo(v.pos) < 3.6) { const push = _v.copy(v.pos).sub(c.mesh.position).setY(0).normalize(); v.pos.addScaledVector(push, .4); if (Math.abs(v.speed) > 10) { v.speed *= .5; sfx('hit'); C.shake = .3; } }
@@ -2353,7 +2706,7 @@ function updatePlane(v, dt) {
   const info = PLANE_INFO[v.kind];
   if (v.prop) v.prop.rotation[v.kind === 'heli' ? 'y' : 'z'] += dt * (8 + v.speed * .6 + (v.kind === 'heli' ? 25 : 0));
   const mdx = inp.lx * .0025, mdy = inp.ly * .0025;
-  const gr = Math.max(heightAt(v.pos.x, v.pos.z), 0) + info.gear;
+  const gr = surfaceBelow(v.pos.x, v.pos.z, v.pos.y - info.gear) + info.gear;
   if (info.heli) {
     if (flyAim) { let dy = C.yaw - v.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); v.yaw += dy * Math.min(1, 2.5 * dt); }
     else v.yaw -= (inp.mx * 1.6 * dt + mdx * 2);
@@ -2437,6 +2790,10 @@ function findInteract() {
     for (const p of plots) if (!p.owned) consider(p, 13, 'Grundstück kaufen (¥' + p.price + ')', () => buyPlot(p));
     for (const a of airports) consider(a.front, 12, 'Flughafen-Schalter', () => openAirport(a));
     if (!duel) for (const a of arenas) consider(a.front, 10, 'Duell starten', () => openDuel(a));
+    for (const t of towersList) {
+      if (!t.owned && Math.abs(P.pos.y - t.y0) < 3) consider(t.front, 6, t.name + ' kaufen (¥' + t.price.toLocaleString('de-DE') + ')', () => buyTower(t));
+      if (towerAt(P.pos) === t) { const k = towerFloorOf(t, P.pos.y), lp = towerLocal(t, t.liftL[0], t.liftL[1]); if (Math.abs(P.pos.y - t.levels[k]) < 2.2) consider(lp, 3.4, 'Aufzug benutzen', () => openLift(t)); }
+    }
   }
   return best;
 }
@@ -2592,7 +2949,7 @@ function updateHUD() {
   const vh = $('veh');
   if (P.veh) { vh.classList.remove('hide'); const kmh = Math.round(Math.abs(P.veh.speed) * 3.6); const pv = P.veh, info = PLANE_INFO[pv.kind];
     if (pv.type === 'plane') {
-      const alt = Math.round(pv.pos.y - Math.max(heightAt(pv.pos.x, pv.pos.z), 0) - info.gear), th = Math.round((pv.throttle || 0) * 100);
+      const alt = Math.round(pv.pos.y - surfaceBelow(pv.pos.x, pv.pos.z, pv.pos.y - info.gear) - info.gear), th = Math.round((pv.throttle || 0) * 100);
       const state = info.heli ? (alt < 1 ? 'Am Boden – steigen zum Abheben' : 'In der Luft') : alt < 1 ? (pv.speed < info.stall ? 'Vollgas geben…' : 'Jetzt Nase hoch!') : pv.speed < info.stall ? '⚠ Zu langsam!' : 'Im Flug';
       vh.innerHTML = `${kmh} km/h<small>${info.name} · Höhe ${Math.max(0, alt)} m${info.heli ? '' : ` · Schub ${th}%`}</small>${info.heli ? '' : `<div style="height:6px;width:160px;background:#0006;border-radius:3px;margin-top:4px"><div style="height:100%;width:${th}%;background:#f5c24c;border-radius:3px"></div></div>`}<small style="color:#ffe08a">${state}</small>`;
     } else vh.innerHTML = `${kmh} km/h<small>${VEH[pv.kind] ? VEH[pv.kind].name + (pv.own && S.tune[pv.kind] && S.tune[pv.kind].eng ? ' · Tuning ' + S.tune[pv.kind].eng : '') : 'Auto'}</small>`; }
@@ -2668,7 +3025,7 @@ function updateCamera(dt) {
   camera.fov += (fovT - camera.fov) * Math.min(1, 4 * dt); camera.updateProjectionMatrix();
   if (C.mode === 'fps') {
     if (v) {
-      const seat = v.type === 'car' ? _v.set(-.4, CAR_KINDS[v.kind].glass[1][1] - .28, CAR_KINDS[v.kind].glass[1][0] - .6) : v.kind === 'heli' ? _v.set(0, .5, 1.2) : v.kind === 'jet' ? _v.set(0, .7, 5.2) : _v.set(0, .9, 1.0);
+      const seat = v.type === 'car' ? (CAR_KINDS[v.kind].glass ? _v.set(-.4, CAR_KINDS[v.kind].glass[1][1] - .28, CAR_KINDS[v.kind].glass[1][0] - .6) : CAR_KINDS[v.kind].tank ? _v.set(0, 3.2, -.6) : _v.set(0, 1.5, 0)) : v.kind === 'heli' ? _v.set(0, .5, 1.2) : v.kind === 'jet' ? _v.set(0, .7, 5.2) : _v.set(0, .9, 1.0);
       if (v.kind === 'fighter') seat.set(0, 1.0, 3.2);
       seat.applyEuler(v.mesh.rotation).add(v.pos);
       camera.position.copy(seat);
@@ -2694,8 +3051,9 @@ function updateCamera(dt) {
     const rt = _v2.set(-Math.cos(C.yaw), 0, Math.sin(C.yaw));
     camPos.copy(target).addScaledVector(rt, sh).addScaledVector(back, dist);
     // Kollision mit Gelände & Gebäuden (einfach)
-    for (let s = 1; s >= .2; s -= .1) { const p = _v3.copy(target).addScaledVector(rt, sh).addScaledVector(back, dist * s); if (p.y > groundAt(p.x, p.z) + .4 && !insideBuilding(p)) { camPos.copy(p); break; } if (s <= .21) camPos.copy(p); }
+    for (let s = 1; s >= .2; s -= .1) { const p = _v3.copy(target).addScaledVector(rt, sh).addScaledVector(back, dist * s); if (p.y > groundAt(p.x, p.z) + .4 && !insideBuilding(p) && clearSight(target, p)) { camPos.copy(p); break; } if (s <= .21) camPos.copy(p); }
     camPos.y = Math.max(camPos.y, groundAt(camPos.x, camPos.z) + .4, -0.3);
+    if (!v) { const tw = towerAt(P.pos); if (tw) { const k = towerFloorOf(tw, P.pos.y); if (k < tw.NF) camPos.y = Math.min(camPos.y, tw.levels[k] + tw.FH - .9); } }
     camera.position.copy(camPos);
     camLook.copy(target).addScaledVector(rt, sh).addScaledVector(back, -10);
     camera.lookAt(camLook);
@@ -2716,7 +3074,10 @@ function updateCamera(dt) {
   const high = Math.max(0, camera.position.y - 60);
   scene.fog.far = 1500 + high * 4; scene.fog.near = 220 + high * 2;
 }
-function insideBuilding(p) { const l = nearColliders(p.x, p.z); if (!l) return false; for (const c of l) if (Math.abs(p.x - c.x) < c.hw + .3 && Math.abs(p.z - c.z) < c.hd + .3 && p.y < c.top + .3) return true; return false; }
+// Sichtlinie von der Spielfigur zur Kamera: keine Wand dazwischen
+const _sl = new T.Vector3();
+function clearSight(a, b) { const n = Math.min(12, Math.ceil(a.distanceTo(b) / 1.5)); for (let i = 1; i < n; i++) { _sl.copy(a).lerp(b, i / n); if (insideBuilding(_sl)) return false; } return true; }
+function insideBuilding(p) { const l = nearColliders(p.x, p.z); if (!l) return false; for (const c of l) if (Math.abs(p.x - c.x) < c.hw + .3 && Math.abs(p.z - c.z) < c.hd + .3 && p.y < c.top + .3 && (c.bot === undefined || p.y > c.bot - .3)) return true; return false; }
 
 
 /* Kein Zoomen durch Doppeltippen oder Zwei-Finger-Geste (iPad/iPhone) */
@@ -3244,7 +3605,7 @@ function update(dt) {
     if (pressed.has('emotes')) openPhone('online');
     if (pressed.has('flyaim')) { flyAim = !flyAim; try { localStorage.setItem('je.flyAim', flyAim ? '1' : '0'); } catch (e) { } msg(flyAim ? '✈ Blicksteuerung an: das Flugzeug fliegt, wohin du schaust' : '✈ Klassische Steuerung'); if (P.veh && P.veh.type === 'plane') setFlightButtons(P.veh); }
     if ((G.time | 0) % 5 === 0) returnParkedPlanes();
-    if (pressed.has('vehicle')) { if (P.veh) exitVehicle(); else { const v = findVehicle(); if (v) enterVehicle(v); } }
+    if (pressed.has('vehicle')) { if (P.veh) exitVehicle(); else { const v = findVehicle(); if (v && v.tower && !v.tower.owned) msg('Das gehört zum ' + v.tower.name + ' – kaufe den Turm, dann gehört es dir!'); else if (v) enterVehicle(v); } }
     curInteract = findInteract();
     if (pressed.has('interact') && curInteract) curInteract.act();
     for (const id in P.cds) P.cds[id] = Math.max(0, P.cds[id] - dt);
@@ -3262,13 +3623,14 @@ function update(dt) {
     }
     for (let i = planes.length - 1; i >= 0; i--) {
       const pl = planes[i]; if (pl === P.veh) continue;
-      const gr = Math.max(heightAt(pl.pos.x, pl.pos.z), 0) + PLANE_INFO[pl.kind].gear;
+      const gr = surfaceBelow(pl.pos.x, pl.pos.z, pl.pos.y - PLANE_INFO[pl.kind].gear) + PLANE_INFO[pl.kind].gear;
       if (pl.pos.y > gr + .1) {
         pl.pos.y -= 28 * dt; pl.pos.x += Math.sin(pl.yaw) * pl.speed * dt * .5; pl.pos.z += Math.cos(pl.yaw) * pl.speed * dt * .5; pl.pitch = Math.max(-.9, pl.pitch - dt);
         pl.mesh.position.copy(pl.pos); pl.mesh.rotation.set(-pl.pitch, pl.yaw, pl.roll);
         if (pl.pos.y <= gr + .1) { if (pl.speed < 12 && Math.abs(pl.pitch) < .5) { pl.pos.y = gr; pl.speed = 0; pl.pitch = 0; } else if (pl.free && pl.home) { explode(pl.pos.clone(), 8, 40); pl.pos.copy(pl.home.pos); pl.yaw = pl.home.yaw; pl.speed = pl.pitch = pl.roll = 0; pl.mesh.position.copy(pl.pos); pl.mesh.rotation.set(0, pl.yaw, 0); } else { explode(pl.pos.clone(), 8, 40); scene.remove(pl.mesh); planes.splice(i, 1); } }
       }
     }
+    for (const sp of spinners) sp.mesh.rotation.y += sp.speed * dt;
     updateEnemies(dt); updateDuel(); updateProjectiles(dt); updateEffects(dt); updateClones(dt); updateNPCs(dt);
     // Münzen
     let ci = 0; const spin = G.time * 3;
@@ -3284,7 +3646,7 @@ function update(dt) {
     coinMesh.instanceMatrix.needsUpdate = true;
     // Einkommen eigener Tempel
     incomeT += dt;
-    if (incomeT > 10) { incomeT = 0; const n = temples.filter(t => t.kind === 'owned').length; if (n) { S.yen += n * 25; msg('Tempel-Einnahmen: +¥' + (n * 25)); } }
+    if (incomeT > 10) { incomeT = 0; const n = temples.filter(t => t.kind === 'owned').length; if (n) { S.yen += n * 25; msg('Tempel-Einnahmen: +¥' + (n * 25)); } const tw = towersList.filter(t => t.owned); if (tw.length) { const r = tw.reduce((a, t) => a + (t.sky ? 400 : 40 + t.NF * 6), 0); S.yen += r; msg('Miete aus deinen Türmen: +¥' + r); } }
     saveT += dt; if (saveT > 8) { saveT = 0; save(); }
   }
   pressed.clear();
@@ -3374,6 +3736,8 @@ function toMenu() {
 }
 function applySave(s) {
   Object.assign(S, { skins: (s.skins || []).concat(s.skins && s.skins.includes(s.char || 0) ? [] : [s.char || 0]), look: s.look || null, style: s.style || 'samurai', sxp: s.sxp || {}, xp: s.xp || 0, vehicles: s.vehicles || [], tune: s.tune || {}, katanas: s.katanas || [], katana: s.katana || null, equip: s.equip || (s.powers || []).slice(0, SLOTS), lvl: s.lvl || {}, yen: s.yen, powers: s.powers || [], planes: s.planes || [], owned: s.owned || [], destroyed: s.destroyed || [], char: s.char || 0, sel: s.sel || 0, kills: s.kills || 0 });
+  S.towers = s.towers || [];
+  for (const id of S.towers) { const t = towersList.find(t => t.id === id); if (t && !t.owned) ownTower(t, false); }
   for (const id of S.owned) { const p = plots.find(p => p.id === id); if (p && !p.owned) ownPlot(p, false); }
   for (const id of S.destroyed) { const t = etemples.find(t => t.id === id); if (t && t.alive) destroyTemple(t, false); }
 }
@@ -3386,7 +3750,7 @@ function startGame(s) {
     let k = null; try { k = JSON.parse(sessionStorage.getItem('je.keep')); sessionStorage.removeItem('je.keep'); } catch (e) { }
     k = k || {};
     Object.assign(S, { skins: k.skins || (k.char != null ? [k.char] : []), look: k.look || null, style: k.style || 'samurai', sxp: k.sxp || {}, xp: k.xp || 0, vehicles: k.vehicles || [], tune: k.tune || {}, katanas: k.katanas || [], katana: k.katana || null,
-      equip: k.equip || (k.powers || []).slice(0, SLOTS), lvl: k.lvl || {}, yen: selChar === 0 ? 800 : 300, powers: k.powers || [], planes: k.planes || [], owned: [], destroyed: [], char: selChar, sel: 0, kills: k.kills || 0 });
+      equip: k.equip || (k.powers || []).slice(0, SLOTS), lvl: k.lvl || {}, yen: selChar === 0 ? 800 : 300, powers: k.powers || [], planes: k.planes || [], towers: [], owned: [], destroyed: [], char: selChar, sel: 0, kills: k.kills || 0 });
   }
   spawnPlayerModel();
   if (s && s.pos) { P.pos.set(s.pos[0], s.pos[1], s.pos[2]); P.hp = s.hp || 100; }
@@ -3430,5 +3794,5 @@ async function boot(data) {
 const hot = window.claude?.hot;
 if (hot && hot.ready) hot.ready(d => boot(d)); else boot(null);
 // Test-Hook
-window.__JE = { GESTURES, buildHumanoid, animH, playerCfg, scene, camera, NET, others, sendEmote, openPhone, doSpecial: () => doSpecial(stats()), summonVehicle, setWeather, get myRide() { return myRide; }, VEH, STYLES, doLogin, buySkin, buyKatana, KATANAS, get vm() { return vmKatana; }, openShop, usePower, POWERS, selectPower, enemyTarget: () => enemies.find(e => !e.dead), arenas, openDuel, startDuel, DUELS, onRoad, get duel() { return duel; }, S, P, C, G, places, etemples, temples, plots, airports, cars, planes, enemies, startGame, spawnPlane, enterVehicle, heightAt };
+window.__JE = { towersList, rideLift, buyTower, openLift, placeBy, towerAt, surfaceBelow, GESTURES, buildHumanoid, animH, playerCfg, scene, camera, NET, others, sendEmote, openPhone, doSpecial: () => doSpecial(stats()), summonVehicle, setWeather, get myRide() { return myRide; }, VEH, STYLES, doLogin, buySkin, buyKatana, KATANAS, get vm() { return vmKatana; }, openShop, usePower, POWERS, selectPower, enemyTarget: () => enemies.find(e => !e.dead), arenas, openDuel, startDuel, DUELS, onRoad, get duel() { return duel; }, S, P, C, G, places, etemples, temples, plots, airports, cars, planes, enemies, startGame, spawnPlane, enterVehicle, heightAt };
 })();

@@ -161,6 +161,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .rank{width:100%;border-collapse:collapse;font-size:13px}.rank th,.rank td{padding:6px 4px;text-align:left;border-bottom:1px solid #ffffff14}.rank tr.me td{color:var(--gold);font-weight:800}
 #noseMark{position:absolute;width:26px;height:26px;margin:-13px 0 0 -13px;border:3px solid #ffe08a;border-radius:50%;pointer-events:none;display:none;box-shadow:0 0 6px #0008}
 *{touch-action:manipulation}#game,#game canvas,#joy,#tbtns button{touch-action:none}
+.liftp{max-width:420px;width:92vw;max-height:86vh;overflow:auto}.lfloors{display:grid;gap:6px;margin-top:8px}.lfloors .opt{width:100%;text-align:left;padding:12px 14px;font-size:16px}.liftp .buy{background:#2f8f5b;color:#fff;margin-top:6px}
 </style>
 </head>
 <body>
@@ -229,6 +230,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
   <div class="items" id="items"></div>
 </div></div>
 
+<div id="lift" class="modal hide"><div class="panel liftp"><div class="mhead"><h2 id="liftT">Aufzug</h2><button class="close" data-close>Schließen</button></div><div id="liftB"></div></div></div>
 <div id="mapm" class="modal hide"><button id="mapX" data-close aria-label="Karte schließen">✕</button><div style="display:grid;gap:8px;justify-items:center">
   <canvas id="bigmapc" width="900" height="900"></canvas>
   <button class="close" data-close>Karte schließen (M)</button><div style="color:#fff;font-size:13px;opacity:.8">Tippe neben die Karte zum Schließen</div>
