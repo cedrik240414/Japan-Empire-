@@ -37,6 +37,7 @@ const FOGC = new T.Color(0xcfe4f5);
 scene.fog = new T.Fog(FOGC, 220, 1500);
 scene.background = FOGC;
 const camera = new T.PerspectiveCamera(70, innerWidth / innerHeight, 0.1, 4200);
+scene.add(camera);
 scene.add(new T.HemisphereLight(0xdcecff, 0x4f5a38, 0.95));
 const SUN_DIR = new T.Vector3(-0.45, 0.85, 0.32).normalize();
 const sun = new T.DirectionalLight(0xfff0d8, 2.1);
@@ -1221,6 +1222,13 @@ function animH(h, dt, st) {
     if (st.side) { shR = lerp(shR, -1.6, pp); elR = lerp(elR, -.05, pp); szR = -.15; } else { shL = lerp(shL, -1.6, pp); elL = lerp(elL, -.05, pp); szL = .15; }
     spY += (st.side ? -.45 : .45) * pp;
   }
+  if (st.slash > 0) {
+    const u = 1 - clamp(st.slash, 0, 1), e = u < .25 ? u / .25 : 1 - (u - .25) / .75, sw = u < .25 ? 0 : (u - .25) / .75;
+    const dir = st.side ? 1 : -1;
+    shR = lerp(-2.7, -1.2, sw) * (u < .25 ? e : 1) + (u < .25 ? 0 : 0); elR = -.35; szR = lerp(.2, -.9, sw) * dir * (u < .25 ? e : 1);
+    spY += lerp(.55, -.65, sw) * dir * (u < .25 ? e : 1 - Math.max(0, (sw - .7) / .3));
+    shL = lerp(shL, -.9, .7); elL = -.9;
+  } else if (st.katana) { shR = lerp(shR, -.55, .6); elR = lerp(elR, -.9, .6); }
   if (st.cast > 0) { const pp = Math.sin(clamp(st.cast, 0, 1) * Math.PI); shL = lerp(shL, -1.5, pp); shR = lerp(shR, -1.5, pp); elL = lerp(elL, -.1, pp); elR = lerp(elR, -.1, pp); szL = lerp(szL, -.1, pp); szR = lerp(szR, .1, pp); }
   if (st.dead) { bodyX = -1.45; bodyY = .25; }
   _lr(h.hL, 'x', thL, k); _lr(h.hR, 'x', thR, k); _lr(h.kL, 'x', knL, k); _lr(h.kR, 'x', knR, k);
@@ -1457,6 +1465,49 @@ for (const [eid, en, col, cat, tier] of ELEMENTS) for (const [fid, fn, price, ma
 }
 const POW = Object.fromEntries(POWERS.map(p => [p.id, p]));
 const MAXLVL = 5, SLOTS = 6;
+/* ================= Katanas ================= */
+const KATANAS = [
+  { id: 'bokken', name: 'Holz-Bokken', price: 150, dmg: 22, blade: '#b98b52', glow: null, hilt: '#3b2716', tsuba: '#2a1c10', desc: 'Ein Übungsschwert aus Eichenholz.' },
+  { id: 'stahl', name: 'Stahl-Katana', price: 600, dmg: 34, blade: '#d9dde2', glow: null, hilt: '#1b1b22', tsuba: '#6b6b70', desc: 'Klassisch geschmiedete Klinge, scharf und schnell.' },
+  { id: 'feuer', name: 'Feuer-Katana', price: 1500, dmg: 42, blade: '#ff8a3a', glow: '#ff5a1a', hilt: '#5a1010', tsuba: '#c8a040', fx: 'boom', desc: 'Jeder Hieb explodiert in Flammen.' },
+  { id: 'eis', name: 'Frost-Katana', price: 1500, dmg: 40, blade: '#bff1ff', glow: '#6fd8ff', hilt: '#14304a', tsuba: '#cfe8f5', fx: 'slow', desc: 'Friert Gegner ein und macht sie langsam.' },
+  { id: 'blitz', name: 'Donner-Katana', price: 2200, dmg: 46, blade: '#fff7a8', glow: '#fff36b', hilt: '#2b2b40', tsuba: '#e0c040', fx: 'chain', desc: 'Blitze springen auf nahe Gegner über.' },
+  { id: 'schatten', name: 'Schatten-Katana', price: 2800, dmg: 55, blade: '#3a2060', glow: '#9a5cff', hilt: '#0d0a14', tsuba: '#4a2a7a', fx: 'steal', desc: 'Stiehlt Leben bei jedem Treffer.' },
+  { id: 'drache', name: 'Drachen-Katana', price: 4000, dmg: 70, blade: '#ff4a2a', glow: '#ff3010', hilt: '#3a0a06', tsuba: '#ffb020', fx: 'wave', desc: 'Schleudert eine Feuerklinge weit nach vorne.' },
+  { id: 'kaiser', name: 'Kaiser-Katana', price: 6000, dmg: 85, blade: '#ffe9a0', glow: '#ffd23f', hilt: '#1a1408', tsuba: '#ffc61a', fx: 'wave', desc: 'Das goldene Schwert des Kaisers. Schneidet durch alles.' }];
+const KAT = Object.fromEntries(KATANAS.map(k => [k.id, k]));
+const katLvl = id => (S.lvl && S.lvl['k:' + id]) || 1;
+const katUpCost = id => Math.round(KAT[id].price * .6 * katLvl(id) / 10) * 10;
+const katDmg = id => KAT[id].dmg * (1 + (katLvl(id) - 1) * .3);
+function buildKatana(k, sc = 1) {
+  const g = new T.Group();
+  const M = (c, r, m, e) => new T.MeshStandardMaterial({ color: c, roughness: r, metalness: m, emissive: e || 0x000000, emissiveIntensity: e ? 1.4 : 0 });
+  const hilt = new T.Mesh(new T.CylinderGeometry(.022, .024, .26, 8), M(k.hilt, .9, 0)); hilt.rotation.x = Math.PI / 2; hilt.position.z = -.02; g.add(hilt);
+  for (let i = 0; i < 6; i++) { const w = new T.Mesh(new T.TorusGeometry(.023, .004, 4, 8), M('#d8c8a0', .8, 0)); w.position.z = -.13 + i * .045; g.add(w); }
+  const kashira = new T.Mesh(new T.SphereGeometry(.027, 8, 6), M(k.tsuba, .4, .8)); kashira.position.z = -.16; g.add(kashira);
+  const tsuba = new T.Mesh(new T.CylinderGeometry(.06, .06, .014, 16), M(k.tsuba, .35, .85)); tsuba.rotation.x = Math.PI / 2; tsuba.position.z = .115; g.add(tsuba);
+  const habaki = new T.Mesh(new T.BoxGeometry(.016, .04, .04), M('#d4af37', .3, 1)); habaki.position.z = .14; g.add(habaki);
+  // gebogene Klinge aus Segmenten
+  const bm = k.glow ? M(k.blade, .25, .6, k.glow) : M(k.blade, k.id === 'bokken' ? .8 : .18, k.id === 'bokken' ? 0 : .95);
+  const N = 6, L = .92;
+  for (let i = 0; i < N; i++) {
+    const t = i / N, len = L / N, w = .036 * (1 - t * .25);
+    const seg = new T.Mesh(new T.BoxGeometry(.01, w, len * 1.04), bm);
+    const z = .16 + (t + .5 / N) * L; seg.position.set(0, (t + .5 / N) ** 2 * .07, z); seg.rotation.x = -(t + .5 / N) * .15; g.add(seg);
+  }
+  const tip = new T.Mesh(new T.ConeGeometry(.02, .07, 4), bm); tip.rotation.x = Math.PI / 2 - .17; tip.position.set(0, .075, .16 + L + .025); tip.scale.x = .3; g.add(tip);
+  if (k.glow) { const gl = new T.Mesh(new T.BoxGeometry(.05, .07, L), new T.MeshBasicMaterial({ color: k.glow, transparent: true, opacity: .25, blending: T.AdditiveBlending, depthWrite: false })); gl.position.set(0, .03, .16 + L / 2); gl.rotation.x = -.07; g.add(gl); }
+  g.traverse(o => { if (o.isMesh) o.castShadow = true; });
+  g.scale.setScalar(sc);
+  return g;
+}
+function buildSaya(k) {
+  const g = new T.Group();
+  const sa = new T.Mesh(new T.CylinderGeometry(.03, .026, .96, 8), new T.MeshStandardMaterial({ color: '#111014', roughness: .35, metalness: .3 }));
+  sa.rotation.x = Math.PI / 2; sa.position.z = .62; g.add(sa);
+  const hilt = buildKatana(k); hilt.children.forEach((c, i) => { if (c.position.z > .15) c.visible = false; }); g.add(hilt);
+  return g;
+}
 const lvlOf = id => (S.lvl && S.lvl[id]) || 1;
 const lvlMul = id => 1 + (lvlOf(id) - 1) * .3;
 const upCost = id => Math.round(POW[id].price * .6 * lvlOf(id) / 10) * 10;
@@ -1465,15 +1516,15 @@ const manaOf = id => Math.round(POW[id].mana * (1 - (lvlOf(id) - 1) * .06));
 
 /* ================= Spielzustand ================= */
 const SAVE_KEY = 'japanEmpire.save.v1';
-const S = { yen: 300, powers: [], equip: [], lvl: {}, planes: [], owned: [], destroyed: [], char: 0, sel: 0, kills: 0 };
-const P = { shield: 0, regen: 0, rage: 0, pos: new T.Vector3(), vel: new T.Vector3(), face: 0, onGround: false, hp: 100, maxHp: 100, mana: 100, maxMana: 100, fly: false, dash: 0, punch: 0, side: 0, cast: 0, atkCd: 0, cds: {}, model: null, veh: null, dead: 0, swim: false, inv: 0, cfg: null };
+const S = { yen: 300, katanas: [], katana: null, powers: [], equip: [], lvl: {}, planes: [], owned: [], destroyed: [], char: 0, sel: 0, kills: 0 };
+const P = { slash: 0, sheathed: false, shield: 0, regen: 0, rage: 0, pos: new T.Vector3(), vel: new T.Vector3(), face: 0, onGround: false, hp: 100, maxHp: 100, mana: 100, maxMana: 100, fly: false, dash: 0, punch: 0, side: 0, cast: 0, atkCd: 0, cds: {}, model: null, veh: null, dead: 0, swim: false, inv: 0, cfg: null };
 const C = { yaw: Math.PI, pitch: .22, mode: 'tps', shake: 0, lastMouse: 0 };
 const G = { state: 'loading', ui: null, time: 0 };
 const enemies = [], projectiles = [], effects = [], clones = [];
 let selChar = 0;
 
 function loadSave() { try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); return s && s.v === 1 ? s : null; } catch (e) { return null; } }
-function snapshot() { return { v: 1, yen: S.yen, powers: S.powers, equip: S.equip, lvl: S.lvl, planes: S.planes, owned: S.owned, destroyed: S.destroyed, char: S.char, sel: S.sel, kills: S.kills, pos: [P.pos.x, P.pos.y, P.pos.z], hp: P.hp }; }
+function snapshot() { return { v: 1, katanas: S.katanas, katana: S.katana, yen: S.yen, powers: S.powers, equip: S.equip, lvl: S.lvl, planes: S.planes, owned: S.owned, destroyed: S.destroyed, char: S.char, sel: S.sel, kills: S.kills, pos: [P.pos.x, P.pos.y, P.pos.z], hp: P.hp }; }
 function save() { if (G.state !== 'play') return; try { localStorage.setItem(SAVE_KEY, JSON.stringify(snapshot())); } catch (e) { } }
 let hotData = null;
 
@@ -1489,7 +1540,7 @@ addEventListener('keydown', e => {
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(k)) e.preventDefault();
   if (!e.repeat) {
     if (k === 'KeyE') pressed.add('interact'); else if (k === 'KeyF') pressed.add('vehicle'); else if (k === 'KeyV') pressed.add('view');
-    else if (k === 'KeyM') pressed.add('map'); else if (k === 'KeyK') pressed.add('heroes'); else if (k === 'KeyH') pressed.add('help'); else if (k === 'KeyQ') pressed.add('power');
+    else if (k === 'KeyM') pressed.add('map'); else if (k === 'KeyK') pressed.add('heroes'); else if (k === 'KeyH') pressed.add('help'); else if (k === 'KeyQ') pressed.add('power'); else if (k === 'KeyX') pressed.add('sheath');
     else if (/^Digit[1-6]$/.test(k)) selectPower(+k.slice(5) - 1);
   }
   keys[k] = true;
@@ -1564,6 +1615,20 @@ function spawnPlayerModel() {
   P.cfg = CHARS[S.char];
   P.model = buildHumanoid(P.cfg);
   scene.add(P.model.root);
+  attachKatana();
+}
+let vmKatana = null;
+function attachKatana() {
+  const h = P.model; if (!h) return;
+  if (h.katana) { h.katana.parent.remove(h.katana); h.katana = null; }
+  if (vmKatana) { camera.remove(vmKatana); vmKatana = null; }
+  if (!S.katana) return;
+  const k = KAT[S.katana];
+  if (P.sheathed) { const sy = buildSaya(k); sy.position.set(.2, .02, -.05); sy.rotation.set(-2.2, .25, 0); h.hips.add(sy); h.katana = sy; }
+  else { const kg = buildKatana(k); kg.position.set(0, -.26, .02); kg.rotation.x = -.35; h.eR.add(kg); h.katana = kg; }
+  vmKatana = new T.Group(); const inner = buildKatana(k); inner.rotation.y = Math.PI; inner.position.z = .1; vmKatana.add(inner);
+  vmKatana.traverse(o => { if (o.isMesh) { o.castShadow = false; o.renderOrder = 10; } });
+  vmKatana.visible = false; camera.add(vmKatana);
 }
 function respawnPoint() {
   const own = temples.filter(t => t.kind === 'owned');
@@ -1622,12 +1687,13 @@ function updatePlayer(dt) {
   if (P.fly && P.onGround && !inp.jump) { /* landen */ }
   // Ausrichtung
   const hs = Math.hypot(P.vel.x, P.vel.z);
-  if (C.mode === 'fps' || P.cast > 0 || P.punch > 0) P.face = C.yaw;
+  if (C.mode === 'fps' || P.cast > 0 || P.punch > 0 || P.slash > 0) P.face = C.yaw;
   else if (hs > .5) { const want = Math.atan2(P.vel.x, P.vel.z); let d = want - P.face; d = Math.atan2(Math.sin(d), Math.cos(d)); P.face += d * Math.min(1, 12 * dt); }
   P.model.root.position.copy(P.pos);
   P.model.root.rotation.y = P.face;
   P.punch = Math.max(0, P.punch - dt * 3.2); P.cast = Math.max(0, P.cast - dt * 2.2);
-  animH(P.model, dt, { speed: hs, air: !P.onGround && !P.fly && !P.swim, fly: P.fly && !P.onGround, swim: P.swim, punch: P.punch, side: P.side, cast: P.cast });
+  P.slash = Math.max(0, P.slash - dt * 2.6);
+  animH(P.model, dt, { speed: hs, air: !P.onGround && !P.fly && !P.swim, fly: P.fly && !P.onGround, swim: P.swim, punch: P.punch, side: P.side, cast: P.cast, slash: P.slash, katana: S.katana && !P.sheathed });
   if (P.dash > 0 && hs > 3) particles.emit(_v2.copy(P.pos).setY(P.pos.y + 1), 2, '#bfe6ff', { speed: .5, size: 1.4, life: .35, spread: .6 });
   if (P.fly && !P.onGround) particles.emit(_v2.copy(P.pos).setY(P.pos.y + .2), 1, '#ffd23f', { speed: 1, size: .8, life: .4, spread: .3 });
   // Mana & Regeneration
@@ -1640,7 +1706,8 @@ function updatePlayer(dt) {
   if (P.rage > 0 && Math.random() < .4) particles.emit(_v2.copy(P.pos).setY(P.pos.y + .3), 1, '#ff4040', { speed: 1, up: 4, size: 1, life: .5, spread: .8 });
   P.atkCd = Math.max(0, P.atkCd - dt);
   // Angriff
-  if (pressed.has('attack') || (inp.attackHeld && P.atkCd <= 0)) doPunch(st);
+  if (pressed.has('sheath')) toggleSheath();
+  if (pressed.has('attack') || (inp.attackHeld && P.atkCd <= 0)) { if (S.katana && !P.sheathed) doSlash(st); else doPunch(st); }
   if (pressed.has('power')) usePower();
 }
 function collide(pos, r, ground) {
@@ -1653,6 +1720,41 @@ function collide(pos, r, ground) {
     }
   }
   return ground;
+}
+function toggleSheath() {
+  if (!S.katana) { msg('Kaufe ein Katana im Tempel-Shop!'); return; }
+  P.sheathed = !P.sheathed; attachKatana(); sfx(P.sheathed ? 'punch' : 'zap');
+  msg(P.sheathed ? 'Katana weggesteckt' : 'Katana gezogen');
+}
+function doSlash(st) {
+  if (P.atkCd > 0) return;
+  const k = KAT[S.katana], dmg = katDmg(S.katana) * st.str, col = k.glow || '#ffffff';
+  P.atkCd = .42; P.slash = 1; P.side ^= 1; sfx('zap'); setTimeout(() => sfx('punch'), 60);
+  const fw = _v2.set(Math.sin(P.face), 0, Math.cos(P.face)).clone();
+  const c = P.pos.clone().setY(P.pos.y + 1.15);
+  // Klingenbogen
+  const arc = new T.Mesh(new T.RingGeometry(1.5, 2.9, 32, 1, -1.25, 2.5), new T.MeshBasicMaterial({ color: col, transparent: true, opacity: .8, side: T.DoubleSide, blending: T.AdditiveBlending, depthWrite: false }));
+  arc.position.copy(c); arc.rotation.order = 'YXZ'; arc.rotation.set(-Math.PI / 2, 0, 0);
+  const holder = new T.Group(); holder.position.copy(c); holder.rotation.order = 'YXZ'; holder.rotation.set(0, P.face, P.side ? .35 : -.35); arc.position.set(0, 0, 0); holder.add(arc);
+  arc.rotation.z = Math.PI / 2; // Mitte nach vorne
+  addEffect(holder, .28, (f, t) => { arc.material.opacity = .85 * (1 - t); arc.rotation.z = Math.PI / 2 + (P.side ? 1 : -1) * (t - .5) * 1.4; });
+  setTimeout(() => {
+    let hit = false;
+    for (const e of enemies) if (!e.dead) {
+      _v.copy(e.pos).sub(P.pos).setY(0); const d = _v.length();
+      if (d < 3.6 * Math.max(1, e.scale) && (d < .8 || _v.normalize().dot(fw) > .15) && Math.abs(e.pos.y - P.pos.y) < 3) {
+        hitEnemy(e, dmg, fw); hit = true;
+        particles.emit(_v3.copy(e.pos).setY(e.pos.y + 1.1), 14, col, { speed: 7, size: 1, life: .35 });
+        if (k.fx === 'slow') e.slow = 3;
+        if (k.fx === 'boom') explode(e.pos.clone().setY(e.pos.y + 1), 3.5, dmg * .4, '#ff6a1a', 'p');
+        if (k.fx === 'steal') P.hp = Math.min(P.maxHp, P.hp + dmg * .15);
+      }
+    }
+    for (const t of etemples) if (t.alive && Math.hypot(t.x - P.pos.x - fw.x * 2, t.z - P.pos.z - fw.z * 2) < 10) { hitTemple(t, dmg * .6); hit = true; }
+    if (k.fx === 'chain' && hit) chainLightning(c, dmg * .5, '#fff36b');
+    if (k.fx === 'wave') spawnProj('orb', c.clone().addScaledVector(fw, 1.2), aimDirFrom(c), 'p', dmg * .7, { color: col, speed: 55, size: .55, boom: 3.5 });
+    if (hit) { sfx('hit'); C.shake = .18; }
+  }, 110);
 }
 function doPunch(st) {
   if (P.atkCd > 0) return;
@@ -1757,7 +1859,7 @@ function explode(p, radius, dmg, color = '#ff8a2a', owner = 'p') {
   for (const t of etemples) if (t.alive && Math.hypot(t.x - p.x, t.z - p.z) < radius + 9) hitTemple(t, dmg * .8);
 }
 function addEffect(mesh, life, upd) { scene.add(mesh); effects.push({ mesh, life, max: life, upd }); }
-function updateEffects(dt) { for (let i = effects.length - 1; i >= 0; i--) { const f = effects[i]; f.life -= dt; f.upd && f.upd(f, 1 - f.life / f.max); if (f.life <= 0) { scene.remove(f.mesh); f.mesh.geometry !== GEO.cyl && f.mesh.geometry.dispose && f.mesh.geometry.dispose(); effects.splice(i, 1); } } }
+function updateEffects(dt) { for (let i = effects.length - 1; i >= 0; i--) { const f = effects[i]; f.life -= dt; f.upd && f.upd(f, 1 - f.life / f.max); if (f.life <= 0) { scene.remove(f.mesh); if (f.mesh.geometry) { f.mesh.geometry !== GEO.cyl && f.mesh.geometry.dispose(); } else f.mesh.traverse(o => o.geometry && o.geometry.dispose()); effects.splice(i, 1); } } }
 function castGen(pw, o, st) {
   const c = pw.color, m = st.mag * pw.gen.tier, el = pw.gen.el, slow = el === 'eis' || el === 'wasser';
   P.cast = 1;
@@ -2117,10 +2219,23 @@ let shopTab = 'mine', shopTemple = null;
 function openShop(t) { shopTemple = t; $('shopt').textContent = t.name; renderShop(); openUI('shop'); }
 function renderShop() {
   $('shopy').textContent = '¥ ' + S.yen;
-  const tabs = [['mine', 'Meine Kräfte (' + S.powers.length + ')'], ['magic', 'Zauberkräfte'], ['anime', 'Anime-Kräfte'], ['plane', 'Flugzeuge']];
+  const tabs = [['mine', 'Meine Kräfte (' + S.powers.length + ')'], ['magic', 'Zauberkräfte'], ['anime', 'Anime-Kräfte'], ['katana', 'Katanas'], ['plane', 'Flugzeuge']];
   $('tabs').innerHTML = tabs.map(([id, n]) => `<button data-t="${id}" class="${id === shopTab ? 'on' : ''}">${n}</button>`).join('');
   $('tabs').querySelectorAll('button').forEach(b => b.onclick = () => { shopTab = b.dataset.t; renderShop(); });
   let items;
+  if (shopTab === 'katana') {
+    $('items').innerHTML = `<p style="grid-column:1/-1;margin:0;opacity:.85">Mit einem Katana schlägst du mit Klick / Angriff statt mit der Faust zu. <b>X</b> steckt es weg oder zieht es. Jedes Katana kann bis Stufe ${MAXLVL} verbessert werden.</p>` + KATANAS.map(k => {
+      const own = S.katanas.includes(k.id), lv = katLvl(k.id), eq = S.katana === k.id, cost = katUpCost(k.id);
+      const info = own ? `<div class="p">Stufe ${lv}/${MAXLVL} · Schaden ${Math.round(katDmg(k.id))}</div>` : `<div class="p">¥ ${k.price} · Schaden ${k.dmg}</div>`;
+      const btns = own ? `<div style="display:flex;gap:6px"><button data-keq="${k.id}" style="flex:1;font-size:13px;padding:8px 4px;background:${eq ? '#2f6d3a' : '#33293b'}">${eq ? '✓ In der Hand' : 'Ausrüsten'}</button>${lv < MAXLVL ? `<button data-kup="${k.id}" style="flex:1;font-size:13px;padding:8px 4px" ${S.yen < cost ? 'disabled' : ''}>Stufe ${lv + 1}: ¥${cost}</button>` : '<button disabled style="flex:1">Max</button>'}</div>`
+        : `<button data-kid="${k.id}" ${S.yen < k.price ? 'disabled' : ''}>${S.yen < k.price ? 'Zu teuer' : 'Kaufen'}</button>`;
+      return `<div class="item"><div class="t"><i style="background:${k.glow || k.blade}"></i>${k.name}</div><p>${k.desc}</p>${info}${btns}</div>`;
+    }).join('');
+    $('items').querySelectorAll('button[data-kid]').forEach(b => b.onclick = () => buyKatana(b.dataset.kid));
+    $('items').querySelectorAll('button[data-kup]').forEach(b => b.onclick = () => { const id = b.dataset.kup, c = katUpCost(id); if (S.yen < c || katLvl(id) >= MAXLVL) return; S.yen -= c; S.lvl['k:' + id] = katLvl(id) + 1; sfx('buy'); msg(KAT[id].name + ' ist jetzt Stufe ' + S.lvl['k:' + id] + '!', true); renderShop(); save(); });
+    $('items').querySelectorAll('button[data-keq]').forEach(b => b.onclick = () => { const id = b.dataset.keq; S.katana = S.katana === id ? null : id; P.sheathed = false; attachKatana(); renderShop(); save(); });
+    return;
+  }
   if (shopTab !== 'plane') {
     const list = shopTab === 'mine' ? S.powers.map(id => POW[id]) : POWERS.filter(p => p.cat === shopTab);
     const head = shopTab === 'mine' ? `<p style="grid-column:1/-1;margin:0;opacity:.85">Ausgerüstet: ${S.equip.length}/${SLOTS} Plätze (Tasten 1–${SLOTS}). Jede Kraft kann bis Stufe ${MAXLVL} verbessert werden.</p>` + (S.powers.length ? '' : '<p style="grid-column:1/-1">Du hast noch keine Kräfte. Kaufe welche unter Zauberkräfte oder Anime-Kräfte.</p>') : `<p style="grid-column:1/-1;margin:0;opacity:.85">${list.length} Kräfte. Gekaufte Kräfte kannst du verbessern und ausrüsten.</p>`;
@@ -2153,6 +2268,13 @@ function buy(id) {
     renderHotbar();
   }
   sfx('buy'); renderShop(); save();
+}
+function buyKatana(id) {
+  const k = KAT[id]; if (S.yen < k.price || S.katanas.includes(id)) return;
+  S.yen -= k.price; S.katanas.push(id); S.katana = id; P.sheathed = false; attachKatana();
+  sfx('buy'); msg(k.name + ' gekauft! Klicke zum Zuschlagen, X zum Wegstecken.', true);
+  particles.emit(_v.copy(P.pos).setY(P.pos.y + 1.2), 40, k.glow || '#ffffff', { speed: 5, size: 1.2, life: .6, up: 2 });
+  renderShop(); save();
 }
 function upgrade(id) {
   const c = upCost(id); if (S.yen < c || lvlOf(id) >= MAXLVL) return;
@@ -2305,6 +2427,14 @@ function updateCamera(dt) {
   if (C.shake > 0) { C.shake = Math.max(0, C.shake - dt * 1.8); camera.position.add(_v.set(rand() - .5, rand() - .5, rand() - .5).multiplyScalar(C.shake * .5)); }
   inp.lx = inp.ly = 0;
   P.model.root.visible = !P.veh && C.mode !== 'fps';
+  if (vmKatana) {
+    vmKatana.visible = !P.veh && C.mode === 'fps' && !P.sheathed;
+    const u = 1 - P.slash, d = P.side ? 1 : -1, bob = Math.sin(G.time * 9) * Math.min(1, Math.hypot(P.vel.x, P.vel.z) / 6) * .02;
+    if (P.slash > 0) { const sw = u < .25 ? 0 : (u - .25) / .75, up = u < .25 ? u / .25 : 1;
+      vmKatana.position.set(.3 - d * .55 * sw + d * .1 * up * (1 - sw), -.32 + .22 * up * (1 - sw) - .12 * sw, -.5);
+      vmKatana.rotation.set(lerp(.6 + .7 * up, -.5, sw), d * lerp(-.3, .9, sw), d * lerp(-.2 - .9 * up, -1.3, sw), 'YXZ');
+    } else { vmKatana.position.set(.3, -.34 + bob, -.48); vmKatana.rotation.set(.55, .12, -.3); }
+  }
   sky.position.copy(camera.position);
   sun.position.copy(P.pos).addScaledVector(SUN_DIR, 200); sun.target.position.copy(P.pos);
   const high = Math.max(0, camera.position.y - 60);
@@ -2435,7 +2565,7 @@ function toMenu() {
   setMenuChar(s ? s.char : selChar);
 }
 function applySave(s) {
-  Object.assign(S, { equip: s.equip || (s.powers || []).slice(0, SLOTS), lvl: s.lvl || {}, yen: s.yen, powers: s.powers || [], planes: s.planes || [], owned: s.owned || [], destroyed: s.destroyed || [], char: s.char || 0, sel: s.sel || 0, kills: s.kills || 0 });
+  Object.assign(S, { katanas: s.katanas || [], katana: s.katana || null, equip: s.equip || (s.powers || []).slice(0, SLOTS), lvl: s.lvl || {}, yen: s.yen, powers: s.powers || [], planes: s.planes || [], owned: s.owned || [], destroyed: s.destroyed || [], char: s.char || 0, sel: s.sel || 0, kills: s.kills || 0 });
   for (const id of S.owned) { const p = plots.find(p => p.id === id); if (p && !p.owned) ownPlot(p, false); }
   for (const id of S.destroyed) { const t = etemples.find(t => t.id === id); if (t && t.alive) destroyTemple(t, false); }
 }
@@ -2444,7 +2574,7 @@ function startGame(s) {
   if (worldDirty) { location.reload(); return; }
   worldDirty = true;
   if (s) applySave(s);
-  else { Object.assign(S, { equip: [], lvl: {}, yen: selChar === 0 ? 800 : 300, powers: [], planes: [], owned: [], destroyed: [], char: selChar, sel: 0, kills: 0 }); }
+  else { Object.assign(S, { katanas: [], katana: null, equip: [], lvl: {}, yen: selChar === 0 ? 800 : 300, powers: [], planes: [], owned: [], destroyed: [], char: selChar, sel: 0, kills: 0 }); }
   spawnPlayerModel();
   if (s && s.pos) { P.pos.set(s.pos[0], s.pos[1], s.pos[2]); P.hp = s.hp || 100; }
   else placeAtTemple(temples.find(t => t.place.name === 'Tokio'));
@@ -2476,5 +2606,5 @@ async function boot(data) {
 const hot = window.claude?.hot;
 if (hot && hot.ready) hot.ready(d => boot(d)); else boot(null);
 // Test-Hook
-window.__JE = { openShop, usePower, POWERS, selectPower, enemyTarget: () => enemies.find(e => !e.dead), arenas, openDuel, startDuel, DUELS, onRoad, get duel() { return duel; }, S, P, C, G, places, etemples, temples, plots, airports, cars, planes, enemies, startGame, spawnPlane, enterVehicle, heightAt };
+window.__JE = { buyKatana, KATANAS, get vm() { return vmKatana; }, openShop, usePower, POWERS, selectPower, enemyTarget: () => enemies.find(e => !e.dead), arenas, openDuel, startDuel, DUELS, onRoad, get duel() { return duel; }, S, P, C, G, places, etemples, temples, plots, airports, cars, planes, enemies, startGame, spawnPlane, enterVehicle, heightAt };
 })();
