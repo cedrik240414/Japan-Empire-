@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Japan Empire</title>
+<meta name="claude:search" content="Japan Empire ist ein 3D-Open-World-Spiel im Browser auf einer Karte von ganz Japan mit Bergen, Wäldern, Städten, Dörfern, Flughäfen, Autos und Tempeln. Man wählt einen von 50 Anime-Helden, sammelt Yen, kauft in Tempeln Zauber, Anime-Kräfte und Flugzeuge, zerstört Dämonentempel und kauft eigene Tempel. Spielbar in Ego-Sicht oder Third-Person-Sicht von hinten, ähnlich einem Action-Abenteuer.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800&display=swap" rel="stylesheet">
+<style>
+:root{--red:#e63b2e;--ink:#17121c;--gold:#f5c24c;--paper:#fbf6ee;--blue:#3d8bff}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:#0d0a10;color:#fff;font:15px/1.4 "M PLUS Rounded 1c",system-ui,sans-serif;user-select:none;-webkit-user-select:none;touch-action:none}
+#game{position:fixed;inset:0}
+#game canvas{display:block;width:100%;height:100%}
+button{font:inherit;cursor:pointer;border:0;border-radius:12px;min-height:44px;padding:0 18px;font-weight:800;color:#fff;background:var(--red)}
+button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+button:disabled{opacity:.45;cursor:default}
+.hide{display:none!important}
+.panel{background:rgba(23,18,28,.88);backdrop-filter:blur(6px);border-radius:18px;box-shadow:0 10px 40px rgba(0,0,0,.4)}
+h1{margin:0;font-size:clamp(34px,5vw,52px);line-height:1.05;font-weight:800}
+h2{margin:0 0 8px;font-size:24px}
+
+/* loading */
+#loading{position:fixed;inset:0;display:grid;place-items:center;background:radial-gradient(circle at 50% 42%,#e63b2e 0 120px,transparent 121px),#17121c;z-index:50}
+#loading .box{margin-top:300px;width:min(420px,86vw);text-align:center}
+#lbar{height:10px;background:#3a2f42;border-radius:6px;overflow:hidden;margin:14px 0 8px}
+#lbar i{display:block;height:100%;width:0;background:var(--gold);transition:width .15s}
+#ltext{opacity:.8;font-size:14px}
+
+/* menu */
+#menu{position:fixed;inset:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(320px,580px);z-index:20;pointer-events:none}
+#menu>*{pointer-events:auto}
+#preview{pointer-events:none;display:flex;flex-direction:column;justify-content:space-between;padding:26px}
+#preview .logo{display:flex;align-items:center;gap:14px}
+#preview .logo b{width:46px;height:46px;border-radius:50%;background:var(--red);flex:none}
+#cinfo{max-width:440px;padding:18px 20px}
+#cinfo .role{color:var(--gold);font-weight:800}
+#cinfo .name{font-size:34px;font-weight:800;line-height:1.05}
+#cinfo p{margin:8px 0 12px;opacity:.9}
+.stat{display:grid;grid-template-columns:90px 1fr;align-items:center;gap:10px;font-size:14px;margin:4px 0}
+.stat i{display:block;height:8px;border-radius:4px;background:#3a2f42;overflow:hidden}
+.stat i s{display:block;height:100%;background:var(--red)}
+#side{margin:14px;display:flex;flex-direction:column;padding:18px;overflow:hidden}
+#side .sub{opacity:.8;margin:4px 0 12px}
+#chars{flex:1;overflow-y:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(82px,1fr));gap:8px;padding:2px 4px 2px 2px}
+.ch{background:#2a2231;border-radius:12px;padding:4px 4px 6px;text-align:center;font-size:12px;cursor:pointer;border:2px solid transparent;min-height:44px}
+.ch img{width:100%;aspect-ratio:4/5;display:block;border-radius:9px;background:linear-gradient(#3b2f48,#241c2b)}
+.ch.on{border-color:var(--gold);background:#3a2c40}
+.ch span{display:block;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#mbtns{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap}
+#mbtns button{flex:1}
+#cont{background:#2f6d3a}
+@media(max-width:820px){
+ #menu{grid-template-columns:1fr;grid-template-rows:42vh minmax(0,1fr)}
+ #preview{padding:14px}
+ #cinfo{padding:10px 14px}#cinfo p{display:none}#cinfo .name{font-size:26px}
+ #side{margin:0 8px 8px}
+}
+
+/* hud */
+#hud{position:fixed;inset:0;pointer-events:none;z-index:10}
+#stats{position:absolute;left:14px;top:14px;padding:12px 14px;width:230px}
+#yen{font-size:28px;font-weight:800;color:var(--gold);line-height:1}
+.bar{height:10px;border-radius:5px;background:#3a2f42;overflow:hidden;margin-top:8px}
+.bar i{display:block;height:100%;width:100%;transition:width .15s}
+#hpb i{background:#ef4b4b}#mpb i{background:var(--blue)}
+#loc{margin-top:8px;font-size:13px;opacity:.85}
+#quest{font-size:13px;color:#ffb3ad}
+#mini{position:absolute;right:14px;top:14px;width:170px;height:170px;border-radius:16px;border:3px solid rgba(255,255,255,.85);background:#1b4f7a}
+#cross{position:absolute;left:50%;top:50%;width:22px;height:22px;margin:-11px 0 0 -11px}
+#cross:before,#cross:after{content:"";position:absolute;background:#fff;box-shadow:0 0 3px #000}
+#cross:before{left:10px;top:0;width:2px;height:22px}#cross:after{top:10px;left:0;height:2px;width:22px}
+#hotbar{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);display:flex;gap:6px;pointer-events:auto}
+.slot{position:relative;width:62px;height:62px;border-radius:12px;background:rgba(23,18,28,.85);border:2px solid rgba(255,255,255,.25);display:grid;place-items:center;text-align:center;font-size:10px;font-weight:800;line-height:1.1;padding:3px;overflow:hidden;cursor:pointer}
+.slot.on{border-color:var(--gold);box-shadow:0 0 12px rgba(245,194,76,.6)}
+.slot b{position:absolute;left:5px;top:3px;font-size:11px;opacity:.7}
+.slot u{position:absolute;inset:auto 0 0 0;background:rgba(0,0,0,.65);height:0}
+.slot .dot{width:20px;height:20px;border-radius:50%;margin:0 auto 3px}
+#prompt{position:absolute;left:50%;bottom:96px;transform:translateX(-50%);padding:8px 16px;font-weight:800;white-space:nowrap}
+#prompt kbd{background:var(--gold);color:var(--ink);border-radius:6px;padding:1px 8px;margin-right:6px}
+#msgs{position:absolute;left:50%;top:16px;transform:translateX(-50%);display:flex;flex-direction:column;gap:6px;align-items:center}
+#msgs div{padding:8px 16px;font-weight:800;animation:fade 3.2s forwards}
+@keyframes fade{0%{opacity:0;transform:translateY(-8px)}8%{opacity:1;transform:none}80%{opacity:1}100%{opacity:0}}
+#veh{position:absolute;left:14px;bottom:14px;padding:10px 14px;font-weight:800;font-size:20px}
+#veh small{display:block;font-size:12px;opacity:.75;font-weight:500}
+#flash{position:absolute;inset:0;background:radial-gradient(transparent 40%,rgba(230,30,30,.55));opacity:0;transition:opacity .3s}
+
+/* modal */
+.modal{position:fixed;inset:0;z-index:30;display:grid;place-items:center;background:rgba(10,6,14,.55)}
+.modal .panel{width:min(760px,94vw);max-height:88vh;display:flex;flex-direction:column;padding:20px}
+.mhead{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:10px}
+.mhead .y{color:var(--gold);font-weight:800;font-size:22px}
+.tabs{display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap}
+.tabs button{background:#33293b}.tabs button.on{background:var(--red)}
+.items{overflow-y:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
+.item{background:#2a2231;border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:6px}
+.item .t{display:flex;align-items:center;gap:8px;font-weight:800;font-size:16px}
+.item .t i{width:18px;height:18px;border-radius:50%;flex:none}
+.item p{margin:0;font-size:13px;opacity:.85;flex:1}
+.item .p{color:var(--gold);font-weight:800}
+.item button.own{background:#2f6d3a}
+.close{background:#33293b;min-width:44px;padding:0 14px}
+#bigmapc{width:min(86vh,92vw);height:min(86vh,92vw);border-radius:14px;background:#1b4f7a}
+#help ul{margin:0;padding-left:18px;columns:2 240px;font-size:14px}
+#help li{margin:3px 0;break-inside:avoid}
+#help kbd{background:#3a2f42;border-radius:5px;padding:0 6px;font-weight:800}
+#pause{cursor:pointer}
+
+/* touch */
+#touch{position:fixed;inset:0;z-index:11;pointer-events:none}
+#joy{position:absolute;left:22px;bottom:110px;width:140px;height:140px;border-radius:50%;background:rgba(255,255,255,.12);border:2px solid rgba(255,255,255,.35);pointer-events:auto;touch-action:none}
+#knob{position:absolute;left:45px;top:45px;width:50px;height:50px;border-radius:50%;background:rgba(255,255,255,.55)}
+#tbtns{position:absolute;right:12px;bottom:100px;display:grid;grid-template-columns:repeat(3,64px);gap:8px;pointer-events:auto}
+#tbtns button{min-height:56px;padding:0 4px;font-size:12px;background:rgba(23,18,28,.75);border:2px solid rgba(255,255,255,.3)}
+#tbtns button[data-b=attack]{background:rgba(230,59,46,.85)}
+#tbtns button[data-b=power]{background:rgba(61,139,255,.85)}
+#tbtns button[data-b=jump]{background:rgba(47,109,58,.9)}
+@media(max-width:700px){#stats{width:170px;padding:8px 10px}#yen{font-size:22px}#mini{width:116px;height:116px}.slot{width:50px;height:50px;font-size:9px}#prompt{bottom:76px;font-size:13px}}
+@media (prefers-reduced-motion:reduce){#msgs div{animation:none}}
+</style>
+</head>
+<body>
+<div id="game"></div>
+
+<div id="loading"><div class="box"><h1>Japan Empire</h1><div id="lbar"><i></i></div><div id="ltext">Japan wird erschaffen …</div></div></div>
+
+<div id="menu" class="hide">
+  <div id="preview">
+    <div class="logo"><b></b><h1>Japan Empire</h1></div>
+    <div id="cinfo" class="panel"></div>
+  </div>
+  <div id="side" class="panel">
+    <h2>Wähle deinen Helden</h2>
+    <div class="sub">61 Anime-Helden mit eigenen Stärken – mit Spezial-Skins, Fluch-Akademie, Piratenbande und Spionfamilie.</div>
+    <div id="chars"></div>
+    <div id="mbtns"><button id="cont" class="hide">Weiterspielen</button><button id="play">Neues Spiel starten</button></div>
+  </div>
+</div>
+
+<div id="hud" class="hide">
+  <div id="stats" class="panel">
+    <div id="yen">¥ 0</div>
+    <div class="bar" id="hpb"><i></i></div>
+    <div class="bar" id="mpb"><i></i></div>
+    <div id="loc">Japan</div>
+    <div id="quest"></div>
+  </div>
+  <canvas id="mini" width="170" height="170"></canvas>
+  <div id="cross"></div>
+  <div id="prompt" class="panel hide"></div>
+  <div id="msgs"></div>
+  <div id="veh" class="panel hide"></div>
+  <div id="hotbar"></div>
+  <div id="flash"></div>
+</div>
+
+<div id="touch" class="hide">
+  <div id="joy"><div id="knob"></div></div>
+  <div id="tbtns">
+    <button data-b="interact">Aktion</button><button data-b="vehicle">Einsteigen</button><button data-b="view">Ansicht</button>
+    <button data-b="down">Runter</button><button data-b="jump">Sprung</button><button data-b="map">Karte</button>
+    <button data-b="power">Kraft</button><button data-b="attack">Schlag</button><button data-b="sprint">Rennen</button>
+  </div>
+</div>
+
+<div id="shop" class="modal hide"><div class="panel">
+  <div class="mhead"><h2 id="shopt">Tempel</h2><span class="y" id="shopy"></span><button class="close" data-close>Schließen</button></div>
+  <div class="tabs" id="tabs"></div>
+  <div class="items" id="items"></div>
+</div></div>
+
+<div id="mapm" class="modal hide"><div style="display:grid;gap:8px;justify-items:center">
+  <canvas id="bigmapc" width="900" height="900"></canvas>
+  <button class="close" data-close>Karte schließen (M)</button>
+</div></div>
+
+<div id="help" class="modal hide"><div class="panel">
+  <div class="mhead"><h2>So wird gespielt</h2><button class="close" data-close>Los geht's</button></div>
+  <ul>
+    <li><kbd>W A S D</kbd> laufen, <kbd>Shift</kbd> rennen</li>
+    <li><kbd>Maus</kbd> umsehen (vorher ins Bild klicken)</li>
+    <li><kbd>Leertaste</kbd> springen / Flugzeug steigen</li>
+    <li><kbd>C</kbd> runter / Flugzeug sinken</li>
+    <li><kbd>Linksklick</kbd> Faustschlag (Kampfjet: Raketen)</li>
+    <li><kbd>Rechtsklick</kbd> oder <kbd>Q</kbd> Kraft einsetzen</li>
+    <li><kbd>1</kbd>–<kbd>9</kbd> / Mausrad: Kraft wählen</li>
+    <li><kbd>E</kbd> Tempel-Shop, Grundstück kaufen, Flughafen</li>
+    <li><kbd>F</kbd> ins Auto / Flugzeug ein- und aussteigen</li>
+    <li><kbd>V</kbd> Ego-Sicht oder Sicht von hinten</li>
+    <li><kbd>M</kbd> Japan-Karte, <kbd>H</kbd> diese Hilfe</li>
+    <li>Rote Dämonentempel zerstören bringt viele Yen</li>
+    <li>Eigene Tempel bringen jede Minute Yen</li>
+    <li>Flugzeuge kaufst du im Tempel und holst sie am Flughafen ab</li>
+  </ul>
+</div></div>
+
+<div id="airport" class="modal hide"><div class="panel">
+  <div class="mhead"><h2 id="airt">Flughafen</h2><span class="y" id="airy"></span><button class="close" data-close>Schließen</button></div>
+  <div class="items" id="airitems"></div>
+</div></div>
+
+<div id="pause" class="modal hide"><div class="panel" style="text-align:center;width:auto;padding:26px 34px">
+  <h2>Pause</h2><p>Klicke, um weiterzuspielen.</p><button id="tomenu" class="close">Zur Heldenauswahl</button>
+</div></div>
+
+<script src="vendor/three.min.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
