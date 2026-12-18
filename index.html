@@ -67,6 +67,8 @@ h2{margin:0 0 8px;font-size:24px}
 #hpb i{background:#ef4b4b}#mpb i{background:var(--blue)}
 #loc{margin-top:8px;font-size:13px;opacity:.85}
 #quest{font-size:13px;color:#ffb3ad}
+#heroBtn{position:absolute;left:14px;top:190px;pointer-events:auto;background:rgba(23,18,28,.85);border:2px solid var(--gold);font-size:13px}
+#heroitems{display:grid;grid-template-columns:repeat(auto-fill,minmax(82px,1fr));gap:8px;overflow-y:auto}
 #mini{position:absolute;right:14px;top:14px;width:170px;height:170px;border-radius:16px;border:3px solid rgba(255,255,255,.85);background:#1b4f7a}
 #cross{position:absolute;left:50%;top:50%;width:22px;height:22px;margin:-11px 0 0 -11px}
 #cross:before,#cross:after{content:"";position:absolute;background:#fff;box-shadow:0 0 3px #000}
@@ -116,7 +118,7 @@ h2{margin:0 0 8px;font-size:24px}
 #tbtns button[data-b=attack]{background:rgba(230,59,46,.85)}
 #tbtns button[data-b=power]{background:rgba(61,139,255,.85)}
 #tbtns button[data-b=jump]{background:rgba(47,109,58,.9)}
-@media(max-width:700px){#stats{width:170px;padding:8px 10px}#yen{font-size:22px}#mini{width:116px;height:116px}.slot{width:50px;height:50px;font-size:9px}#prompt{bottom:76px;font-size:13px}}
+@media(max-width:700px){#heroBtn{top:auto;bottom:250px;left:22px;min-height:40px;font-size:12px}#stats{width:170px;padding:8px 10px}#yen{font-size:22px}#mini{width:116px;height:116px}.slot{width:50px;height:50px;font-size:9px}#prompt{bottom:76px;font-size:13px}}
 @media (prefers-reduced-motion:reduce){#msgs div{animation:none}}
 </style>
 </head>
@@ -132,7 +134,7 @@ h2{margin:0 0 8px;font-size:24px}
   </div>
   <div id="side" class="panel">
     <h2>Wähle deinen Helden</h2>
-    <div class="sub">61 Anime-Helden mit eigenen Stärken – mit Spezial-Skins, Fluch-Akademie, Piratenbande und Spionfamilie.</div>
+    <div class="sub">62 Anime-Helden mit eigenen Stärken – mit Spezial-Skins, Fluch-Akademie, Piratenbande und Spionfamilie.</div>
     <div id="chars"></div>
     <div id="mbtns"><button id="cont" class="hide">Weiterspielen</button><button id="play">Neues Spiel starten</button></div>
   </div>
@@ -146,6 +148,7 @@ h2{margin:0 0 8px;font-size:24px}
     <div id="loc">Japan</div>
     <div id="quest"></div>
   </div>
+  <button id="heroBtn">Held wechseln (K)</button>
   <canvas id="mini" width="170" height="170"></canvas>
   <div id="cross"></div>
   <div id="prompt" class="panel hide"></div>
@@ -189,10 +192,17 @@ h2{margin:0 0 8px;font-size:24px}
     <li><kbd>F</kbd> ins Auto / Flugzeug ein- und aussteigen</li>
     <li><kbd>V</kbd> Ego-Sicht oder Sicht von hinten</li>
     <li><kbd>M</kbd> Japan-Karte, <kbd>H</kbd> diese Hilfe</li>
+    <li><kbd>K</kbd> Held jederzeit wechseln</li>
     <li>Rote Dämonentempel zerstören bringt viele Yen</li>
     <li>Eigene Tempel bringen jede Minute Yen</li>
     <li>Flugzeuge kaufst du im Tempel und holst sie am Flughafen ab</li>
   </ul>
+</div></div>
+
+<div id="heroes" class="modal hide"><div class="panel">
+  <div class="mhead"><h2>Held wechseln</h2><button class="close" data-close>Schließen</button></div>
+  <p style="margin:0 0 10px;opacity:.85">Yen, Kräfte, Flugzeuge und Tempel bleiben erhalten.</p>
+  <div id="heroitems"></div>
 </div></div>
 
 <div id="airport" class="modal hide"><div class="panel">

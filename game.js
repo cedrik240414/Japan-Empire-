@@ -896,8 +896,9 @@ const CHARS = (() => {
   }
   // Spezial-Skins
   list.splice(1, 0,
-    { name: 'Avocado3seb', role: 'Spezial-Skin · Avocado-Krieger', f: 0, skin: '#e8b892', hair: 'spiky', hairC: '#9bd84a', eye: '#b6ff3b', glow: '#b6ff3b', outfit: 'armor', top: '#3f6b25', bottom: '#2c4a1a', shoe: '#5a3a1e', acc1: '#d8e86a', shirt: '#6b4423', extras: ['cape', 'avoshield', 'sword'], capeC: '#6b4423', stats: [5, 5, 4], desc: 'Grün, gepanzert und unaufhaltsam. Mit Avocado-Schild, Schwert, Umhang und leuchtenden Augen.' },
-    { name: 'entety_2806', role: 'Spezial-Skin · Schattenwesen', f: 0, skin: '#2a2a33', hair: 'buzz', hairC: '#0a0a0e', eye: '#4ff6ff', glow: '#4ff6ff', outfit: 'hoodie', top: '#0d0d12', bottom: '#14141c', shoe: '#0a0a0a', acc1: '#4ff6ff', shirt: '#4ff6ff', extras: ['hood', 'stripes', 'aura'], stats: [5, 4, 5], desc: 'Niemand weiß, wer unter der Kapuze steckt. Leuchtende Augen, Neonstreifen und eine dunkle Aura.' });
+    { name: 'Avocado3seb', role: 'Spezial-Skin · Grüner Schatten', f: 0, skin: '#2a2a33', hair: 'buzz', hairC: '#0a0a0e', eye: '#3dff6b', glow: '#3dff6b', outfit: 'hoodie', top: '#0d0d12', bottom: '#14141c', shoe: '#0a0a0a', acc1: '#3dff6b', shirt: '#3dff6b', extras: ['hood', 'stripes', 'aura'], stats: [5, 5, 4], desc: 'Schattenwesen mit Kapuze, grün leuchtenden Augen, grünen Neonstreifen und grüner Aura.' },
+    { name: 'entety_2806', role: 'Spezial-Skin · Schattenwesen', f: 0, skin: '#2a2a33', hair: 'buzz', hairC: '#0a0a0e', eye: '#4ff6ff', glow: '#4ff6ff', outfit: 'hoodie', top: '#0d0d12', bottom: '#14141c', shoe: '#0a0a0a', acc1: '#4ff6ff', shirt: '#4ff6ff', extras: ['hood', 'stripes', 'aura'], stats: [5, 4, 5], desc: 'Niemand weiß, wer unter der Kapuze steckt. Leuchtende Augen, Neonstreifen und eine dunkle Aura.' },
+    { name: 'Goldschatten', role: 'Spezial-Skin · Goldener Schatten', f: 0, skin: '#2a2a33', hair: 'buzz', hairC: '#0a0a0e', eye: '#ffd23f', glow: '#ffd23f', outfit: 'hoodie', top: '#0d0d12', bottom: '#14141c', shoe: '#0a0a0a', acc1: '#ffc61a', shirt: '#ffc61a', extras: ['hood', 'stripes', 'aura'], stats: [5, 5, 5], desc: 'Der seltenste Schatten: goldene Augen, goldene Streifen und eine goldene Aura.' });
   // Neue eigene Anime-Charaktere in drei Gruppen
   list.push(
     { name: 'Kurogane', role: 'Fluch-Akademie · Fluchmagier', f: 0, skin: '#f1c7a8', hair: 'messy', hairC: '#1d1d3a', eye: '#c62f2f', outfit: 'sorcerer', top: '#151a2e', bottom: '#151a2e', shoe: '#111', acc1: '#7a3fb0', shirt: '#222', extras: ['scarf'], stats: [4, 4, 5], desc: 'Bannt Flüche mit violetter Energie. Schüler der Fluch-Akademie.' },
@@ -1371,11 +1372,11 @@ addEventListener('keydown', e => {
   if (G.state !== 'play') return;
   const k = e.code;
   if (k === 'Escape') { if (G.ui) closeUI(); return; }
-  if (G.ui) { if (k === 'KeyM' && G.ui === 'map') closeUI(); if (k === 'KeyH' && G.ui === 'help') closeUI(); return; }
+  if (G.ui) { if (k === 'KeyM' && G.ui === 'map') closeUI(); if (k === 'KeyH' && G.ui === 'help') closeUI(); if (k === 'KeyK' && G.ui === 'heroes') closeUI(); return; }
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(k)) e.preventDefault();
   if (!e.repeat) {
     if (k === 'KeyE') pressed.add('interact'); else if (k === 'KeyF') pressed.add('vehicle'); else if (k === 'KeyV') pressed.add('view');
-    else if (k === 'KeyM') pressed.add('map'); else if (k === 'KeyH') pressed.add('help'); else if (k === 'KeyQ') pressed.add('power');
+    else if (k === 'KeyM') pressed.add('map'); else if (k === 'KeyK') pressed.add('heroes'); else if (k === 'KeyH') pressed.add('help'); else if (k === 'KeyQ') pressed.add('power');
     else if (/^Digit[1-9]$/.test(k)) selectPower(+k.slice(5) - 1);
   }
   keys[k] = true;
@@ -1548,6 +1549,17 @@ function doPunch(st) {
     for (const t of etemples) if (t.alive && Math.hypot(t.x - hitPos.x, t.z - hitPos.z) < 9) { hitTemple(t, 8 * st.str); hit = true; }
     if (hit) { particles.emit(hitPos, 10, '#fff2b0', { speed: 6, size: .8, life: .3 }); sfx('hit'); C.shake = .12; }
   }, 90);
+}
+function switchChar(i) {
+  S.char = i; selChar = i; spawnPlayerModel();
+  P.model.root.position.copy(P.pos); P.model.root.rotation.y = P.face;
+  particles.emit(_v.copy(P.pos).setY(P.pos.y + 1), 70, CHARS[i].glow || '#ffd23f', { speed: 6, size: 1.4, life: .8, up: 2 });
+  sfx('buy'); msg('Du spielst jetzt ' + CHARS[i].name, true); save();
+}
+function openHeroes() {
+  const box = $('heroitems'); box.innerHTML = $('chars').innerHTML;
+  box.querySelectorAll('.ch').forEach(el => { el.classList.toggle('on', +el.dataset.i === S.char); el.onclick = () => { closeUI(); switchChar(+el.dataset.i); }; });
+  openUI('heroes');
 }
 function selectPower(i) { if (i < S.powers.length) { S.sel = i; renderHotbar(); } }
 
@@ -2124,6 +2136,7 @@ function update(dt) {
     if (pressed.has('view')) { C.mode = C.mode === 'tps' ? 'fps' : 'tps'; msg(C.mode === 'fps' ? 'Ego-Sicht' : 'Sicht von hinten'); }
     if (pressed.has('map')) openUI('map');
     if (pressed.has('help')) openUI('help');
+    if (pressed.has('heroes')) openHeroes();
     if (pressed.has('vehicle')) { if (P.veh) exitVehicle(); else { const v = findVehicle(); if (v) enterVehicle(v); } }
     curInteract = findInteract();
     if (pressed.has('interact') && curInteract) curInteract.act();
@@ -2216,7 +2229,7 @@ async function buildPortraits() {
   const r = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, alpha: true });
   r.setSize(128, 160); r.setPixelRatio(1); r.outputEncoding = T.sRGBEncoding; r.toneMapping = T.ACESFilmicToneMapping; r.toneMappingExposure = 1.3;
   const sc = new T.Scene(); sc.add(new T.HemisphereLight(0xffffff, 0x443355, .9)); const d = new T.DirectionalLight(0xffffff, .9); d.position.set(2, 3, 4); sc.add(d);
-  const cam = new T.PerspectiveCamera(24, 128 / 160, .1, 20); cam.position.set(0, 1.66, 1.95); cam.lookAt(0, 1.6, 0);
+  const cam = new T.PerspectiveCamera(24, 128 / 160, .1, 20); cam.position.set(0, 1.52, 2.1); cam.lookAt(0, 1.45, 0);
   const html = [];
   for (let i = 0; i < CHARS.length; i++) {
     const h = buildHumanoid(CHARS[i], { noShadow: true }); h.root.rotation.y = .35; animH(h, .5, { speed: 0 }); sc.add(h.root);
@@ -2256,8 +2269,9 @@ function startGame(s) {
   else msg('Willkommen zurück, ' + CHARS[S.char].name + '!', true);
   save();
 }
+$('heroBtn').addEventListener('click', e => { e.stopPropagation(); if (G.state === 'play' && !G.ui) openHeroes(); });
 $('play').addEventListener('click', () => { try { localStorage.removeItem(SAVE_KEY); } catch (e) { } startGame(null); });
-$('cont').addEventListener('click', () => { const s = loadSave(); if (s) startGame(s); });
+$('cont').addEventListener('click', () => { const s = loadSave(); if (s) { s.char = selChar; startGame(s); } });
 
 addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
 window.claude?.hot?.snapshot?.(() => G.state === 'play' ? snapshot() : null);
