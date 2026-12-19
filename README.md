@@ -23,6 +23,10 @@
 - **Neo-Tokio**: Wolkenkratzer-Stadt mit 8 kaufbaren Türmen und dem **Sky Garden** (London) – jeder Turm hat Etagen, Aufzug, unten eine Garage mit Autos und oben einen Hangar mit Hubschrauber; Türme bringen Miete
 - **Militärbasis**: Zaun, Wachtürme, Kasernen, Hangars, Radar, Start- und Landebahn, Kampfjets, Hubschrauber und Panzer (schießen mit der Schlag-Taste)
 - Katana-Kombo mit 5 Schlägen: Querschlag, Schulterhieb, Stich, Hieb von oben, Drehschlag
+- Katana wird auf dem Rücken getragen und beim Angriff automatisch gezogen
+- **Bootsläden** an 10 Häfen: japanische Boote (Wasen, Yakatabune, Atakebune-Samurai-Kriegsschiff) und normale Boote (Fischerboot, Jetski, Speedboot, Luxusyacht) plus das eigene Piratenschiff „Kitsune-Maru“
+- Realistischeres Fliegen: GAS+/GAS−, Schub in %, BOOST, erst rollen und dann abheben, Landehilfe für sanftes Aufsetzen
+- **Cloud-Spielstand** in der Online-Datenbank: mit Name + Passwort auch auf anderen Geräten weiterspielen
 - Kräfte-Gesten: Druckwelle, Himmelszeichen, Energie sammeln, Ausbruch
 - Einsteige-Animation fürs Auto, Flugzeuge fliegen dorthin, wo man hinschaut (Taste L wechselt)
 - Admins können sich selbst, einzelne Spieler oder alle auswählen (Geld, Heilen, Herholen, Rauswerfen); Namen sind online durch das Passwort geschützt

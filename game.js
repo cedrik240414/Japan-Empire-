@@ -1671,6 +1671,9 @@ const CAR_KINDS = {
   roller: { w: .5, wheelZ: .62, r: .25, bike: true, scooter: true },
   panzer: { w: 3.4, wheelZ: 2.2, r: .5, tank: true },
   boat: { w: 2.3, wheelZ: 0, r: .3, boat: true },
+  fischer: { w: 2.6, wheelZ: 0, r: .3, boat: true, len: 7 }, yacht: { w: 3.6, wheelZ: 0, r: .3, boat: true, len: 12 }, jetski: { w: 1, wheelZ: 0, r: .3, boat: true, len: 2.8 },
+  wasen: { w: 2, wheelZ: 0, r: .3, boat: true, len: 8 }, yakata: { w: 3.4, wheelZ: 0, r: .3, boat: true, len: 13 }, atake: { w: 5, wheelZ: 0, r: .3, boat: true, len: 16 },
+  kitsune: { w: 3.6, wheelZ: 0, r: .3, boat: true, len: 11 },
   truck: { w: 2.1, wheelZ: 1.6, r: .42, body: [[.9, .4], [2.5, .4], [2.6, .8], [2.5, 1.4], [2.3, 2.5], [.9, 2.55]], glass: [[2.42, 1.55], [2.25, 2.4], [1.2, 2.42], [1.2, 1.55]], cargo: true },
 };
 function extrudeProfile(pts, width, bevel) {
@@ -1725,9 +1728,51 @@ function makeBoat(color) {
   const d = new PB(); d.box('#f2f2f2', 0, .95, -.2, 2.0, .08, 4.8).box('#0c1218', 0, 1.35, .9, 1.7, .55, .08, -.5).box('#222', 0, 1.2, -.6, .5, .5, .5).box('#333', 0, .7, -3.1, .4, .7, .3);
   g.add(new T.Mesh(d.geo(), LIGHTMAT)); g.userData.wheels = []; scene.add(g); return g;
 }
+// Boote & Schiffe aus dem Bootsladen (vorne = +z, Wasserlinie bei y = 0)
+function makeShip(kind, color) {
+  const g = new T.Group(); g.rotation.order = 'YXZ';
+  const hull = (len, w, h, c, bow = .8) => { const m = new T.Mesh(extrudeProfile([[-len / 2, -.15], [len / 2 * bow, -.15], [len / 2, h], [-len / 2 - .1, h]], w, .14), new T.MeshStandardMaterial({ color: c, roughness: .55, metalness: .1 })); m.castShadow = true; g.add(m); };
+  const d = new PB(), W = '#f2f2f2', WOOD = '#7a5230', DW = '#4a3020', DARK = '#0c1218', RED = '#c62f2f';
+  if (kind === 'fischer') {
+    hull(7, 2.6, 1.1, color); d.box(WOOD, 0, 1.12, 0, 2.3, .08, 6.2).box(W, 0, 1.75, -1.1, 1.8, 1.2, 1.8).box(DARK, 0, 1.95, -.2, 1.5, .45, .06).box('#2a6ebb', 0, 2.42, -1.1, 2, .14, 2)
+      .cyl('#d8c8a0', 0, 3.1, 1.6, .06, 3.8).box('#d8c8a0', 0, 3.6, 1.2, .04, .04, 1.6).box('#556b2f', .8, 1.35, 2.2, .5, .4, .9).box('#ff7a1a', -.9, 1.3, 2.4, .35, .35, .35);
+  } else if (kind === 'yacht') {
+    hull(12, 3.6, 1.5, W, .75); d.box(color, 0, 1.2, 0, 3.62, .25, 10.5).box('#e8e0d0', 0, 1.55, -.5, 3.3, .1, 10.2).box(W, 0, 2.2, -1.2, 2.9, 1.2, 6).box(DARK, 0, 2.3, -1.2, 2.95, .5, 5.6)
+      .box(W, 0, 3.2, -1.8, 2.3, .8, 3.6).box(DARK, 0, 3.25, -1.8, 2.35, .35, 3.2).box('#9aa3ad', 0, 4, -1.8, .1, .9, .1).box('#2fa6b5', 0, 1.65, -5, 2.2, .1, 1.4);
+  } else if (kind === 'jetski') {
+    hull(2.8, 1, .55, color, .7); d.box('#222', 0, .75, -.3, .45, .3, 1.1).box('#333', 0, 1, .5, .7, .08, .1).box(W, 0, .62, .9, .8, .1, .6);
+  } else if (kind === 'wasen') {
+    hull(8, 2, .8, WOOD, .7); d.box(DW, 0, .82, 0, 1.8, .06, 7.2).box('#c9a86a', 0, 1.6, -1.2, 1.7, .06, 2.6, 0, 0, 0).cyl(DW, .8, 1.2, -.1, .04, .8).cyl(DW, -.8, 1.2, -.1, .04, .8).cyl(DW, .8, 1.2, -2.3, .04, .8).cyl(DW, -.8, 1.2, -2.3, .04, .8)
+      .add(GEO.prism, '#b89858', 0, 1.85, -1.2, 1, .5, 1.3).sph(RED, .9, 1.5, 1.2, .16, .2, .16).box(DW, -.2, 1.2, -3.8, .06, .06, 2.6, .4, -.5);
+  } else if (kind === 'yakata') {
+    hull(13, 3.4, 1, '#5a3a22', .8); d.box(DW, 0, 1.02, 0, 3.1, .08, 12.2).box('#f4ecd8', 0, 1.9, -.6, 3, 1.6, 9).box(RED, 0, 1.15, -.6, 3.05, .2, 9.05);
+    for (let i = 0; i < 9; i++) d.box(DW, 0, 1.9, -4.6 + i, 3.04, 1.6, .06);
+    d.add(GEO.prism, '#2a2a2e', 0, 3.05, -.6, 2.1, .7, 9.6).box('#2a2a2e', 0, 2.75, -.6, 3.6, .08, 9.8);
+    for (let i = 0; i < 7; i++) for (const sx of [1.75, -1.75]) d.sph(i % 2 ? '#ffb030' : RED, sx, 2.45, -3.8 + i * 1.07, .17, .24, .17);
+  } else if (kind === 'atake') {
+    hull(16, 5, 1.6, '#3a2616', .78); d.box('#3a2616', 0, 2.6, -.5, 5, 2, 12).box('#2a1a10', 0, 3.65, -.5, 5.2, .15, 12.2);
+    for (let i = 0; i < 6; i++) for (const sx of [2.52, -2.52]) d.box('#111', sx, 2.6, -4.5 + i * 1.7, .06, .35, .6);
+    d.box('#f4ecd8', 0, 4.6, -1.5, 3.4, 1.8, 4).add(GEO.pyr, '#222', 0, 5.9, -1.5, 2.9, .9, 3.3).box('#f4ecd8', 0, 6.7, -1.5, 2, 1.1, 2.2).add(GEO.pyr, '#222', 0, 7.55, -1.5, 1.7, .7, 1.9).box('#d4af37', 0, 8, -1.5, .2, .3, .2);
+    d.cyl(DW, 0, 7, 3.5, .1, 7).box(W, 0, 7.4, 3.55, 3.6, 3.4, .06).sph(RED, 0, 7.4, 3.6, 1, 1, .05);
+    for (const sx of [2.2, -2.2]) d.cyl(DW, sx, 5, -6, .05, 3).box(sx > 0 ? RED : W, sx, 6, -5.5, .05, 1.6, .9);
+  } else if (kind === 'kitsune') {
+    // Eigenes Piratenschiff „Kitsune-Maru“ mit Fuchs-Galionsfigur
+    hull(11, 3.6, 1.8, color, .72); d.box(WOOD, 0, 1.82, 0, 3.3, .08, 10);
+    for (const sx of [1.75, -1.75]) d.box(W, sx, 2.15, 0, .1, .5, 9.6);
+    d.box(WOOD, 0, 2.7, -3.6, 3.2, 1.7, 2.6).box(DARK, 0, 2.8, -2.28, 2.2, .5, .06).box(W, 0, 3.6, -3.6, 3.3, .12, 2.7)
+      .cyl(DW, 0, 5.6, .6, .13, 7.5).box(W, 0, 6, .75, 4.6, 3.4, .1).box(DW, 0, 7.7, .75, 4.8, .12, .12).box(DW, 0, 4.3, .75, 4.8, .12, .12)
+      .sph('#ff7a1a', 0, 6.1, .85, .85, .7, .05).add(GEO.cone, '#ff7a1a', -.55, 6.85, .85, .28, .6, .05).add(GEO.cone, '#ff7a1a', .55, 6.85, .85, .28, .6, .05).sph('#fff', 0, 5.85, .9, .45, .3, .04).sph('#111', -.28, 6.2, .91, .09, .07, .03).sph('#111', .28, 6.2, .91, .09, .07, .03)
+      .sph('#ff7a1a', 0, 6.1, .65, .85, .7, .05).add(GEO.cone, '#ff7a1a', -.55, 6.85, .65, .28, .6, .05).add(GEO.cone, '#ff7a1a', .55, 6.85, .65, .28, .6, .05).sph('#fff', 0, 5.85, .6, .45, .3, .04).sph('#111', -.28, 6.2, .59, .09, .07, .03).sph('#111', .28, 6.2, .59, .09, .07, .03)
+      .box('#111', 0, 9.5, .6, .05, .8, 1.2, 0)
+      .sph('#ff7a1a', 0, 2.3, 5.75, .55, .5, .6).add(GEO.cone, '#ff7a1a', -.3, 2.85, 5.7, .14, .4, .14).add(GEO.cone, '#ff7a1a', .3, 2.85, 5.7, .14, .4, .14).sph('#fff', 0, 2.15, 6.2, .25, .2, .3).sph('#111', 0, 2.2, 6.45, .07).sph('#111', -.22, 2.45, 6.15, .06).sph('#111', .22, 2.45, 6.15, .06)
+      .add(GEO.cone, '#ff7a1a', 0, 1.7, -5.6, .35, 1.2, .35, 2.2).sph('#fff', 0, 1.25, -6.1, .25);
+  }
+  const dm = d.mesh(); dm.castShadow = true; g.add(dm);
+  g.userData.wheels = []; scene.add(g); return g;
+}
 function makeCar(kind, color) {
   if (CAR_KINDS[kind].bike) return makeBike(kind, color);
-  if (CAR_KINDS[kind].boat) return makeBoat(color);
+  if (CAR_KINDS[kind].boat) return kind === 'boat' ? makeBoat(color) : makeShip(kind, color);
   if (CAR_KINDS[kind].tank) return makeTank(color);
   const P2 = carParts0(kind), K2 = CAR_KINDS[kind], g = new T.Group(); g.rotation.order = 'YXZ';
   const b = new T.Mesh(P2.body, carMat(kind === 'taxi' ? '#121214' : color)); b.castShadow = true; g.add(b);
@@ -1781,12 +1826,12 @@ function updateAICar(c, dt) {
 }
 
 const PLANE_INFO = {
-  prop: { name: 'Propellerflugzeug', max: 75, acc: 26, stall: 22, turn: .9, gear: 1.15, price: 1000, desc: 'Leicht zu fliegen. Gratis – steht an jedem Flughafen!', color: '#d7263d' },
+  prop: { name: 'Propellerflugzeug', max: 52, acc: 4.5, stall: 22, turn: .9, gear: 1.15, price: 1000, desc: 'Leicht zu fliegen. Gratis – steht an jedem Flughafen!', color: '#d7263d' },
   heli: { name: 'Helikopter', max: 55, heli: true, gear: 1.45, price: 2000, desc: 'Kann in der Luft stehen bleiben.', color: '#f2a516' },
-  jet: { name: 'Privatjet', max: 150, acc: 24, stall: 38, turn: .75, gear: 1.3, price: 3000, desc: 'Sehr schnell über ganz Japan.', color: '#1f4e9c' },
-  stunt: { name: 'Kunstflug-Doppeldecker', max: 105, acc: 42, stall: 18, turn: 1.7, gear: 1.1, price: 2500, desc: 'Super wendig für Loopings und Rollen.', color: '#e0a020' },
-  airliner: { name: 'Jumbojet', max: 175, acc: 20, stall: 48, turn: .45, gear: 2.7, price: 12000, desc: 'Riesiges Passagierflugzeug mit vier Triebwerken.', color: '#1f4e9c' },
-  fighter: { name: 'Kampfjet', max: 210, acc: 42, stall: 42, turn: 1.25, gear: 1.2, price: 6000, desc: 'Extrem schnell, feuert Raketen (Linksklick / Schlag).', color: '#5c6670' },
+  jet: { name: 'Privatjet', max: 95, acc: 7, stall: 30, turn: .75, gear: 1.3, price: 3000, desc: 'Sehr schnell über ganz Japan.', color: '#1f4e9c' },
+  stunt: { name: 'Kunstflug-Doppeldecker', max: 68, acc: 7, stall: 18, turn: 1.7, gear: 1.1, price: 2500, desc: 'Super wendig für Loopings und Rollen.', color: '#e0a020' },
+  airliner: { name: 'Jumbojet', max: 100, acc: 4, stall: 36, turn: .45, gear: 2.7, price: 12000, desc: 'Riesiges Passagierflugzeug mit vier Triebwerken.', color: '#1f4e9c' },
+  fighter: { name: 'Kampfjet', max: 125, acc: 11, stall: 32, turn: 1.25, gear: 1.2, price: 6000, desc: 'Extrem schnell, feuert Raketen (Linksklick / Schlag).', color: '#5c6670' },
 };
 const planeGeoCache = {};
 function planeMesh(kind) {
@@ -1981,15 +2026,34 @@ const manaOf = id => Math.round(POW[id].mana * (1 - (lvlOf(id) - 1) * .06));
 let SAVE_KEY = 'japanEmpire.save.v1';
 const BASE_SAVE = 'japanEmpire.save.v1', USERS_KEY = 'japanEmpire.users';
 const S = { towers: [], yen: 300, skins: [], look: null, style: 'samurai', sxp: {}, xp: 0, vehicles: [], tune: {}, katanas: [], katana: null, powers: [], equip: [], lvl: {}, planes: [], owned: [], destroyed: [], char: 0, sel: 0, kills: 0 };
-const P = { slash: 0, sheathed: false, shield: 0, regen: 0, rage: 0, pos: new T.Vector3(), vel: new T.Vector3(), face: 0, onGround: false, hp: 100, maxHp: 100, mana: 100, maxMana: 100, fly: false, dash: 0, punch: 0, side: 0, cast: 0, atkCd: 0, cds: {}, model: null, veh: null, dead: 0, swim: false, inv: 0, cfg: null };
+const P = { slash: 0, sheathed: true, shield: 0, regen: 0, rage: 0, pos: new T.Vector3(), vel: new T.Vector3(), face: 0, onGround: false, hp: 100, maxHp: 100, mana: 100, maxMana: 100, fly: false, dash: 0, punch: 0, side: 0, cast: 0, atkCd: 0, cds: {}, model: null, veh: null, dead: 0, swim: false, inv: 0, cfg: null };
 const C = { yaw: Math.PI, pitch: .22, mode: 'tps', shake: 0, lastMouse: 0 };
 const G = { clock: 9, state: 'loading', ui: null, time: 0 };
 const enemies = [], projectiles = [], effects = [], clones = [];
 let selChar = 0;
 
 function loadSave() { try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); return s && s.v === 1 ? s : null; } catch (e) { return null; } }
-function snapshot() { return { v: 1, towers: S.towers, skins: S.skins, look: S.look, style: S.style, sxp: S.sxp, xp: S.xp, vehicles: S.vehicles, tune: S.tune, clock: G.clock, katanas: S.katanas, katana: S.katana, yen: S.yen, powers: S.powers, equip: S.equip, lvl: S.lvl, planes: S.planes, owned: S.owned, destroyed: S.destroyed, char: S.char, sel: S.sel, kills: S.kills, pos: [P.pos.x, P.pos.y, P.pos.z], hp: P.hp }; }
-function save() { if (G.state !== 'play') return; try { localStorage.setItem(SAVE_KEY, JSON.stringify(snapshot())); } catch (e) { } }
+function snapshot() { return { v: 1, towers: S.towers, skins: S.skins, look: S.look, style: S.style, sxp: S.sxp, xp: S.xp, vehicles: S.vehicles, tune: S.tune, clock: G.clock, katanas: S.katanas, katana: S.katana, yen: S.yen, powers: S.powers, equip: S.equip, lvl: S.lvl, planes: S.planes, owned: S.owned, destroyed: S.destroyed, char: S.char, sel: S.sel, kills: S.kills, pos: [P.pos.x, P.pos.y, P.pos.z], hp: P.hp, saved: Date.now() }; }
+function save() { if (G.state !== 'play') return; const d = JSON.stringify(snapshot()); try { localStorage.setItem(SAVE_KEY, d); } catch (e) { } cloudSave(d); }
+/* ---------- Cloud-Spielstand (Online-Datenbank) ---------- */
+let cloudT = 0;
+function cloudOK() { return !!(G.user && G.user.key && /^[0-9a-f]{20,80}$/.test(G.user.key) && NET.on && /^https?:$/.test(location.protocol)); }
+function cloudSave(d, force) {
+  if (!cloudOK()) return; const now = Date.now(); if (!force && now - cloudT < 60000) return; cloudT = now;
+  try { fetch(API + '/api/save', { method: 'POST', keepalive: true, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: G.user.name, key: G.user.key, data: d || JSON.stringify(snapshot()) }) }).then(r => { if (r.status === 429) setTimeout(() => cloudSave(null, true), 3500); }).catch(() => { }); } catch (e) { }
+}
+// holt den Spielstand aus der Cloud; ist er neuer als der auf diesem Gerät, wird er übernommen
+async function cloudLoad(name, key, saveKey) {
+  try {
+    const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 5000);
+    const r = await fetch(API + '/api/load', { method: 'POST', signal: ctl.signal, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name, key }) }); clearTimeout(to);
+    const j = await r.json(); if (!j.ok) return { ok: false, err: j.err };
+    if (j.data) { let cs = null; try { cs = JSON.parse(j.data); } catch (e) { } let ls = null; try { ls = JSON.parse(localStorage.getItem(saveKey) || 'null'); } catch (e) { }
+      if (cs && cs.v === 1 && (!ls || (cs.saved || j.t) > (ls.saved || 0))) { localStorage.setItem(saveKey, j.data); return { ok: true, pulled: true }; } }
+    return { ok: true };
+  } catch (e) { return { ok: false, err: 'offline' }; }
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden && G.state === 'play') { try { localStorage.setItem(SAVE_KEY, JSON.stringify(snapshot())); } catch (e) { } cloudSave(null, true); } });
 let hotData = null;
 
 /* ================= Eingabe ================= */
@@ -2055,12 +2119,14 @@ document.querySelectorAll('#tbtns button').forEach(b => {
   const a = b.dataset.b;
   b.addEventListener('pointerdown', e => {
     e.preventDefault(); audio();
-    if (a === 'jump' || a === 'down') { touchState[a] = true; if (a === 'jump') pressed.add('jumpEdge'); }
+    const gasB = P.veh && P.veh.type === 'plane' && !PLANE_INFO[P.veh.kind].heli && (a === 'power' || a === 'sheath');
+    if (gasB) { touchState[a === 'power' ? 'gasUp' : 'gasDn'] = true; b.style.background = 'rgba(245,194,76,.85)'; }
+    else if (a === 'jump' || a === 'down') { touchState[a] = true; if (a === 'jump') pressed.add('jumpEdge'); }
     else if (a === 'sprint') { touchState.sprint = !touchState.sprint; b.style.background = touchState.sprint ? 'rgba(245,194,76,.85)' : ''; }
     else if (a === 'attack') { pressed.add('attack'); touchState.attack = true; }
     else pressed.add(a);
   });
-  const up = () => { if (a === 'jump' || a === 'down') touchState[a] = false; if (a === 'attack') touchState.attack = false; };
+  const up = () => { if (a === 'power' || a === 'sheath') { if (touchState.gasUp || touchState.gasDn) b.style.background = ''; touchState.gasUp = touchState.gasDn = false; } if (a === 'jump' || a === 'down') touchState[a] = false; if (a === 'attack') touchState.attack = false; };
   b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); b.addEventListener('pointerleave', up);
 });
 
@@ -2069,6 +2135,7 @@ function readInput() {
   const ky = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0);
   inp.mx = clamp(kx + touchState.jx, -1, 1); inp.my = clamp(ky + touchState.jy, -1, 1);
   inp.jump = !!keys.Space || touchState.jump; inp.down = !!(keys.KeyC || keys.ControlLeft) || touchState.down;
+  inp.boost = !!(keys.ShiftLeft || keys.ShiftRight) || !!touchState.sprint; inp.gasUp = !!touchState.gasUp; inp.gasDn = !!touchState.gasDn;
   inp.sprint = !!(keys.ShiftLeft || keys.ShiftRight) || touchState.sprint || Math.hypot(touchState.jx, touchState.jy) > .95;
   if (touchState.attack) inp.attackHeld = true; else if (isTouch) inp.attackHeld = false;
 }
@@ -2092,7 +2159,7 @@ function attachKatana() {
   if (vmKatana) { camera.remove(vmKatana); vmKatana = null; }
   if (!S.katana) return;
   const k = KAT[S.katana];
-  if (P.sheathed) { const sy = buildSaya(k); sy.position.set(.2, .02, -.05); sy.rotation.set(-2.2, .25, 0); h.hips.add(sy); h.katana = sy; }
+  if (P.sheathed) { const sy = buildSaya(k); sy.position.set(-.15, .5, -.17); sy.rotation.set(Math.PI / 2, 0, .62, 'ZXY'); (h.spine || h.hips).add(sy); h.katana = sy; } // auf dem Rücken, Griff über der rechten Schulter
   else { const kg = buildKatana(k); kg.position.set(0, -.26, .02); kg.rotation.x = -.35; h.eR.add(kg); h.katana = kg; }
   vmKatana = new T.Group(); const inner = buildKatana(k); inner.rotation.y = Math.PI; inner.position.z = .1; vmKatana.add(inner);
   vmKatana.traverse(o => { if (o.isMesh) { o.castShadow = false; o.renderOrder = 10; } });
@@ -2185,7 +2252,9 @@ function updatePlayer(dt) {
   P.atkCd = Math.max(0, P.atkCd - dt);
   // Angriff
   if (pressed.has('sheath')) toggleSheath();
-  if (pressed.has('attack') || (inp.attackHeld && P.atkCd <= 0)) { if (S.katana && !P.sheathed) doSlash(st); else doPunch(st); }
+  if (pressed.has('attack') || (inp.attackHeld && P.atkCd <= 0)) { if (S.katana && P.sheathed && !P.manualSheath) { P.sheathed = false; attachKatana(); sfx('zap'); } P.drawT = 0; if (S.katana && !P.sheathed) doSlash(st); else doPunch(st); }
+  // Katana nach einer Weile ohne Kampf automatisch zurück auf den Rücken
+  P.drawT = (P.drawT || 0) + dt; if (S.katana && !P.sheathed && P.drawT > 6 && !P.kata) { P.sheathed = true; attachKatana(); }
   if (pressed.has('power')) usePower();
 }
 function collide(pos, r, ground) {
@@ -2202,8 +2271,8 @@ function collide(pos, r, ground) {
 }
 function toggleSheath() {
   if (!S.katana) { msg('Kaufe ein Katana im Tempel-Shop!'); return; }
-  P.sheathed = !P.sheathed; attachKatana(); sfx(P.sheathed ? 'punch' : 'zap');
-  msg(P.sheathed ? 'Katana weggesteckt' : 'Katana gezogen');
+  P.sheathed = !P.sheathed; P.manualSheath = P.sheathed; P.drawT = 0; attachKatana(); sfx(P.sheathed ? 'punch' : 'zap');
+  msg(P.sheathed ? 'Katana auf dem Rücken (Schlag = Fäuste)' : 'Katana gezogen');
 }
 function doSlash(st) {
   if (P.atkCd > 0) return;
@@ -2640,7 +2709,7 @@ function enterVehicle(v) {
   P.veh = v; v.ai = false; P.model.root.visible = !!(CAR_KINDS[v.kind] && (CAR_KINDS[v.kind].bike || isSeatCar(v))); P.fly = false;
   if (v.type === 'car') msg(CAR_KINDS[v.kind].boat ? 'Leinen los! W/S Gas, A/D lenken' : 'W/S Gas & Bremse, A/D lenken, Shift Turbo, F aussteigen');
   else if (v.kind === 'heli') msg(isTouch ? 'Joystick: fliegen und drehen · Steigen / Sinken: hoch und runter' : 'W/S vor/zurück, A/D drehen, Leertaste steigen, C sinken', true);
-  else msg(flyAim ? (isTouch ? 'Vollgas, dann wischen: das Flugzeug fliegt, wohin du schaust!' : 'Shift = Vollgas · Maus: das Flugzeug fliegt, wohin du schaust · L = Steuerung wechseln') : (isTouch ? 'Vollgas drücken, schnell werden, dann „Nase hoch“ zum Abheben!' : 'Shift = Vollgas · bei Tempo Leertaste = Nase hoch · C = Nase runter · A/D lenken'), true);
+  else msg(isTouch ? 'GAS + halten und rollen · ab ' + Math.round(PLANE_INFO[v.kind].stall * 3.6) + ' km/h „Nase hoch“ = abheben · BOOST = extra schnell' + (flyAim ? ' · wischen = lenken' : '') : 'W = mehr Schub, S = weniger · ab ' + Math.round(PLANE_INFO[v.kind].stall * 3.6) + ' km/h Leertaste = Nase hoch · Shift = BOOST' + (flyAim ? ' · Maus lenkt · L = Steuerung wechseln' : ' · A/D lenken'), true);
   if (v.type === 'plane') { setFlightButtons(v); C.yaw = v.yaw; C.pitch = .04; }
 }
 let flyAim = true; try { flyAim = localStorage.getItem('je.flyAim') !== '0'; } catch (e) { }
@@ -2652,7 +2721,9 @@ function setFlightButtons(v) {
     if (v) {
       if (a === 'jump') t = v.kind === 'heli' ? 'Steigen' : 'Nase hoch';
       if (a === 'down') t = v.kind === 'heli' ? 'Sinken' : 'Nase runter';
-      if (a === 'sprint') t = v.kind === 'heli' ? 'Rennen' : 'Vollgas';
+      if (a === 'sprint') t = v.kind === 'heli' ? 'Rennen' : 'BOOST';
+      if (a === 'power' && v.kind !== 'heli') t = 'GAS +';
+      if (a === 'sheath' && v.kind !== 'heli') t = 'GAS −';
       if (a === 'attack' && v.kind === 'fighter') t = 'Raketen';
       if (a === 'vehicle') t = 'Aussteigen';
     }
@@ -2678,7 +2749,15 @@ const VEH = {
   super: { name: 'Supersportwagen', price: 9000, max: 90, acc: 40, desc: 'Der schnellste Wagen Japans – mit Heckflügel.', icon: '🏁' },
   suv: { name: 'SUV', price: 2500, max: 50, acc: 22, desc: 'Groß, bequem und robust.', icon: '🚙' },
   offroad: { name: 'Geländewagen', price: 3500, max: 52, acc: 24, desc: 'Fährt auch steile Berge hoch.', icon: '🛻', off: true },
-  boat: { name: 'Speedboot', price: 4000, max: 56, acc: 22, desc: 'Über das Meer und rund um die Inseln.', icon: '🚤' }};
+  boat: { name: 'Speedboot', price: 4000, max: 56, acc: 22, desc: 'Über das Meer und rund um die Inseln.', icon: '🚤', boat: true },
+  jetski: { name: 'Jetski', price: 2500, max: 42, acc: 20, desc: 'Klein, frech und superschnell auf den Wellen.', col: '#ff7a1a', icon: '🌊', boat: true },
+  fischer: { name: 'Fischerboot', price: 1500, max: 22, acc: 8, desc: 'Ein normales Boot mit Kajüte und Netzen.', col: '#1f4e9c', icon: '🎣', boat: true },
+  yacht: { name: 'Luxusyacht', price: 25000, max: 34, acc: 9, desc: 'Zwei Decks, Pool und viel Platz.', col: '#1f4e9c', icon: '🛥', boat: true },
+  wasen: { name: 'Wasen (japanisches Holzboot)', price: 800, max: 12, acc: 6, desc: 'Traditionelles Holzboot mit Bambusdach und Laterne.', icon: '🛶', boat: true, jp: true },
+  yakata: { name: 'Yakatabune', price: 6000, max: 16, acc: 5, desc: 'Japanisches Hausboot mit roten Laternen.', icon: '🏮', boat: true, jp: true },
+  atake: { name: 'Atakebune (Samurai-Kriegsschiff)', price: 40000, max: 20, acc: 5, desc: 'Schwimmende Samurai-Festung mit Burgturm.', icon: '🏯', boat: true, jp: true },
+  kitsune: { name: 'Piratenschiff „Kitsune-Maru“', price: 60000, max: 30, acc: 8, desc: 'Kleines Piratenschiff mit Fuchs-Galionsfigur und Fuchs-Segel.', col: '#e0b050', icon: '🦊', boat: true },
+};
 const TRAFFIC = { max: 50, acc: 22 };
 function riderPose(dt) {
   const v = P.veh, K2 = CAR_KINDS[v.kind]; if (!K2 || !K2.bike) return;
@@ -2700,7 +2779,7 @@ function updateCar(v, dt) {
   const ox = v.pos.x, oz = v.pos.z;
   v.pos.x += Math.sin(v.yaw) * v.speed * dt; v.pos.z += Math.cos(v.yaw) * v.speed * dt;
   if (K2.boat) {
-    if (heightAt(v.pos.x, v.pos.z) > -.5) { v.pos.x = ox; v.pos.z = oz; if (Math.abs(v.speed) > 8) { C.shake = .25; sfx('hit'); } v.speed *= -.3; }
+    if (heightAt(v.pos.x, v.pos.z) > -.5 || (K2.len && heightAt(v.pos.x + Math.sin(v.yaw) * K2.len * .45 * Math.sign(v.speed || 1), v.pos.z + Math.cos(v.yaw) * K2.len * .45 * Math.sign(v.speed || 1)) > -.5)) { v.pos.x = ox; v.pos.z = oz; if (Math.abs(v.speed) > 8) { C.shake = .25; sfx('hit'); } v.speed *= -.3; }
     v.pos.y = .05 + Math.sin(G.time * 2.2) * .08; v.pitch = lerp(v.pitch, -clamp(v.speed / 60, 0, .12) + Math.sin(G.time * 1.7) * .02, Math.min(1, 3 * dt)); v.roll = lerp(v.roll, st * clamp(v.speed / 40, 0, 1) * .18, Math.min(1, 3 * dt));
     v.mesh.position.copy(v.pos); v.mesh.rotation.set(v.pitch, v.yaw, v.roll); P.pos.copy(v.pos); engineSound(true, Math.abs(v.speed));
     if (Math.abs(v.speed) > 8) particles.emit(_v.copy(v.pos).addScaledVector(_v2.set(Math.sin(v.yaw), 0, Math.cos(v.yaw)), -3.2).setY(.3), 2, '#ffffff', { speed: 2, up: 1.5, size: 1.4, life: .6 });
@@ -2749,10 +2828,16 @@ function updatePlane(v, dt) {
     if (v.pos.y < gr) { v.pos.y = gr; v.speed *= (1 - 2 * dt); }
     v.pitch = lerp(v.pitch, -v.speed / info.max * .3, Math.min(1, 4 * dt)); v.roll = lerp(v.roll, (flyAim ? -clamp(Math.atan2(Math.sin(C.yaw - v.yaw), Math.cos(C.yaw - v.yaw)), -1, 1) : inp.mx) * .25, Math.min(1, 4 * dt));
   } else {
-    v.throttle = clamp((v.throttle || 0) + inp.my * dt * .6, 0, 1);
-    if (inp.sprint) v.throttle = Math.min(1, v.throttle + dt);
-    v.speed += (v.throttle * info.max - v.speed) * Math.min(1, info.acc / info.max * dt * 1.6);
-    const onG = v.pos.y <= gr + .05, lift = clamp((v.speed - info.stall * .7) / (info.stall * .5), 0, 1);
+    // Schub wie im echten Flugzeug: GAS+ / GAS− (W/S oder Joystick) ändern den Schub langsam, BOOST gibt kurz extra Tempo
+    const gasIn = (inp.gasUp ? 1 : 0) - (inp.gasDn ? 1 : 0) + inp.my;
+    v.throttle = clamp((v.throttle || 0) + gasIn * dt * .45, 0, 1);
+    v.boost = inp.boost && v.throttle > .3;
+    const onG0 = v.pos.y <= gr + .05, tgtSp = v.throttle * info.max * (v.boost ? 1.6 : 1);
+    const accel = info.acc * (v.boost ? 2.2 : 1) * (onG0 ? .8 : 1), drag = onG0 ? (inp.down ? info.acc * 2.5 : info.acc * (v.throttle < .1 ? 1.2 : .6)) : info.acc * .6;
+    v.speed += clamp(tgtSp - v.speed, -drag * dt, accel * dt);
+    if (!onG0) v.speed = Math.max(v.speed, 0) - Math.sin(v.pitch) * 9.8 * dt * .35; // steigen kostet Tempo, sinken bringt Tempo
+    v.speed = Math.max(0, v.speed);
+    const onG = onG0, lift = clamp((v.speed - info.stall * .7) / (info.stall * .5), 0, 1);
     if (flyAim) {
       // Blicksteuerung: das Flugzeug fliegt dorthin, wo die Kamera hinschaut
       const aim = _v3.copy(camera.position).addScaledVector(camDir(_v), 600).sub(v.pos).normalize();
@@ -2776,8 +2861,19 @@ function updatePlane(v, dt) {
     }
     const fx2 = Math.sin(v.yaw) * Math.cos(v.pitch), fy = Math.sin(v.pitch), fz2 = Math.cos(v.yaw) * Math.cos(v.pitch);
     v.pos.x += fx2 * v.speed * dt; v.pos.z += fz2 * v.speed * dt; v.pos.y += fy * v.speed * dt;
-    if (!onG) v.pos.y -= (1 - lift) * 9 * dt;
-    if (v.pos.y < gr) { v.pos.y = gr; if (v.pitch < 0) { if (v.pitch < -.45 && v.speed > 60) { explode(v.pos.clone(), 6, 0); v.speed *= .3; msg('Bruchlandung!'); } v.pitch = 0; } if (v.throttle < .05) v.speed *= (1 - .8 * dt); }
+    if (!onG) v.pos.y -= (1 - lift) * 7 * dt;
+    // Landehilfe: knapp über dem Boden wird die Nase automatisch abgefangen, so setzt man sanft auf
+    const altG = v.pos.y - gr;
+    if (!onG && altG < 10 && v.pitch < 0) { v.pitch = lerp(v.pitch, -.04, Math.min(1, (1.6 - altG * .1) * dt)); v.roll = lerp(v.roll, 0, Math.min(1, 2 * dt)); }
+    if (v.pos.y < gr) {
+      const sink = (v.lastY != null ? (v.lastY - v.pos.y) / Math.max(dt, .001) : 0);
+      v.pos.y = gr;
+      if (sink > 22 || (v.pitch < -.7 && v.speed > info.stall * 1.6)) { explode(v.pos.clone(), 6, 0); v.speed *= .3; msg('Bruchlandung!'); }
+      else if (!v.landed && v.speed > 5) { v.landed = true; if (G.time - (v.landMsgT || -99) > 10) v.landMsgT = G.time, msg(sink > 10 ? 'Harte Landung – aber geschafft!' : 'Sanfte Landung! 👍 Schub runter (GAS −) oder „Nase runter“ = bremsen'); }
+      if (v.pitch < 0) v.pitch = 0; v.roll = lerp(v.roll, 0, Math.min(1, 6 * dt));
+    }
+    if (v.pos.y > gr + 3) v.landed = false;
+    v.lastY = v.pos.y;
     if (v.kind === 'fighter' && (pressed.has('attack'))) { const d = new T.Vector3(fx2, fy, fz2); for (const s of [1, -1]) spawnProj('rocket', v.pos.clone().add(_v.set(Math.cos(v.yaw) * 2.2 * s, -.5, -Math.sin(v.yaw) * 2.2 * s)), d, 'p', 80); sfx('fire'); }
   }
   v.pos.x = clamp(v.pos.x, -HALF * 1.2, HALF * 1.2); v.pos.z = clamp(v.pos.z, -HALF * 1.2, HALF * 1.2); v.pos.y = Math.min(v.pos.y, 900);
@@ -2821,6 +2917,7 @@ function findInteract() {
     for (const t of temples) consider(t.front, 9, (t.kind === 'owned' ? 'Dein Tempel – Shop öffnen' : 'Tempel-Shop öffnen'), () => openShop(t));
     for (const p of plots) if (!p.owned) consider(p, 13, 'Grundstück kaufen (¥' + p.price + ')', () => buyPlot(p));
     for (const a of airports) consider(a.front, 12, 'Flughafen-Schalter', () => openAirport(a));
+    for (const hb of harbors) consider(hb.front, 7, '⚓ Bootsladen öffnen', () => openPhone('garage', 'boats'));
     if (!duel) for (const a of arenas) consider(a.front, 10, 'Duell starten', () => openDuel(a));
     for (const t of towersList) {
       if (!t.owned && Math.abs(P.pos.y - t.y0) < 3) consider(t.front, 6, t.name + ' kaufen (¥' + t.price.toLocaleString('de-DE') + ')', () => buyTower(t));
@@ -2828,6 +2925,39 @@ function findInteract() {
     }
   }
   return best;
+}
+/* ---------- Häfen mit Bootsladen ---------- */
+const harbors = [];
+function buildHarbors() {
+  for (const nm of ['Tokio', 'Osaka', 'Fukuoka', 'Hakodate', 'Kagoshima', 'Hiroshima', 'Niigata', 'Sendai', 'Kochi', 'Kushiro']) {
+    const pl = placeBy[nm]; if (!pl) continue; let found = null;
+    outer: for (let r = (pl.size || 40) + 10; r < 340; r += 9) for (let k = 0; k < 40; k++) {
+      const a = k / 40 * TAU + r * .01, dx = Math.sin(a), dz = Math.cos(a), x = pl.x + dx * r, z = pl.z + dz * r, h = heightAt(x, z);
+      if (h < .4 || h > 4) continue;
+      if (heightAt(x + dx * 14, z + dz * 14) > -1.5 || heightAt(x + dx * 26, z + dz * 26) > -2 || heightAt(x + dx * 7, z + dz * 7) > 2) continue;
+      if (heightAt(x - dx * 10, z - dz * 10) < .2 || onRoad(x, z) || overlapsCollider(x, z, 6, 6, 1, h)) continue;
+      found = { x, z, h, dx, dz, yaw: Math.atan2(dx, dz) }; break outer;
+    }
+    if (!found) continue;
+    const { x, z, h, dx, dz, yaw } = found, g = new T.Group(); g.position.set(x, h, z); g.rotation.y = yaw; scene.add(g);
+    const b = new PB();
+    // Laden (Rückseite zur Stadt, Tür zum Wasser)
+    b.box('#e9e1cf', 0, 2, -6, 8, 4, 6).box('#1f4e9c', 0, 4.25, -6, 8.8, .5, 6.8).box('#3a2a1a', 0, 1.3, -2.95, 1.6, 2.6, .1).box('#9ad0ff', -2.6, 2.2, -2.95, 1.8, 1.2, .1).box('#9ad0ff', 2.6, 2.2, -2.95, 1.8, 1.2, .1)
+      .box('#f2f2f2', 0, 5.2, -3.3, 6, 1.3, .2).box('#c62f2f', 0, 5.2, -3.18, 5.6, 1, .05);
+    // Steg ins Wasser
+    const L = 26; b.box('#8a6a45', 0, .1, L / 2 - 1, 3.2, .3, L + 2);
+    for (let i = 0; i < 7; i++) for (const sx of [-1.5, 1.5]) b.cyl('#5a4030', sx, -2.5, i * 4, .18, 5.5);
+    b.box('#d0c090', 4.5, .1, 10, 6, .3, 2.2).box('#d0c090', -4.5, .1, 16, 6, .3, 2.2);
+    const m = b.mesh(); g.add(m);
+    const lab = makeLabel('⚓ Bootsladen', 3, { color: '#9ad0ff' }); lab.position.set(x - dx * 3.3, h + 7.4, z - dz * 3.3); scene.add(lab);
+    // Ausstellungs-Boote am Steg (nur Deko)
+    for (const [kind, lx, lz, col] of [['wasen', 6, 18, null], ['fischer', -6, 9, '#1f4e9c'], ['kitsune', 9, 30, '#e0b050']]) {
+      const sm = makeShip(kind, col || '#c62f2f'); scene.remove(sm); sm.position.set(lx, -h + .05, lz); sm.rotation.y = 0; g.add(sm); sm.userData.bob = Math.random() * 6;
+    }
+    addCollider({ x: x - dx * 6, z: z - dz * 6, hw: 4.6, hd: 4.6, top: h + 4.5 });
+    const front = new T.Vector3(x - dx * 2.2, h, z - dz * 2.2);
+    harbors.push({ name: 'Hafen ' + nm, front, g, x, z });
+  }
 }
 function findVehicle() {
   let best = null, bd = 1e9;
@@ -2982,8 +3112,8 @@ function updateHUD() {
   if (P.veh) { vh.classList.remove('hide'); const kmh = Math.round(Math.abs(P.veh.speed) * 3.6); const pv = P.veh, info = PLANE_INFO[pv.kind];
     if (pv.type === 'plane') {
       const alt = Math.round(pv.pos.y - surfaceBelow(pv.pos.x, pv.pos.z, pv.pos.y - info.gear) - info.gear), th = Math.round((pv.throttle || 0) * 100);
-      const state = info.heli ? (alt < 1 ? 'Am Boden – steigen zum Abheben' : 'In der Luft') : alt < 1 ? (pv.speed < info.stall ? 'Vollgas geben…' : 'Jetzt Nase hoch!') : pv.speed < info.stall ? '⚠ Zu langsam!' : 'Im Flug';
-      vh.innerHTML = `${kmh} km/h<small>${info.name} · Höhe ${Math.max(0, alt)} m${info.heli ? '' : ` · Schub ${th}%`}</small>${info.heli ? '' : `<div style="height:6px;width:160px;background:#0006;border-radius:3px;margin-top:4px"><div style="height:100%;width:${th}%;background:#f5c24c;border-radius:3px"></div></div>`}<small style="color:#ffe08a">${state}</small>`;
+      const state = info.heli ? (alt < 1 ? 'Am Boden – steigen zum Abheben' : 'In der Luft') : alt < 1 ? (pv.speed < info.stall ? `GAS + halten · ab ${Math.round(info.stall * 3.6)} km/h Nase hoch = abheben` : 'Jetzt Nase hoch!') : pv.speed < info.stall ? '⚠ Zu langsam!' : 'Im Flug';
+      vh.innerHTML = `${kmh} km/h<small>${info.name} · Höhe ${Math.max(0, alt)} m${info.heli ? '' : ` · Schub ${th}%${pv.boost ? ' · 🔥 BOOST' : ''}`}</small>${info.heli ? '' : `<div style="height:6px;width:160px;background:#0006;border-radius:3px;margin-top:4px"><div style="height:100%;width:${th}%;background:#f5c24c;border-radius:3px"></div></div>`}<small style="color:#ffe08a">${state}</small>`;
     } else vh.innerHTML = `${kmh} km/h<small>${VEH[pv.kind] ? VEH[pv.kind].name + (pv.own && S.tune[pv.kind] && S.tune[pv.kind].eng ? ' · Tuning ' + S.tune[pv.kind].eng : '') : 'Auto'}</small>`; }
   else vh.classList.add('hide');
   const af = P.veh && P.veh.type === 'plane' && flyAim && !PLANE_INFO[P.veh.kind].heli;
@@ -3073,7 +3203,7 @@ function updateCamera(dt) {
     let dist = 4.6, target = P.pos.clone().setY(P.pos.y + 1.55), sh = .65;
     if (v && (P.board || P.alight)) { dist = 6.5; sh = .2; target = P.pos.clone().setY(P.pos.y + 1.2); }
     else if (v) {
-      dist = v.type === 'car' ? 9 : v.kind === 'heli' ? 16 : v.kind === 'jet' ? 24 : 18; sh = 0;
+      dist = v.type === 'car' ? (CAR_KINDS[v.kind] && CAR_KINDS[v.kind].len ? 6 + CAR_KINDS[v.kind].len * .9 : 9) : v.kind === 'heli' ? 16 : v.kind === 'jet' ? 24 : 18; sh = 0;
       target = v.pos.clone().setY(v.pos.y + (v.type === 'car' ? 1.8 : 3));
       if (v.type !== 'car' && aimFly) { /* Kamera folgt dem Blick, das Flugzeug folgt der Kamera */ }
       else if (v.type !== 'car') { const want = v.yaw + Math.PI; let d = want - C.yaw - Math.PI; C.yaw += Math.atan2(Math.sin(d), Math.cos(d)) * Math.min(1, 3 * dt); C.pitch = lerp(C.pitch, .18 + v.pitch * .5 * -1, Math.min(1, 3 * dt)); }
@@ -3146,8 +3276,14 @@ async function doLogin(create) {
     // alten Spielstand übernehmen (erstes Konto)
     try { const old = localStorage.getItem(BASE_SAVE); if (old && Object.keys(us).length === 1) { localStorage.setItem(BASE_SAVE + '.' + key, old); localStorage.removeItem(BASE_SAVE); } } catch (e) { }
   } else {
-    if (!us[key]) return err('Kein Konto mit diesem Namen. Erstelle ein neues Konto.');
-    if (us[key].hash !== h) return err('Falsches Passwort.');
+    if (!us[key] || us[key].hash !== h) {
+      // Konto nicht auf diesem Gerät? Dann in der Online-Datenbank nachsehen (anderes Gerät)
+      err('Suche dein Konto online…');
+      const r = await cloudLoad(name, h, BASE_SAVE + '.' + key);
+      if (!r.ok) return err(r.err === 'passwort' || (us[key] && r.err !== 'zu oft') ? 'Falsches Passwort.' : r.err === 'offline' ? (us[key] ? 'Falsches Passwort.' : 'Kein Konto mit diesem Namen (oder kein Internet). Erstelle ein neues Konto.') : r.err === 'zu oft' ? 'Zu viele Versuche – warte eine Minute.' : 'Kein Konto mit diesem Namen. Erstelle ein neues Konto.');
+      us[key] = { name, hash: h, created: Date.now() }; try { localStorage.setItem(USERS_KEY, JSON.stringify(us)); } catch (e) { }
+      msg(r.pulled ? '☁ Spielstand aus der Cloud geladen!' : '☁ Konto online gefunden', true); err('');
+    } else if (NET.on) { const r = await cloudLoad(name, h, BASE_SAVE + '.' + key); if (r.pulled) msg('☁ Neuerer Spielstand aus der Cloud geladen', true); }
   }
   setUser(us[key]); $('lpass').value = ''; $('login').classList.add('hide');
   sfx('buy'); toMenu();
@@ -3467,7 +3603,7 @@ function updateWorldTime(dt) {
 let myRide = null;
 function summonVehicle(kind) {
   if (P.veh) { msg('Steig zuerst aus.'); return; }
-  const tn = S.tune[kind] || {}, col = tn.color || '#c62f2f';
+  const tn = S.tune[kind] || {}, col = tn.color || VEH[kind].col || '#c62f2f';
   let pos = null, yaw = C.yaw;
   if (CAR_KINDS[kind].boat) {
     outer: for (let r = 8; r < 260; r += 8) for (let k = 0; k < 24; k++) { const a = k / 24 * TAU, x = P.pos.x + Math.sin(a) * r, z = P.pos.z + Math.cos(a) * r; if (heightAt(x, z) < -1.5 && heightAt(x + 4, z) < -1 && heightAt(x - 4, z) < -1) { pos = new T.Vector3(x, .05, z); yaw = a; break outer; } }
@@ -3484,9 +3620,11 @@ function summonVehicle(kind) {
   msg(VEH[kind].name + ' ist da! Drück F zum Einsteigen.'); closeUI();
 }
 function renderGarage() {
-  return phoneHead('Garage') + `<p class="pnote">Kaufe Fahrzeuge, rufe sie zu dir und tune sie. ¥ ${S.yen.toLocaleString('de-DE')}</p>` + Object.entries(VEH).map(([k, v]) => {
+  const shop = phoneArg === 'boats', list = Object.entries(VEH).filter(([k, v]) => shop ? v.boat : (!v.boat || S.vehicles.includes(k)));
+  if (shop) list.sort((a2, b2) => (b2[1].jp ? 1 : 0) - (a2[1].jp ? 1 : 0) || a2[1].price - b2[1].price);
+  return phoneHead(shop ? '⚓ Bootsladen' : 'Garage') + `<p class="pnote">${shop ? 'Japanische und normale Boote. Gekaufte Boote rufst du an jeder Küste herbei (auch in der Garage).' : 'Kaufe Fahrzeuge, rufe sie zu dir und tune sie. Boote gibt es im ⚓ Bootsladen am Hafen.'} ¥ ${S.yen.toLocaleString('de-DE')}</p>` + list.map(([k, v]) => {
     const own = S.vehicles.includes(k), tn = S.tune[k] || {}, eng = tn.eng || 0, ec = Math.round(v.price * .35 * (eng + 1) / 10) * 10;
-    return `<div class="scard"><div class="t"><b style="background:${tn.color || '#33293b'}">${v.icon}</b>${v.name}</div><p>${v.desc} · max. ${Math.round(v.max * (1 + eng * .12) * 3.6)} km/h</p>` +
+    return `<div class="scard"><div class="t"><b style="background:${tn.color || '#33293b'}">${v.icon}</b>${v.name}${v.jp ? ' 🇯🇵' : ''}</div><p>${v.desc} · max. ${Math.round(v.max * (1 + eng * .12) * 3.6)} km/h</p>` +
       (own ? `<div class="opts"><button class="opt on" data-call="${k}">Herbeirufen</button>${eng < 3 ? `<button class="opt" data-eng="${k}" ${S.yen < ec ? 'disabled' : ''}>Motor Stufe ${eng + 1}: ¥${ec}</button>` : '<button class="opt" disabled>Motor max.</button>'}</div>` +
         `<div class="sub2">Lackierung</div>${swatches(['#c62f2f', '#f2f2f2', '#111111', '#1f4e9c', '#e0a020', '#2f7a43', '#7a3fb0', '#e86aa0', '#ff7a1a', '#9aa3ad'], tn.color, 'data-col-' + k)}` +
         `<div class="sub2">Neon-Unterbodenlicht ${tn.neon ? '' : '(¥800)'}</div>${swatches(['#4ff6ff', '#3dff6b', '#ff3df0', '#ffd23f'], tn.neon, 'data-neon-' + k)}`
@@ -3787,7 +3925,7 @@ function startGame(s) {
   spawnPlayerModel();
   if (s && s.pos) { P.pos.set(s.pos[0], s.pos[1], s.pos[2]); P.hp = s.hp || 100; }
   else placeAtTemple(temples.find(t => t.place.name === 'Tokio'));
-  spawnParkedPlanes();
+  spawnParkedPlanes(); buildHarbors();
   if (!S.planes.includes('prop')) S.planes.unshift('prop');
   if (!S.skins.includes(S.char)) S.skins.push(S.char);
   P.maxHp = 100 + (charLevel() - 1) * 6;
@@ -3826,5 +3964,5 @@ async function boot(data) {
 const hot = window.claude?.hot;
 if (hot && hot.ready) hot.ready(d => boot(d)); else boot(null);
 // Test-Hook
-window.__JE = { KATA, buildKatana, KAT, towersList, rideLift, buyTower, openLift, placeBy, towerAt, surfaceBelow, GESTURES, buildHumanoid, animH, playerCfg, scene, camera, NET, others, sendEmote, openPhone, doSpecial: () => doSpecial(stats()), summonVehicle, setWeather, get myRide() { return myRide; }, VEH, STYLES, doLogin, buySkin, buyKatana, KATANAS, get vm() { return vmKatana; }, openShop, usePower, POWERS, selectPower, enemyTarget: () => enemies.find(e => !e.dead), arenas, openDuel, startDuel, DUELS, onRoad, get duel() { return duel; }, S, P, C, G, places, etemples, temples, plots, airports, cars, planes, enemies, startGame, spawnPlane, enterVehicle, heightAt };
+window.__JE = { harbors, makeShip, summonVehicle, attachKatana, updatePlane, inp, planes, PLANE_INFO, KATA, buildKatana, KAT, towersList, rideLift, buyTower, openLift, placeBy, towerAt, surfaceBelow, GESTURES, buildHumanoid, animH, playerCfg, scene, camera, NET, others, sendEmote, openPhone, doSpecial: () => doSpecial(stats()), summonVehicle, setWeather, get myRide() { return myRide; }, VEH, STYLES, doLogin, buySkin, buyKatana, KATANAS, get vm() { return vmKatana; }, openShop, usePower, POWERS, selectPower, enemyTarget: () => enemies.find(e => !e.dead), arenas, openDuel, startDuel, DUELS, onRoad, get duel() { return duel; }, S, P, C, G, places, etemples, temples, plots, airports, cars, planes, enemies, startGame, spawnPlane, enterVehicle, heightAt };
 })();

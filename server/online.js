@@ -8,7 +8,7 @@ const ADMINS = ['crim'];
 const HEX = /^[0-9a-f]{20,80}$/;
 const ADM_ACTS = ['yen', 'heal', 'god', 'turbo', 'all', 'bring', 'place', 'kick'];
 async function sha(t) { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join(''); }
-const json = (o, st = 200) => new Response(JSON.stringify(o), { status: st, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
+const json = (o, st = 200) => new Response(JSON.stringify(o), { status: st, headers: { 'content-type': 'application/json', 'cache-control': 'no-store', 'access-control-allow-origin': '*' } });
 function cleanCfg(c) {
   if (!c || typeof c !== 'object') return null;
   const o = { char: Number.isInteger(c.char) && c.char >= 0 && c.char < 200 ? c.char : 0 };
@@ -23,10 +23,11 @@ function cleanCfg(c) {
   return o;
 }
 export class Room {
-  constructor(ctx, env) { this.ctx = ctx; this.socks = new Map(); this.nextId = 1; this.posted = new Map(); this.banned = new Map(); }
+  constructor(ctx, env) { this.ctx = ctx; this.socks = new Map(); this.nextId = 1; this.posted = new Map(); this.banned = new Map(); this.fails = new Map(); this.saved = new Map(); }
   bc(m, except) { const d = JSON.stringify(m); for (const p of this.socks.values()) if (p.id !== except) { try { p.ws.send(d); } catch (e) { } } }
   async fetch(req) {
     const url = new URL(req.url);
+    if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'GET, POST', 'access-control-allow-headers': 'content-type', 'access-control-max-age': '86400' } });
     if (url.pathname === '/api/ws') {
       if (req.headers.get('Upgrade') !== 'websocket') return new Response('WebSocket erwartet', { status: 426 });
       const name = url.searchParams.get('name') || '';
@@ -67,6 +68,26 @@ export class Room {
       const bye = () => { if (this.socks.get(id) === me) { this.socks.delete(id); this.bc({ t: 'leave', id }); } };
       s.addEventListener('close', bye); s.addEventListener('error', bye);
       return new Response(null, { status: 101, webSocket: c });
+    }
+    // Cloud-Spielstand: in der Datenbank (Durable-Object-Speicher), geschützt mit dem Passwort-Schlüssel des Kontos
+    if ((url.pathname === '/api/save' || url.pathname === '/api/load') && req.method === 'POST') {
+      let d; try { d = await req.json(); } catch (e) { return json({ ok: false }, 400); }
+      if (!d || !okName(d.name) || !HEX.test(d.key || '')) return json({ ok: false, err: 'daten' }, 400);
+      const lname = d.name.toLowerCase(), now = Date.now();
+      const fl = this.fails.get(lname) || { n: 0, t: 0 }; if (fl.n >= 6 && now - fl.t < 60000) return json({ ok: false, err: 'zu oft' }, 429);
+      const kh = await sha('jeo|' + lname + '|' + d.key), stored = await this.ctx.storage.get('acc:' + lname);
+      if (stored && stored !== kh) { this.fails.set(lname, { n: (now - fl.t < 60000 ? fl.n : 0) + 1, t: now }); return json({ ok: false, err: 'passwort' }, 403); }
+      if (url.pathname === '/api/load') {
+        if (!stored) return json({ ok: false, err: 'kein Konto' }, 404);
+        const sv = await this.ctx.storage.get('save:' + lname);
+        return json({ ok: true, t: sv ? sv.t : 0, data: sv ? sv.data : null });
+      }
+      if (typeof d.data !== 'string' || d.data.length > 100000) return json({ ok: false, err: 'zu groß' }, 400);
+      if (now - (this.saved.get(lname) || 0) < 3000) return json({ ok: false, err: 'zu oft' }, 429);
+      this.saved.set(lname, now);
+      if (!stored) await this.ctx.storage.put('acc:' + lname, kh);
+      await this.ctx.storage.put('save:' + lname, { t: now, data: d.data });
+      return json({ ok: true, t: now });
     }
     if (url.pathname === '/api/top') {
       const b = (await this.ctx.storage.get('board')) || [];
