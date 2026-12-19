@@ -24,6 +24,8 @@
 - **Militärbasis**: Zaun, Wachtürme, Kasernen, Hangars, Radar, Start- und Landebahn, Kampfjets, Hubschrauber und Panzer (schießen mit der Schlag-Taste)
 - Katana-Kombo mit 5 Schlägen: Querschlag, Schulterhieb, Stich, Hieb von oben, Drehschlag
 - Katana wird auf dem Rücken getragen und beim Angriff automatisch gezogen
+- **Speer** (Yari, Donner-Speer) mit Kombo nach Video: Speerwirbel, Diagonalhieb, weiter Schwung, Speerstoß; Spezial (G / Spezial): Blitz-Speerwurf, der Speer kommt zurück
+- **Doppel-Katana** (Nitōryū, Feuer & Eis): ein Schwert in jeder Hand, 5 Doppel-Kombos, Spezial: Klingensturm
 - **Bootsläden** an 10 Häfen: japanische Boote (Wasen, Yakatabune, Atakebune-Samurai-Kriegsschiff) und normale Boote (Fischerboot, Jetski, Speedboot, Luxusyacht) plus das eigene Piratenschiff „Kitsune-Maru“
 - Realistischeres Fliegen: GAS+/GAS−, Schub in %, BOOST, erst rollen und dann abheben, Landehilfe für sanftes Aufsetzen
 - **Cloud-Spielstand** in der Online-Datenbank: mit Name + Passwort auch auf anderen Geräten weiterspielen

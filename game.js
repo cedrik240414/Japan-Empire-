@@ -1599,7 +1599,7 @@ function gesturePose(g, t, pose, list = GESTURES) {
   const keys = [[0, {}]].concat(G0.keys, [[G0.dur, {}]]);
   let i = 0; while (i < keys.length - 2 && t > keys[i + 1][0]) i++;
   const [ta, a] = keys[i], [tb, b] = keys[i + 1], u = clamp((t - ta) / Math.max(.01, tb - ta), 0, 1), e = u * u * (3 - 2 * u);
-  for (const k of ['shL', 'shR', 'szL', 'szR', 'elL', 'elR', 'spX', 'spY', 'headX', 'kx']) {
+  for (const k of ['shL', 'shR', 'szL', 'szR', 'elL', 'elR', 'spX', 'spY', 'headX', 'kx', 'kxL']) {
     if (pose[k] === undefined) continue;
     const va = a[k] !== undefined ? a[k] : pose[k], vb = b[k] !== undefined ? b[k] : pose[k];
     pose[k] = va + (vb - va) * e;
@@ -1627,6 +1627,54 @@ const KATA = [
   { name: 'Drehschlag', dur: .6, hit: .3, r: 4.4, all: true, m: 1.45, tilt: .1, spin: true, keys: [
     [.1, { shR: -1.5, szR: -1.3, elR: 0, shL: -.5, szL: .9, spY: .3, kx: 1.4 }],
     [.5, { shR: -1.5, szR: -1.3, elR: 0, shL: -.5, szL: .9, spY: .3, kx: 1.4 }]] }];
+/* Speer-Kombo (nach Cedriks Speer-Video): Wirbel, Diagonalhieb, weiter Schwung, Stoß */
+const SPEAR = [
+  { name: 'Speerwirbel', dur: .6, hit: .32, r: 4.4, all: true, m: 1.15, tilt: .1, keys: [
+    [.07, { shR: -1.35, szR: .25, elR: -.75, shL: -1.2, szL: -.2, elL: -1.0, spX: .05, kx: 1.4 }],
+    [.5, { shR: -1.35, szR: .25, elR: -.75, shL: -1.2, szL: -.2, elL: -1.0, spX: .05, kx: 13.966 }],
+    [.56, { shR: -1.0, elR: -.8, kx: 12.216 }]] },
+  { name: 'Diagonalhieb', dur: .55, hit: .3, r: 5, dot: .1, m: 1.2, tilt: .95, keys: [
+    [.16, { shR: -2.9, szR: -.6, elR: -1.1, shL: -2.2, szL: .6, elL: -1.5, spY: .4, kx: -.2 }],
+    [.33, { shR: -.8, szR: .6, elR: -.15, shL: -.9, szL: -.4, elL: -.5, spY: -.6, spX: .22, kx: 1.4 }],
+    [.44, { shR: -.8, szR: .55, elR: -.2, shL: -.8, spY: -.5, spX: .18, kx: 1.3 }]] },
+  { name: 'Weiter Schwung', dur: .5, hit: .25, r: 5.4, dot: -.25, m: 1.1, tilt: .1, keys: [
+    [.13, { shR: -1.45, szR: -1.3, elR: -.3, spY: .75, shL: -.6, elL: -.9, kx: 1.4 }],
+    [.3, { shR: -1.45, szR: .8, elR: -.05, spY: -.85, shL: -.7, elL: -.9, kx: 1.45 }],
+    [.42, { shR: -1.3, szR: .7, elR: -.15, spY: -.7, kx: 1.3 }]] },
+  { name: 'Speerstoß', dur: .48, hit: .27, r: 6.8, dot: .7, m: 1.55, tilt: 0, keys: [
+    [.15, { shR: -.6, szR: -.3, elR: -1.9, spY: .5, shL: -.9, elL: -1.2, kx: 1.5 }],
+    [.28, { shR: -1.58, szR: .05, elR: 0, spY: -.2, spX: .28, shL: -1.3, elL: -.4, kx: 1.5 }],
+    [.4, { shR: -1.55, szR: .05, elR: 0, spY: -.15, spX: .22, kx: 1.5 }]] }];
+const SPEAR_THROW = { name: 'Blitz-Speerwurf', dur: .8, hit: .42, r: 0, m: 0, tilt: 0, keys: [
+  [.3, { shR: -2.7, szR: -.35, elR: -1.7, shL: -1.3, szL: .3, elL: -.2, spY: .55, headX: .05, kx: 1.35 }],
+  [.42, { shR: -2.7, szR: -.35, elR: -1.7, shL: -1.3, szL: .3, elL: -.2, spY: .55, kx: 1.35 }],
+  [.55, { shR: -1.5, szR: .1, elR: 0, shL: -.3, spY: -.4, spX: .25, kx: 1.4 }]] };
+/* Doppel-Katana: ein Schwert in jeder Hand */
+const DUAL = [
+  { name: 'Kreuzschnitt', dur: .48, hit: .26, r: 3.9, dot: .1, m: 1.25, tilt: .8, keys: [
+    [.13, { shR: -2.3, szR: -.9, elR: -.4, shL: -2.3, szL: .9, elL: -.4, spX: -.05, kx: -.2, kxL: -.2 }],
+    [.28, { shR: -1.2, szR: .85, elR: -.1, shL: -1.2, szL: -.85, elL: -.1, spX: .15, kx: 1.3, kxL: 1.3 }],
+    [.4, { shR: -1.1, szR: .75, elR: -.1, shL: -1.1, szL: -.75, elL: -.1, spX: .12, kx: 1.2, kxL: 1.2 }]] },
+  { name: 'Rechts-Links', dur: .46, hit: .2, hit2: .34, r: 3.8, dot: .1, m: .8, tilt: .15, keys: [
+    [.1, { shR: -1.4, szR: -1.2, elR: -.3, spY: .5, shL: -.9, elL: -.9, kx: 1.3, kxL: -.35 }],
+    [.22, { shR: -1.4, szR: .7, elR: -.1, spY: -.45, shL: -1.4, szL: 1.1, elL: -.3, kx: 1.4, kxL: 1.3 }],
+    [.36, { shR: -1.0, szR: .5, spY: .45, shL: -1.4, szL: -.7, elL: -.1, kx: 1.2, kxL: 1.4 }]] },
+  { name: 'Doppelstich', dur: .44, hit: .25, r: 4.8, dot: .6, m: 1.4, tilt: 0, keys: [
+    [.12, { shR: -.5, szR: -.2, elR: -1.8, shL: -.5, szL: .2, elL: -1.8, spY: 0, kx: 1.5, kxL: 1.5 }],
+    [.25, { shR: -1.55, szR: .12, elR: 0, shL: -1.55, szL: -.12, elL: 0, spX: .2, kx: 1.5, kxL: 1.5 }],
+    [.36, { shR: -1.5, szR: .12, elR: 0, shL: -1.5, szL: -.12, elL: 0, spX: .16, kx: 1.5, kxL: 1.5 }]] },
+  { name: 'Doppelhieb von oben', dur: .62, hit: .4, r: 4.2, dot: .3, m: 1.6, tilt: 1.57, keys: [
+    [.22, { shR: -3.0, szR: -.35, elR: -.5, shL: -3.0, szL: .35, elL: -.5, spX: -.15, headX: -.2, kx: -.7, kxL: -.7 }],
+    [.4, { shR: -1.15, szR: .45, elR: -.1, shL: -1.15, szL: -.45, elL: -.1, spX: .38, headX: .1, kx: 1.3, kxL: 1.3 }],
+    [.52, { shR: -1.1, szR: .4, elR: -.1, shL: -1.1, szL: -.4, elL: -.1, spX: .32, kx: 1.2, kxL: 1.2 }]] },
+  { name: 'Klingenwirbel', dur: .75, hit: .3, hit2: .55, r: 4.6, all: true, m: 1.1, tilt: .1, spin: 2, keys: [
+    [.1, { shR: -1.5, szR: -1.4, elR: 0, shL: -1.5, szL: 1.4, elL: 0, spY: .2, kx: 1.4, kxL: 1.4 }],
+    [.65, { shR: -1.5, szR: -1.4, elR: 0, shL: -1.5, szL: 1.4, elL: 0, spY: .2, kx: 1.4, kxL: 1.4 }]] }];
+const DUAL_STORM = { name: 'Klingensturm', dur: 1.3, hit: .3, hit2: .65, hit3: 1.0, r: 6, all: true, m: 1.6, tilt: .1, spin: 4, keys: [
+  [.12, { shR: -1.5, szR: -1.45, elR: 0, shL: -1.5, szL: 1.45, elL: 0, kx: 1.4, kxL: 1.4 }],
+  [1.2, { shR: -1.5, szR: -1.45, elR: 0, shL: -1.5, szL: 1.45, elL: 0, kx: 1.4, kxL: 1.4 }]] };
+const wType = id => (KAT[id] && KAT[id].type) || 'katana';
+const movesFor = id => wType(id) === 'spear' ? SPEAR : wType(id) === 'dual' ? DUAL : KATA;
 function animH(h, dt, st) {
   const k = 1 - Math.exp(-14 * dt);
   h.t += dt;
@@ -1657,17 +1705,19 @@ function animH(h, dt, st) {
     spY += (st.side ? -.45 : .45) * pp;
   }
   if (st.kata) {
-    const pose = { shL, shR, szL, szR, elL, elR, spX, spY, headX, kx: -.35 };
-    if (gesturePose(st.kata.k, st.kata.t, pose, KATA)) ({ shL, shR, szL, szR, elL, elR, spX, spY, headX } = pose);
+    const pose = { shL, shR, szL, szR, elL, elR, spX, spY, headX, kx: -.35, kxL: -.35 }, L0 = st.kata.L || KATA;
+    if (gesturePose(st.kata.mv ? 0 : st.kata.k % L0.length, st.kata.t, pose, st.kata.mv ? [st.kata.mv] : L0)) ({ shL, shR, szL, szR, elL, elR, spX, spY, headX } = pose);
     if (h.katana && h.katana.parent === h.eR) h.katana.rotation.x = pose.kx;
+    if (h.katana2 && h.katana2.parent === h.eL) h.katana2.rotation.x = pose.kxL;
   } else if (st.slash > 0) {
     const u = 1 - clamp(st.slash, 0, 1), e = u < .25 ? u / .25 : 1 - (u - .25) / .75, sw = u < .25 ? 0 : (u - .25) / .75;
     const dir = st.side ? 1 : -1;
     shR = lerp(-2.7, -1.2, sw) * (u < .25 ? e : 1) + (u < .25 ? 0 : 0); elR = -.35; szR = lerp(.2, -.9, sw) * dir * (u < .25 ? e : 1);
     spY += lerp(.55, -.65, sw) * dir * (u < .25 ? e : 1 - Math.max(0, (sw - .7) / .3));
     shL = lerp(shL, -.9, .7); elL = -.9;
-  } else if (st.katana) { shR = lerp(shR, -.55, .6); elR = lerp(elR, -.9, .6); }
-  if (!st.kata && h.katana && h.katana.parent === h.eR) h.katana.rotation.x += (-.35 - h.katana.rotation.x) * k;
+  } else if (st.katana) { shR = lerp(shR, -.55, .6); elR = lerp(elR, -.9, .6); if (h.katana2) { shL = lerp(shL, -.55, .6); elL = lerp(elL, -.9, .6); } }
+  if (!st.kata && h.katana && h.katana.parent === h.eR) { const r0 = h.katana.rotation.x; h.katana.rotation.x = Math.atan2(Math.sin(r0), Math.cos(r0)); h.katana.rotation.x += (-.35 - h.katana.rotation.x) * k; }
+  if (!st.kata && h.katana2 && h.katana2.parent === h.eL) h.katana2.rotation.x += (-.35 - h.katana2.rotation.x) * k;
   if (st.gest) {
     const pose = { shL, shR, szL, szR, elL, elR, spX, spY, headX };
     if (gesturePose(st.gest.g, st.gest.t, pose)) ({ shL, shR, szL, szR, elL, elR, spX, spY, headX } = pose);
@@ -2007,12 +2057,29 @@ const KATANAS = [
   { id: 'blitz', name: 'Donner-Katana', price: 2200, dmg: 46, blade: '#fff7a8', glow: '#fff36b', hilt: '#2b2b40', tsuba: '#e0c040', fx: 'chain', desc: 'Blitze springen auf nahe Gegner über.' },
   { id: 'schatten', name: 'Schatten-Katana', price: 2800, dmg: 55, blade: '#3a2060', glow: '#9a5cff', hilt: '#0d0a14', tsuba: '#4a2a7a', fx: 'steal', desc: 'Stiehlt Leben bei jedem Treffer.' },
   { id: 'drache', name: 'Drachen-Katana', price: 4000, dmg: 70, blade: '#ff4a2a', glow: '#ff3010', hilt: '#3a0a06', tsuba: '#ffb020', fx: 'wave', desc: 'Schleudert eine Feuerklinge weit nach vorne.' },
-  { id: 'kaiser', name: 'Kaiser-Katana', price: 6000, dmg: 85, blade: '#ffe9a0', glow: '#ffd23f', hilt: '#1a1408', tsuba: '#ffc61a', fx: 'wave', desc: 'Das goldene Schwert des Kaisers. Schneidet durch alles.' }];
+  { id: 'kaiser', name: 'Kaiser-Katana', price: 6000, dmg: 85, blade: '#ffe9a0', glow: '#ffd23f', hilt: '#1a1408', tsuba: '#ffc61a', fx: 'wave', desc: 'Das goldene Schwert des Kaisers. Schneidet durch alles.' },
+  { id: 'yari', type: 'spear', name: 'Samurai-Speer (Yari)', price: 2500, dmg: 46, blade: '#e3e8ec', glow: null, hilt: '#e0a020', tsuba: '#d8dde2', desc: 'Langer Speer mit großer Reichweite: Wirbel, Hiebe und Stoß. SPEZIAL: Blitz-Speerwurf!' },
+  { id: 'donnerspeer', type: 'spear', name: 'Donner-Speer', price: 5500, dmg: 66, blade: '#fff7a8', glow: '#fff36b', hilt: '#2b2b40', tsuba: '#e0c040', fx: 'chain', desc: 'Speer voller Blitze. SPEZIAL: Blitz-Speerwurf mit Kettenblitz.' },
+  { id: 'nito', type: 'dual', name: 'Doppel-Katana (Nitōryū)', price: 3500, dmg: 38, blade: '#d9dde2', glow: null, hilt: '#1b1b22', tsuba: '#6b6b70', desc: 'Zwei Katanas – eins in jeder Hand. Schnelle Doppel-Kombos. SPEZIAL: Klingensturm!' },
+  { id: 'feuereis', type: 'dual', name: 'Feuer & Eis Doppelklinge', price: 7000, dmg: 58, blade: '#ff8a3a', blade2: '#bff1ff', glow: '#ff5a1a', glow2: '#6fd8ff', hilt: '#3a0a06', tsuba: '#c8a040', fx: 'boom', desc: 'Rechts Feuer, links Eis. Explodiert und friert ein. SPEZIAL: Klingensturm!' }];
 const KAT = Object.fromEntries(KATANAS.map(k => [k.id, k]));
 const katLvl = id => (S.lvl && S.lvl['k:' + id]) || 1;
 const katUpCost = id => Math.round(KAT[id].price * .6 * katLvl(id) / 10) * 10;
 const katDmg = id => KAT[id].dmg * (1 + (katLvl(id) - 1) * .3);
+function buildSpear(k, sc = 1) {
+  const g = new T.Group();
+  const M = (c, r, m, e) => new T.MeshStandardMaterial({ color: c, roughness: r, metalness: m, emissive: e || 0x000000, emissiveIntensity: e ? 1.4 : 0 });
+  const shaft = new T.Mesh(new T.CylinderGeometry(.024, .028, 2.3, 8), M(k.hilt, .6, .1)); shaft.rotation.x = Math.PI / 2; shaft.position.z = .1; g.add(shaft);
+  const butt = new T.Mesh(new T.SphereGeometry(.04, 8, 6), M(k.tsuba, .3, .9)); butt.position.z = -1.06; g.add(butt);
+  const ring = new T.Mesh(new T.CylinderGeometry(.04, .04, .1, 10), M(k.tsuba, .3, .9)); ring.rotation.x = Math.PI / 2; ring.position.z = 1.24; g.add(ring);
+  const bm = k.glow ? M(k.blade, .25, .6, k.glow) : M(k.blade, .18, .95);
+  const blade = new T.Mesh(new T.ConeGeometry(.07, .5, 4), bm); blade.rotation.x = Math.PI / 2; blade.position.z = 1.54; blade.scale.x = .35; g.add(blade);
+  for (const s2 of [1, -1]) { const w = new T.Mesh(new T.BoxGeometry(.012, .2, .03), bm); w.position.set(0, s2 * .07, 1.31); w.rotation.x = s2 * .5; g.add(w); }
+  if (k.glow) { const gl = new T.Mesh(new T.ConeGeometry(.12, .7, 6), new T.MeshBasicMaterial({ color: k.glow, transparent: true, opacity: .3, blending: T.AdditiveBlending, depthWrite: false })); gl.rotation.x = Math.PI / 2; gl.position.z = 1.5; g.add(gl); }
+  g.traverse(o => { if (o.isMesh) o.castShadow = true; }); g.scale.setScalar(sc); return g;
+}
 function buildKatana(k, sc = 1) {
+  if (k.type === 'spear') return buildSpear(k, sc);
   const g = new T.Group();
   const M = (c, r, m, e) => new T.MeshStandardMaterial({ color: c, roughness: r, metalness: m, emissive: e || 0x000000, emissiveIntensity: e ? 1.4 : 0 });
   const hilt = new T.Mesh(new T.CylinderGeometry(.022, .024, .26, 8), M(k.hilt, .9, 0)); hilt.rotation.x = Math.PI / 2; hilt.position.z = -.02; g.add(hilt);
@@ -2193,8 +2260,17 @@ function attachKatana() {
   if (vmKatana) { camera.remove(vmKatana); vmKatana = null; }
   if (!S.katana) return;
   const k = KAT[S.katana];
-  if (P.sheathed) { const sy = buildSaya(k); sy.position.set(-.15, .5, -.17); sy.rotation.set(Math.PI / 2, 0, .62, 'ZXY'); (h.spine || h.hips).add(sy); h.katana = sy; } // auf dem Rücken, Griff über der rechten Schulter
-  else { const kg = buildKatana(k); kg.position.set(0, -.26, .02); kg.rotation.x = -.35; h.eR.add(kg); h.katana = kg; }
+  if (h.katana2) { h.katana2.parent.remove(h.katana2); h.katana2 = null; }
+  const ty = k.type || 'katana', k2 = k.blade2 ? Object.assign({}, k, { blade: k.blade2, glow: k.glow2 }) : k;
+  if (P.sheathed) {
+    // auf dem Rücken: Katana mit Griff über der rechten Schulter, Speer schräg, Doppel-Katana über Kreuz
+    if (ty === 'spear') { const sp = buildSpear(k); sp.position.set(.05, .3, -.2); sp.rotation.set(-Math.PI / 2, 0, -.75, 'ZXY'); (h.spine || h.hips).add(sp); h.katana = sp; }
+    else { const sy = buildSaya(k); sy.position.set(-.15, .5, -.17); sy.rotation.set(Math.PI / 2, 0, .62, 'ZXY'); (h.spine || h.hips).add(sy); h.katana = sy;
+      if (ty === 'dual') { const s2 = buildSaya(k2); s2.position.set(.15, .5, -.19); s2.rotation.set(Math.PI / 2, 0, -.62, 'ZXY'); (h.spine || h.hips).add(s2); h.katana2 = s2; } }
+  } else {
+    const kg = buildKatana(k); kg.position.set(0, -.26, .02); kg.rotation.x = -.35; h.eR.add(kg); h.katana = kg;
+    if (ty === 'dual') { const k3 = buildKatana(k2); k3.position.set(0, -.26, .02); k3.rotation.x = -.35; h.eL.add(k3); h.katana2 = k3; }
+  }
   vmKatana = new T.Group(); const inner = buildKatana(k); inner.rotation.y = Math.PI; inner.position.z = .1; vmKatana.add(inner);
   vmKatana.traverse(o => { if (o.isMesh) { o.castShadow = false; o.renderOrder = 10; } });
   vmKatana.visible = false; camera.add(vmKatana);
@@ -2260,21 +2336,22 @@ function updatePlayer(dt) {
   if (C.mode === 'fps' || P.cast > 0 || P.gest || P.punch > 0 || P.slash > 0) P.face = C.yaw;
   else if (hs > .5) { const want = Math.atan2(P.vel.x, P.vel.z); let d = want - P.face; d = Math.atan2(Math.sin(d), Math.cos(d)); P.face += d * Math.min(1, 12 * dt); }
   P.model.root.position.copy(P.pos);
-  P.model.root.rotation.y = P.face + (P.kata && KATA[P.kata.k].spin ? clamp((P.kata.t - .08) / .42, 0, 1) * Math.PI * 2 : 0);
+  const KM = P.kata && (P.kata.mv || (P.kata.L || KATA)[P.kata.k]); P.model.root.rotation.y = P.face + (KM && KM.spin ? clamp((P.kata.t - .08) / (KM.dur - .18), 0, 1) * Math.PI * 2 * (KM.spin === true ? 1 : KM.spin) : 0);
   P.punch = Math.max(0, P.punch - dt * 3.2); P.cast = Math.max(0, P.cast - dt * 2.2);
   if (P.gest) { const g0 = GESTURES[P.gest.g], t0 = P.gest.t; P.gest.t += dt;
     if (t0 < g0.r && P.gest.t >= g0.r && P.gest.col) particles.emit(handOrigin(), 40, P.gest.col, { speed: 9, size: 1.4, life: .45 });
     else if (P.gest.t < g0.r && P.gest.col && Math.random() < .6) particles.emit(handOrigin(), 2, P.gest.col, { speed: 1.5, size: .9, life: .35, spread: .4 });
     if (P.gest.t >= g0.dur) P.gest = null; }
   P.slash = Math.max(0, P.slash - dt * 2.6);
-  if (P.kata) { P.kata.t += dt; const K0 = KATA[P.kata.k]; if (P.kata.t >= K0.dur) P.kata = null; }
+  if (P.kata) { P.kata.t += dt; const K0 = P.kata.mv || (P.kata.L || KATA)[P.kata.k]; if (P.kata.t >= K0.dur) P.kata = null; }
+  P.wsCd = Math.max(0, (P.wsCd || 0) - dt);
   animH(P.model, dt, { speed: hs, air: !P.onGround && !P.fly && !P.swim, fly: P.fly && !P.onGround, swim: P.swim, punch: P.punch, side: P.side, cast: P.cast, gest: P.gest, kata: P.kata, slash: P.slash, katana: S.katana && !P.sheathed });
   if (P.dash > 0 && hs > 3) particles.emit(_v2.copy(P.pos).setY(P.pos.y + 1), 2, '#bfe6ff', { speed: .5, size: 1.4, life: .35, spread: .6 });
   if (P.fly && !P.onGround) particles.emit(_v2.copy(P.pos).setY(P.pos.y + .2), 1, '#ffd23f', { speed: 1, size: .8, life: .4, spread: .3 });
   // Mana & Regeneration
   P.mana = Math.min(P.maxMana, P.mana + dt * 7 * st.mag * (S.style === 'magier' ? 2 : 1));
   P.spCd = Math.max(0, (P.spCd || 0) - dt); P.comboT = Math.max(0, (P.comboT || 0) - dt); if (P.comboT <= 0) P.combo = 0;
-  if (pressed.has('special')) doSpecial(st);
+  if (pressed.has('special') && !weaponSpecial(st)) doSpecial(st);
   // Ninja: Doppelsprung
   if (S.style === 'ninja' && pressed.has('jumpEdge') && !P.onGround && !P.fly && !P.dj) { P.dj = true; P.vel.y = 12; particles.emit(_v2.copy(P.pos).setY(P.pos.y + .3), 20, '#cccccc', { speed: 4, size: 1, life: .4 }); sfx('jump'); }
   if (P.onGround) P.dj = false;
@@ -2309,12 +2386,12 @@ function toggleSheath() {
   P.sheathed = !P.sheathed; P.manualSheath = P.sheathed; P.drawT = 0; attachKatana(); sfx(P.sheathed ? 'punch' : 'zap');
   msg(P.sheathed ? 'Katana auf dem Rücken (Schlag = Fäuste)' : 'Katana gezogen');
 }
-function doSlash(st) {
-  if (P.atkCd > 0) return;
-  const k = KAT[S.katana], sam = S.style === 'samurai', col = k.glow || '#ffffff';
-  P.kataI = P.comboT > 0 && P.combo ? ((P.kataI || 0) + 1) % KATA.length : 0;
-  P.combo = (P.combo || 0) + 1; P.comboT = 1.1; const mv = KATA[P.kataI], whirl = !!mv.all;
-  P.kata = { k: P.kataI, t: 0 };
+function doSlash(st, forced) {
+  if (P.atkCd > 0 && !forced) return;
+  const k = KAT[S.katana], sam = S.style === 'samurai', col = k.glow || '#ffffff', L = movesFor(S.katana);
+  if (!forced) { P.kataI = P.comboT > 0 && P.combo ? ((P.kataI || 0) + 1) % L.length : 0; P.combo = (P.combo || 0) + 1; P.comboT = 1.1; }
+  const mv = forced || L[P.kataI], whirl = !!mv.all;
+  P.kata = { k: forced ? 0 : P.kataI, t: 0, L, mv: forced || null };
   const dmg = katDmg(S.katana) * st.str * (sam ? 1.35 * (1 + styleLvl('samurai') * .03) : 1) * mv.m;
   if (whirl) { const rg = new T.Mesh(new T.RingGeometry(1.2, 3.6, 40), new T.MeshBasicMaterial({ color: col, transparent: true, opacity: .8, side: T.DoubleSide, blending: T.AdditiveBlending, depthWrite: false })); rg.rotation.x = -Math.PI / 2; rg.position.copy(P.pos).setY(P.pos.y + 1); addEffect(rg, .35, (f, t) => { rg.material.opacity = .8 * (1 - t); rg.scale.setScalar(1 + t * .6); rg.rotation.z += .4; }); }
   P.atkCd = mv.dur * (sam ? .78 : .9); P.slash = 1; P.side ^= 1; setTimeout(() => sfx('zap'), mv.hit * 600); setTimeout(() => sfx('punch'), mv.hit * 1000);
@@ -2327,7 +2404,7 @@ function doSlash(st) {
   arc.rotation.z = Math.PI / 2; // Mitte nach vorne
   holder.visible = false; setTimeout(() => { holder.visible = !whirl; }, mv.hit * 700);
   addEffect(holder, .28 + mv.hit, (f, t) => { arc.material.opacity = .85 * (1 - t); arc.rotation.z = Math.PI / 2 + (P.side ? 1 : -1) * (t - .5) * 1.4; });
-  setTimeout(() => {
+  const hitAt = () => {
     let hit = false;
     for (const e of enemies) if (!e.dead) {
       _v.copy(e.pos).sub(P.pos).setY(0); const d = _v.length();
@@ -2344,7 +2421,37 @@ function doSlash(st) {
     if (k.fx === 'wave') spawnProj('orb', c.clone().addScaledVector(fw, 1.2), aimDirFrom(c), 'p', dmg * .7, { color: col, speed: 55, size: .55, boom: 3.5 });
     if (mv.tilt > 1.5) { shockwave(P.pos.clone().addScaledVector(fw, 2.2), dmg * .35, col, 6); C.shake = Math.max(C.shake, .3); }
     if (hit) { sfx('hit'); C.shake = Math.max(C.shake, whirl ? .35 : .18); hitStop(whirl || mv.tilt > 1.5 ? .1 : .05); }
-  }, mv.hit * 1000);
+  };
+  for (const ht of [mv.hit, mv.hit2, mv.hit3]) if (ht != null) setTimeout(hitAt, ht * 1000);
+}
+// Spezialangriff der Waffe: Speer = Blitz-Speerwurf, Doppel-Katana = Klingensturm
+function weaponSpecial(st) {
+  const ty = wType(S.katana); if (ty === 'katana' || P.veh || P.dead > 0) return false;
+  if (P.sheathed) { P.sheathed = false; P.manualSheath = false; attachKatana(); }
+  P.drawT = 0;
+  if ((P.wsCd || 0) > 0) { msg('Waffen-Spezial lädt … ' + Math.ceil(P.wsCd) + ' s'); return true; }
+  if (P.mana < 20) { msg('Nicht genug Mana'); return true; }
+  P.mana -= 20; P.face = C.yaw;
+  if (ty === 'dual') { P.wsCd = 5; P.atkCd = DUAL_STORM.dur; doSlash(st, DUAL_STORM); msg('Klingensturm!'); return true; }
+  P.wsCd = 5; P.atkCd = SPEAR_THROW.dur; P.kata = { k: 0, t: 0, L: SPEAR, mv: SPEAR_THROW }; msg('Blitz-Speerwurf!');
+  const k = KAT[S.katana], col = k.glow || '#9be7ff', dmg = katDmg(S.katana) * st.str * 3;
+  setTimeout(() => {
+    if (G.state !== 'play') return;
+    const h = P.model, o = P.pos.clone().setY(P.pos.y + 1.7), dir = aimDirFrom(o), sp = buildSpear(k, 1.2);
+    if (h.katana) h.katana.visible = false;
+    sp.position.copy(o); sp.lookAt(o.clone().add(dir)); sfx('zap');
+    const done = new Set(); let boomed = false; const far = o.clone().addScaledVector(dir, 70);
+    addEffect(sp, 1.5, (f, t) => {
+      if (t < .5) { sp.position.lerpVectors(o, far, t / .5); sp.lookAt(far); }
+      else { if (!boomed) { boomed = true; explode(sp.position.clone(), 6, dmg * .7, col, 'p'); if (k.fx === 'chain') chainLightning(sp.position.clone(), dmg * .4, '#fff36b'); }
+        const hand = P.pos.clone().setY(P.pos.y + 1.4); sp.position.lerpVectors(far, hand, (t - .5) / .5); sp.lookAt(hand); sp.rotateY(Math.PI); }
+      particles.emit(sp.position, 3, col, { speed: 1.5, size: 1, life: .35 });
+      if (t < .5) for (const e of enemies) if (!e.dead && !done.has(e) && e.pos.distanceTo(sp.position) < 2.6 * Math.max(1, e.scale)) { done.add(e); hitEnemy(e, dmg, dir); particles.emit(_v3.copy(e.pos).setY(e.pos.y + 1), 20, col, { speed: 8, size: 1.2, life: .4 }); }
+      if (t < .5) for (const et of etemples) if (et.alive && !done.has(et) && Math.hypot(et.x - sp.position.x, et.z - sp.position.z) < 9) { done.add(et); hitTemple(et, dmg); }
+      if (t > .97 && P.model.katana) P.model.katana.visible = true;
+    });
+  }, SPEAR_THROW.hit * 1000);
+  return true;
 }
 function doPunch(st) {
   if (P.atkCd > 0) return;
@@ -3843,7 +3950,7 @@ function updateOnline(dt) {
     if (m.root.visible) {
       m.root.position.copy(o.pos); m.root.rotation.set(0, o.face, 0);
       if ((t[5] & 1) && !(o.flags & 1)) o.punch = 1; if ((t[5] & 4) && !(o.flags & 4)) o.cast = 1; { const gg = (t[5] >> 5) & 7; if (gg && ((o.flags >> 5) & 7) !== gg) o.gest = { g: gg - 1, t: 0 }; const kk = (t[5] >> 8) & 7; if (kk && ((o.flags >> 8) & 7) !== kk) o.kata = { k: kk - 1, t: 0 }; } o.flags = t[5];
-      o.punch = Math.max(0, (o.punch || 0) - dt * 3); o.cast = Math.max(0, (o.cast || 0) - dt * 2); if (o.gest && (o.gest.t += dt) > GESTURES[o.gest.g].dur) o.gest = null; if (o.kata && (o.kata.t += dt) > KATA[o.kata.k].dur) o.kata = null;
+      o.punch = Math.max(0, (o.punch || 0) - dt * 3); o.cast = Math.max(0, (o.cast || 0) - dt * 2); if (o.gest && (o.gest.t += dt) > GESTURES[o.gest.g].dur) o.gest = null; if (o.kata && (o.kata.t += dt) > KATA[o.kata.k % KATA.length].dur) o.kata = null;
       animH(m, dt, { speed: bike ? 0 : t[4], air: !(t[5] & 8) && !(t[5] & 16), fly: !!(t[5] & 16), punch: o.punch, side: 0, cast: o.cast, gest: o.gest, kata: o.kata, slash: (t[5] & 2) ? .5 : 0 });
       if (bike) { m.root.rotation.set(0, t[7], 0); m.hL.rotation.x = m.hR.rotation.x = -1.35; m.kL.rotation.x = m.kR.rotation.x = 1.6; m.sL.rotation.x = m.sR.rotation.x = -1.15; }
     }
