@@ -168,6 +168,11 @@ button:disabled{opacity:.45;cursor:not-allowed}
 @keyframes mpop{0%{opacity:0;transform:translate(-50%,-30%) scale(.4)}12%{opacity:1;transform:translate(-50%,-50%) scale(1.1)}80%{opacity:1}100%{opacity:0;transform:translate(-50%,-70%) scale(1)}}
 @keyframes mspin{from{transform:rotateY(0)}to{transform:rotateY(720deg)}}
 #bmhud{position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:12;background:rgba(20,14,26,.82);color:#fff;border-radius:14px;padding:8px 16px;font:700 22px system-ui;display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:center;max-width:92vw}
+#hdisp{position:fixed;left:50%;top:10px;transform:translateX(-50%);z-index:12;background:#120404;border:3px solid #5a4020;border-radius:8px;color:#ff3a1a;font:700 34px monospace;padding:2px 18px;min-width:90px;text-align:center;text-shadow:0 0 10px #ff2a10;letter-spacing:3px}
+#scare{position:fixed;inset:0;z-index:40;background:radial-gradient(circle,#1a0000 0,#000 70%);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;color:#ff4a3a;font:800 28px system-ui;animation:scr .12s 6}
+#scare.hide{display:none}#scare .sface{width:140px;height:190px;border-radius:50% 50% 45% 45%;background:#050505;box-shadow:0 0 60px #300;display:flex;gap:30px;justify-content:center;padding-top:70px;box-sizing:border-box}#scare .sface i{width:18px;height:8px;border-radius:50%;background:#f2f2e8;box-shadow:0 0 12px #fff}
+@keyframes scr{0%{transform:translate(-8px,4px)}50%{transform:translate(8px,-4px)}100%{transform:none}}
+.hfl{grid-template-columns:repeat(4,1fr)!important}.hfl .opt{text-align:center!important;font:800 20px monospace!important}
 #bmhud small{font-size:13px;color:#b6ffcb;font-weight:600}#bmhud button{font-size:13px;padding:6px 10px;min-height:0}
 .bmbig{display:block;width:100%;font-size:18px;padding:14px;margin:8px 0;background:#2fb35a}.bmbig small{display:block;font-size:12px;opacity:.85}
 </style>
@@ -240,6 +245,8 @@ button:disabled{opacity:.45;cursor:not-allowed}
 
 <div id="bmm" class="modal hide"><div class="panel liftp"><div class="mhead"><h2 id="bmT">Badminton</h2><button class="close" data-close>Schließen</button></div><div id="bmB"></div></div></div>
 <div id="bmhud" class="hide"></div>
+<div id="hdisp" class="hide">E</div>
+<div id="scare" class="hide"><div class="sface"><i></i><i></i></div><b>Die Gestalt hat dich erwischt…</b></div>
 <div id="lift" class="modal hide"><div class="panel liftp"><div class="mhead"><h2 id="liftT">Aufzug</h2><button class="close" data-close>Schließen</button></div><div id="liftB"></div></div></div>
 <div id="mapm" class="modal hide"><button id="mapX" data-close aria-label="Karte schließen">✕</button><div style="display:grid;gap:8px;justify-items:center">
   <canvas id="bigmapc" width="900" height="900"></canvas>

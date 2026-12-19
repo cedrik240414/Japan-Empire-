@@ -2073,6 +2073,13 @@ function sfx(type) {
   if (type === 'coin') { osc(1320, 'square', .08, .05); setTimeout(() => sfx('coin2'), 70); }
   else if (type === 'coin2') osc(1760, 'square', .12, .05);
   else if (type === 'hit') noise(.12, .3, 1500);
+  else if (type === 'ding') { osc(1046, 'sine', .9, .12); setTimeout(() => osc(784, 'sine', 1.1, .1), 0); }
+  else if (type === 'beep') osc(880, 'square', .06, .03);
+  else if (type === 'thud') { osc(70, 'sine', .4, .3, 40); noise(.2, .15, 300); }
+  else if (type === 'beat') { osc(55, 'sine', .16, .35, 40); setTimeout(() => sfx('beat2'), 180); }
+  else if (type === 'beat2') osc(50, 'sine', .14, .25, 38);
+  else if (type === 'door') noise(.5, .12, 500);
+  else if (type === 'scare') { noise(1.2, .5, 2400); osc(220, 'sawtooth', 1.1, .25, 70); osc(233, 'sawtooth', 1.1, .2, 60); }
   else if (type === 'punch') noise(.08, .18, 600);
   else if (type === 'fire') { noise(.35, .25, 900); osc(220, 'sawtooth', .3, .05, 80); }
   else if (type === 'zap') osc(900, 'sawtooth', .25, .08, 120);
@@ -2207,7 +2214,7 @@ const enemies = [], projectiles = [], effects = [], clones = [];
 let selChar = 0;
 
 function loadSave() { try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); return s && s.v === 1 ? s : null; } catch (e) { return null; } }
-function snapshot() { return { v: 1, towers: S.towers, skins: S.skins, look: S.look, style: S.style, sxp: S.sxp, xp: S.xp, vehicles: S.vehicles, tune: S.tune, clock: G.clock, katanas: S.katanas, katana: S.katana, yen: S.yen, powers: S.powers, equip: S.equip, lvl: S.lvl, planes: S.planes, owned: S.owned, destroyed: S.destroyed, char: S.char, sel: S.sel, kills: S.kills, pos: [P.pos.x, P.pos.y, P.pos.z], hp: P.hp, bossWon: !!S.bossWon, veh: vehSnap(), saved: Date.now() }; }
+function snapshot() { return { v: 1, towers: S.towers, skins: S.skins, look: S.look, style: S.style, sxp: S.sxp, xp: S.xp, vehicles: S.vehicles, tune: S.tune, clock: G.clock, katanas: S.katanas, katana: S.katana, yen: S.yen, powers: S.powers, equip: S.equip, lvl: S.lvl, planes: S.planes, owned: S.owned, destroyed: S.destroyed, char: S.char, sel: S.sel, kills: S.kills, pos: HT && hotel ? [hotel.out.x, hotel.out.y, hotel.out.z] : [P.pos.x, P.pos.y, P.pos.z], hp: P.hp, bossWon: !!S.bossWon, hotelWon: !!S.hotelWon, veh: vehSnap(), saved: Date.now() }; }
 // Fahrzeug, in dem man sitzt, mitspeichern (damit es nach einem Update / Weiterspielen noch da ist)
 function vehSnap() {
   const v = P.veh; if (!v || BM) return null;
@@ -2403,6 +2410,7 @@ function aimDirFrom(origin) { const tgt = aimPoint(250); return tgt.sub(origin).
 
 function updatePlayer(dt) {
   if (BM) { bmUpdate(dt); return; }
+  if (HT && hotelPlayer(dt)) return;
   const st = stats();
   if (P.dead > 0) {
     P.dead -= dt; animH(P.model, dt, { dead: true });
@@ -2428,7 +2436,7 @@ function updatePlayer(dt) {
   const nx = P.pos.x + P.vel.x * dt, nz = P.pos.z + P.vel.z * dt;
   P.pos.x = nx; P.pos.z = nz; P.pos.y += P.vel.y * dt;
   if (boss) { const ax = P.pos.x - ARENA.x, az = P.pos.z - ARENA.z, l = Math.hypot(ax, az); if (l > ARENA.r - 1.5) { P.pos.x = ARENA.x + ax / l * (ARENA.r - 1.5); P.pos.z = ARENA.z + az / l * (ARENA.r - 1.5); } if (P.pos.y < ARENA.y - 3) { P.pos.set(ARENA.x, ARENA.y + 1, ARENA.z + 20); P.vel.set(0, 0, 0); } }
-  else { P.pos.x = clamp(P.pos.x, -HALF + 20, HALF - 20); P.pos.z = clamp(P.pos.z, -HALF + 20, HALF - 20); }
+  else if (!HT) { P.pos.x = clamp(P.pos.x, -HALF + 20, HALF - 20); P.pos.z = clamp(P.pos.z, -HALF + 20, HALF - 20); }
   let ground = groundAt(P.pos.x, P.pos.z);
   ground = collide(P.pos, .42, ground);
   P.swim = false;
@@ -2589,6 +2597,7 @@ function openHeroesOld() {
 function selectPower(i) { if (i < S.equip.length) { S.sel = i; renderHotbar(); } }
 
 function usePower() {
+  if (HT) { msg('Deine Kräfte funktionieren in diesem Hotel nicht…'); return; }
   const id = S.equip[S.sel]; if (!id) { msg('Kaufe und rüste Kräfte im Tempel-Shop aus!'); return; }
   const pw = POW[id], st0 = stats(), L = lvlMul(id), st = { spd: st0.spd, str: st0.str * L, mag: st0.mag * L };
   if ((P.cds[id] || 0) > 0) return;
@@ -3165,6 +3174,7 @@ function findInteract() {
   let best = null, bd = 1e9;
   const consider = (pos, r, label, act) => { const d = Math.hypot(pos.x - P.pos.x, pos.z - P.pos.z); if (d < r && d < bd) { bd = d; best = { label, act }; } };
   if (!P.veh) {
+    hotelInteract(consider); if (HT) return best;
     for (const t of temples) consider(t.front, 9, (t.kind === 'owned' ? 'Dein Tempel – Shop öffnen' : 'Tempel-Shop öffnen'), () => openShop(t));
     for (const p of plots) if (!p.owned) consider(p, 13, 'Grundstück kaufen (¥' + p.price + ')', () => buyPlot(p));
     for (const a of airports) consider(a.front, 12, 'Flughafen-Schalter', () => openAirport(a));
@@ -3271,6 +3281,311 @@ function endBoss() {
 function updateBossState(dt) {
   if (portal) { portal.swirl.rotation.z += dt * 1.5; portal.inner.rotation.z -= dt * 3; const full = S.destroyed.length >= etemples.length; portal.swirl.material.opacity = full ? .85 + Math.sin(G.time * 4) * .1 : .35; }
   if (boss && P.dead > 0 && !boss.won) { const e = boss.e; boss.won = true; if (e) removeEnemy(e); const back = boss.back; boss = null; setTimeout(() => msg('Der Dämonenkaiser war zu stark. Versuch es nochmal am Portal – deine Medaillons behältst du!', true), 3200); }
+}
+/* ---------- Altes Hotel Kurayami: verrückter Aufzug & Etage 666 ---------- */
+var HT = null, hotel = null;
+const HOTEL_L = { x: HALF + 1700, z: HALF + 1700, y: 80 };          // Lobby (hinter der Weltgrenze)
+const F666 = { x: HALF + 2000, z: HALF + 1700, y: 80, n: 9, cs: 6, h: 3.4 };
+const hcabs = {};
+let figMesh = null, hDust = null, hMaze = null;
+const flash = new T.SpotLight(0xfff1d6, 0, 30, .5, .55, 1.2);
+flash.position.set(.15, -.12, 0); flash.target.position.set(0, -.05, -1); camera.add(flash, flash.target);
+function hRectW(cx, cz, yaw, lx, lz, hw, hd) {
+  const c = Math.cos(yaw), s = Math.sin(yaw), sw = Math.abs(s) > .5;
+  return { x: cx + lx * c + lz * s, z: cz - lx * s + lz * c, hw: sw ? hd : hw, hd: sw ? hw : hd };
+}
+function hTex(draw, w = 256, h = 256) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; return t; }
+const hWallTex = hTex((x, w, h) => {
+  x.fillStyle = '#6d6a4a'; x.fillRect(0, 0, w, h);
+  for (let i = 0; i < w; i += 32) { x.fillStyle = '#5c5a3c'; x.fillRect(i, 0, 14, h); x.fillStyle = 'rgba(160,140,90,.35)'; for (let y = 8; y < h; y += 24) { x.beginPath(); x.arc(i + 23, y, 3, 0, TAU); x.fill(); } }
+  const r = mulberry(666); for (let k = 0; k < 26; k++) { x.fillStyle = `rgba(30,25,10,${.15 + r() * .3})`; x.beginPath(); x.ellipse(r() * w, r() * h, 6 + r() * 30, 10 + r() * 50, 0, 0, TAU); x.fill(); }
+  x.fillStyle = 'rgba(20,15,8,.55)'; x.fillRect(0, h - 26, w, 26);
+});
+const hFloorTex = hTex((x, w, h) => {
+  x.fillStyle = '#4a1616'; x.fillRect(0, 0, w, h); x.strokeStyle = '#6a4a20'; x.lineWidth = 3;
+  for (let i = 0; i < w; i += 64) for (let j = 0; j < h; j += 64) { x.beginPath(); x.moveTo(i + 32, j + 6); x.lineTo(i + 58, j + 32); x.lineTo(i + 32, j + 58); x.lineTo(i + 6, j + 32); x.closePath(); x.stroke(); }
+  const r = mulberry(13); for (let k = 0; k < 40; k++) { x.fillStyle = `rgba(150,140,120,${.08 + r() * .15})`; x.beginPath(); x.arc(r() * w, r() * h, 4 + r() * 22, 0, TAU); x.fill(); }
+});
+const hWallMat = new T.MeshStandardMaterial({ map: hWallTex, vertexColors: true, roughness: .95 });
+const hFloorMat = new T.MeshStandardMaterial({ map: hFloorTex, roughness: 1 });
+function hDisp(cab, txt) {
+  if (cab.txt === txt) return; cab.txt = txt; const x = cab.cv.getContext('2d');
+  x.fillStyle = '#120404'; x.fillRect(0, 0, 160, 56); x.font = 'bold 44px monospace'; x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.shadowColor = '#ff2a10'; x.shadowBlur = 12; x.fillStyle = '#ff3a1a'; x.fillText(txt, 80, 30); cab.tex.needsUpdate = true;
+  const d = $('hdisp'); if (d && HT && HT.cab === cab) d.textContent = txt;
+}
+function hCabin(name, x, y, z, yaw) {
+  const g = new T.Group(); g.position.set(x, y, z); g.rotation.y = yaw; scene.add(g);
+  const W = 2.6, D = 2.6, H = 3, DH = 2.45, b = new PB();
+  b.box('#4a3826', 0, -.05, -D / 2, W + .4, .1, D + .2).box('#2a2018', 0, H, -D / 2, W + .4, .12, D + .2)
+    .box('#6b5236', -W / 2 - .1, H / 2, -D / 2, .2, H, D + .2).box('#6b5236', W / 2 + .1, H / 2, -D / 2, .2, H, D + .2).box('#6b5236', 0, H / 2, -D - .1, W + .4, H, .2)
+    .box('#b08a3a', 0, 1, -D + .05, W - .2, .06, .08).box('#b08a3a', -W / 2 + .05, 1, -D / 2, .08, .06, D - .2).box('#b08a3a', W / 2 - .05, 1, -D / 2, .08, .06, D - .2)
+    .box('#8a8a8a', 0, 1.3, -D + .02, 1.2, 1.6, .03) // trüber Spiegel
+    .box('#1e1e1e', W / 2 - .03, 1.35, -.55, .05, .7, .34)
+    .box('#7a6040', 0, (H + DH) / 2, .02, W + .2, H - DH, .14) // Sturz über der Tür
+    .box('#8a7040', -W / 2 - .3, (H + .8) / 2, .1, .4, H + .8, .3).box('#8a7040', W / 2 + .3, (H + .8) / 2, .1, .4, H + .8, .3).box('#8a7040', 0, H + .65, .1, W + 1, .3, .3);
+  for (let i = 0; i < 12; i++) b.sph(i === 0 ? '#ffcc66' : '#d8c8a0', W / 2 - .07, 1.12 + (i % 6) * .1, -.45 - (i / 6 | 0) * .14, .03);
+  g.add(b.mesh());
+  const lamp = new T.Mesh(GEO.box, new T.MeshBasicMaterial({ color: 0xffe7b0 })); lamp.scale.set(1.1, .04, .5); lamp.position.set(0, H - .07, -D / 2); g.add(lamp);
+  const dm = new T.MeshStandardMaterial({ color: '#a8a49c', metalness: .3, roughness: .45 }), dl = new T.Mesh(GEO.box, dm), dr = new T.Mesh(GEO.box, dm);
+  for (const d of [dl, dr]) { d.scale.set(W / 2, DH, .07); d.position.y = DH / 2; g.add(d); }
+  const cv = document.createElement('canvas'); cv.width = 160; cv.height = 56; const tex = new T.CanvasTexture(cv);
+  const dm2 = new T.MeshBasicMaterial({ map: tex, toneMapped: false }), d1 = new T.Mesh(new T.PlaneGeometry(.9, .32), dm2); d1.position.set(0, H + .3, .26); g.add(d1);
+  const d2 = new T.Mesh(new T.PlaneGeometry(.75, .26), dm2); d2.position.set(0, DH + .27, -.06); d2.rotation.y = Math.PI; g.add(d2);
+  const cab = { name, g, dl, dr, lamp, open: 0, tgt: 0, x, y, z, yaw, cv, tex, txt: '', W };
+  for (const [lx, lz, hw, hd] of [[-W / 2 - .1, -D / 2, .12, D / 2 + .1], [W / 2 + .1, -D / 2, .12, D / 2 + .1], [0, -D - .1, W / 2 + .2, .12]]) { const r = hRectW(x, z, yaw, lx, lz, hw, hd); addCollider({ ...r, top: y + 3.4, bot: y - 1 }); }
+  const fl = hRectW(x, z, yaw, 0, -D / 2, W / 2 + .2, D / 2 + .1); addCollider({ ...fl, top: y, bot: y - 2 });
+  cab.door = { ...hRectW(x, z, yaw, 0, 0, W / 2, .1), top: y + 3.4, bot: y - 1 }; addCollider(cab.door);
+  hDisp(cab, name === 'lobby' ? 'E' : '666'); hcabs[name] = cab; return cab;
+}
+function hLocal(cab, p) { const dx = p.x - cab.x, dz = p.z - cab.z, c = Math.cos(cab.yaw), s = Math.sin(cab.yaw); return { x: dx * c - dz * s, z: dx * s + dz * c }; }
+function hInside(cab) { const l = hLocal(cab, P.pos); return Math.abs(l.x) < 1.25 && l.z < -.2 && l.z > -2.55 && Math.abs(P.pos.y - cab.y) < 2; }
+function hFront(cab, d = 1.4) { return new T.Vector3(cab.x + Math.sin(cab.yaw) * d, cab.y, cab.z + Math.cos(cab.yaw) * d); }
+function hCenter(cab) { return new T.Vector3(cab.x - Math.sin(cab.yaw) * 1.3, cab.y, cab.z - Math.cos(cab.yaw) * 1.3); }
+function buildHotel() {
+  // ---- Außen: altes Hotel bei Hakone ----
+  const pl = placeBy['Hakone'] || placeBy['Nikko']; let spot = null;
+  for (let r = pl.size * .6 + 20; r < pl.size + 140 && !spot; r += 6) for (let k = 0; k < 28; k++) {
+    const a = k / 28 * TAU + .4, x = pl.x + Math.sin(a) * r, z = pl.z + Math.cos(a) * r, h = heightAt(x, z);
+    if (h < .8 || onRoad(x, z) || overlapsCollider(x, z, 15, 15, 2, h)) continue;
+    let ok = true; for (const [ox, oz] of [[13, 13], [-13, 13], [13, -13], [-13, -13], [0, 16]]) if (onRoad(x + ox, z + oz) || Math.abs(heightAt(x + ox, z + oz) - h) > 3) ok = false;
+    if (!ok) continue; spot = { x, z, h, yaw: Math.atan2(pl.x - x, pl.z - z) }; break;
+  }
+  if (!spot) spot = { x: pl.x + 60, z: pl.z + 60, h: heightAt(pl.x + 60, pl.z + 60), yaw: 0 };
+  { const { x, z, h, yaw } = spot, b = new PB(), r = mulberry(4040);
+    b.box('#4a3a30', 0, .5, 0, 25, 1.4, 15).box('#5e3b2c', 0, 9, 0, 24, 16, 14).box('#2e2a2a', 0, 17.4, 0, 25, .8, 15).add(GEO.prism, '#2b2b30', 0, 19.4, 0, 12.8, 3.4, 7.8, 0, Math.PI / 2)
+      .box('#3a2a20', 0, 2.2, 7.2, 4, 4.2, .3).box('#1a1210', 0, 2.1, 7.32, 3, 3.6, .1).box('#6a5a40', 0, 4.6, 8.2, 6, .3, 2.4)
+      .box('#2a2a2a', -2.6, 2.3, 8.9, .2, 4.6, .2).box('#2a2a2a', 2.6, 2.3, 8.9, .2, 4.6, .2).box('#3a3020', 0, 7, 7.15, 9, 1.6, .2);
+    for (let f = 0; f < 4; f++) for (let i = 0; i < 7; i++) {
+      const wx = -9 + i * 3, wy = 5.3 + f * 3.4; if (f === 0 && Math.abs(wx) < 4) continue;
+      const broken = r() < .3, board = r() < .25;
+      for (const sd of [1, -1]) b.box(broken ? '#0a0a0a' : '#232a30', wx, wy, sd * 7.03, 1.4, 1.9, .1);
+      if (board) b.box('#6a4a2a', wx, wy, 7.1, 1.7, .25, .08, 0, 0, .3).box('#5a3a20', wx, wy - .4, 7.1, 1.7, .25, .08, 0, 0, -.25);
+      b.box('#3a2a22', wx, wy - 1.05, 7.1, 1.7, .15, .25);
+    }
+    for (let f = 0; f < 4; f++) for (let i = 0; i < 4; i++) for (const sd of [1, -1]) b.box('#151515', sd * 12.03, 5.3 + f * 3.4, -4.5 + i * 3, .1, 1.9, 1.4);
+    for (let i = 0; i < 14; i++) b.box('#2a3a1a', (r() - .5) * 24, 1 + r() * 10, 7.12, .15 + r() * .3, 1 + r() * 4, .08, 0, 0, (r() - .5) * .6); // Efeu
+    const m = b.mesh(); m.position.set(x, h - .2, z); m.rotation.y = yaw; scene.add(m);
+    const c = Math.cos(yaw), s = Math.sin(yaw);
+    addCollider({ x, z, hw: Math.abs(12.5 * c) + Math.abs(7.5 * s), hd: Math.abs(12.5 * s) + Math.abs(7.5 * c), top: h + 17.5 });
+    const fx = x + s * 9.6, fz = z + c * 9.6, lab = makeLabel('🏚 Altes Hotel Kurayami', 3, { color: '#ff9a8a' }); lab.position.set(fx, h + 11, fz); scene.add(lab);
+    hotel = { front: new T.Vector3(fx, h, fz), out: new T.Vector3(x + s * 11, h, z + c * 11), yaw };
+  }
+  // ---- Lobby ----
+  const L = HOTEL_L, b = new PB(), r = mulberry(77);
+  b.box('#2a1e16', 0, 6.1, 0, 25, .2, 19);
+  for (const sd of [-1, 1]) { b.box('#3a2a1e', sd * 12.1, 3, 0, .2, 6, 18.4).box('#3a2a1e', sd * 6.9, 3, -9.1, 10.4, 6, .2); }
+  b.box('#3a2a1e', 0, 4.9, -9.1, 3.4, 2.4, .2).box('#3a2a1e', 0, 3, 9.1, 24.4, 6, .2);
+  b.box('#5a1414', 0, .02, 0, 3, .04, 16).box('#1a0e08', 0, 1.6, 9, 3.2, 3.2, .1).box('#6a5030', 0, 3.3, 8.95, 3.6, .2, .2);
+  b.box('#4a3020', -6.5, .6, -3, 5, 1.2, 1.4).box('#6a4a2a', -6.5, 1.25, -3, 5.4, .1, 1.7).box('#b08a3a', -5.2, 1.35, -3, .25, .1, .25).box('#c8a040', -5.2, 1.43, -3, .15, .08, .15);
+  b.box('#2a1a10', -6.5, 2.8, -8.8, 5, 2.4, .2); for (let i = 0; i < 18; i++) b.box('#b08a3a', -8.4 + (i % 6) * .75, 2.1 + (i / 6 | 0) * .7, -8.66, .06, .2, .06); // Schlüsselbrett
+  for (const [sx, sz] of [[7, 2], [7, -3.5]]) { b.box('#5a1e22', sx, .45, sz, 3, .5, 1.2).box('#4a161a', sx + .55, 1, sz, .35, .9, 1.2).box('#3a2010', sx - 1.3, .2, sz, .2, .4, 1); }
+  for (const [px, pz] of [[-4, 4], [4, 4], [-4, -6], [4, -6]]) b.cyl('#6a5a48', px, 3, pz, .35, 6).cyl('#8a7458', px, .2, pz, .5, .4).cyl('#8a7458', px, 5.8, pz, .5, .4);
+  for (const [px, pz] of [[-11, 7], [11, 7], [11, -7.5]]) b.cyl('#3a2a1a', px, .4, pz, .4, .8).add(GEO.cone, '#4a4a2a', px, 1.4, pz, .5, 1.6, .5);
+  for (const [px, pz] of [[-11.95, -1], [-11.95, 4.5], [11.95, 5]]) b.box('#6a5020', px, 3.4, pz, .08, 1.6, 1.2).box('#2a2a30', px + Math.sign(px) * -.02, 3.4, pz, .06, 1.3, .9);
+  const lm = b.mesh(); lm.position.set(L.x, L.y, L.z); scene.add(lm);
+  const lf = new T.Mesh(new T.PlaneGeometry(24, 18), hFloorMat); lf.rotation.x = -Math.PI / 2; lf.position.set(L.x, L.y + .01, L.z); hFloorTex.repeat.set(4, 3); scene.add(lf);
+  const ch = new T.Group(); ch.position.set(L.x, L.y + 5.2, L.z); scene.add(ch);
+  const cm = new T.MeshBasicMaterial({ color: 0xffd090 }); for (let i = 0; i < 8; i++) { const a = i / 8 * TAU, bl = new T.Mesh(GEO.sphL, cm); bl.scale.setScalar(.13); bl.position.set(Math.sin(a) * 1.1, -.3, Math.cos(a) * 1.1); ch.add(bl); }
+  const ring = new T.Mesh(new T.TorusGeometry(1.1, .05, 6, 24), new T.MeshStandardMaterial({ color: '#8a7030', metalness: .8 })); ring.rotation.x = Math.PI / 2; ring.position.y = -.35; ch.add(ring);
+  addCollider({ x: L.x, z: L.z, hw: 12.5, hd: 9.5, top: L.y, bot: L.y - 2 });
+  for (const sd of [-1, 1]) { addCollider({ x: L.x + sd * 12.1, z: L.z, hw: .2, hd: 9.5, top: L.y + 6, bot: L.y - 1 }); addCollider({ x: L.x + sd * 6.9, z: L.z - 9.1, hw: 5.2, hd: .2, top: L.y + 6, bot: L.y - 1 }); }
+  addCollider({ x: L.x, z: L.z + 9.1, hw: 12.4, hd: .2, top: L.y + 6, bot: L.y - 1 });
+  addCollider({ x: L.x - 6.5, z: L.z - 3, hw: 2.7, hd: .85, top: L.y + 1.3, bot: L.y - 1 });
+  hCabin('lobby', L.x, L.y, L.z - 9.1, 0);
+  // ---- Etage 666: Labyrinth aus Gängen ----
+  const F = F666, n = F.n, cs = F.cs, R = mulberry(6660666), vw = [], hw = [];
+  for (let i = 0; i < n; i++) { vw[i] = []; hw[i] = []; for (let j = 0; j < n; j++) { vw[i][j] = true; hw[i][j] = true; } }
+  const seen = new Set(['0,0']), st = [[0, 0]];
+  while (st.length) {
+    const [i, j] = st[st.length - 1], nb = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, c]) => [i + a, j + c]).filter(([a, c]) => a >= 0 && c >= 0 && a < n && c < n && !seen.has(a + ',' + c));
+    if (!nb.length) { st.pop(); continue; }
+    const [a, c] = nb[R() * nb.length | 0]; if (a !== i) vw[Math.min(a, i)][j] = false; else hw[i][Math.min(c, j)] = false;
+    seen.add(a + ',' + c); st.push([a, c]);
+  }
+  for (let k = 0; k < 14; k++) { const i = R() * (n - 1) | 0, j = R() * (n - 1) | 0; if (R() < .5) vw[i][j] = false; else hw[i][j] = false; } // Schleifen
+  const open = (i, j, a, c) => a < 0 || c < 0 || a >= n || c >= n ? false : a !== i ? !vw[Math.min(a, i)][j] : !hw[i][Math.min(c, j)];
+  const bfs = (si, sj) => { const d = Array.from({ length: n }, () => Array(n).fill(1e9)), q = [[si, sj]]; d[si][sj] = 0; while (q.length) { const [i, j] = q.shift(); for (const [a, c] of [[i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]]) if (open(i, j, a, c) && d[a][c] > d[i][j] + 1) { d[a][c] = d[i][j] + 1; q.push([a, c]); } } return d; };
+  const d0 = bfs(0, 0); let ex = null, ed = -1;
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) if ((i === n - 1 || j === n - 1) && d0[i][j] > ed) { ed = d0[i][j]; ex = [i, j]; }
+  const ox = F.x - n * cs / 2, oz = F.z - n * cs / 2, cc = (i, j) => [ox + (i + .5) * cs, oz + (j + .5) * cs];
+  const exSide = ex[1] === n - 1 ? 's' : 'e';
+  const wb = new PB(), db = new PB(), H = F.h;
+  const wall = (x, z, w, d) => { wb.box('#ffffff', x - F.x, H / 2, z - F.z, w, H, d); addCollider({ x, z, hw: w / 2, hd: d / 2, top: F.y + H, bot: F.y - 1 }); };
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+    const [x, z] = cc(i, j);
+    if (i < n - 1 && vw[i][j]) wall(x + cs / 2, z, .3, cs + .3);
+    if (j < n - 1 && hw[i][j]) wall(x, z + cs / 2, cs + .3, .3);
+    if (j === 0 && i !== 0) wall(x, z - cs / 2, cs + .3, .3);
+    if (j === 0 && i === 0) { wall(x - 2.2, z - cs / 2, 1.9, .3); wall(x + 2.2, z - cs / 2, 1.9, .3); }
+    if (i === 0) wall(x - cs / 2, z, .3, cs + .3);
+    const isEx = ex[0] === i && ex[1] === j;
+    if (i === n - 1) { if (isEx && exSide === 'e') { wall(x + cs / 2, z - 2.2, .3, 1.9); wall(x + cs / 2, z + 2.2, .3, 1.9); } else wall(x + cs / 2, z, .3, cs + .3); }
+    if (j === n - 1) { if (isEx && exSide === 's') { wall(x - 2.2, z + cs / 2, 1.9, .3); wall(x + 2.2, z + cs / 2, 1.9, .3); } else wall(x, z + cs / 2, cs + .3, .3); }
+    // Zimmertüren & Deko
+    if (R() < .55) { const sd = R() < .5 ? -1 : 1, alongX = R() < .5; if (alongX && ((sd < 0 && (j === 0 ? i !== 0 : hw[i][j - 1])) || (sd > 0 && (j === n - 1 || hw[i][j])))) db.box('#2a1a10', x - F.x + (R() - .5) * 2, 1.05, z - F.z + sd * (cs / 2 - .2), 1, 2.1, .08).box('#b08a3a', x - F.x + .35, 1, z - F.z + sd * (cs / 2 - .26), .08, .08, .06).box('#8a7030', x - F.x, 2.35, z - F.z + sd * (cs / 2 - .2), .4, .16, .05); }
+    if (R() < .3) db.box('#3a2a1a', x - F.x + (R() - .5) * 3, .45, z - F.z + (R() - .5) * 3, .6, .9, .6, R() * 3);
+    if (R() < .5) db.box('#4a4038', x - F.x + (R() - .5) * 4, .03, z - F.z + (R() - .5) * 4, .5 + R(), .05, .4 + R(), R() * 3);
+    db.cyl('#3a3a3a', x - F.x, H - .05, z - F.z, .25, .08);
+  }
+  const wm = new T.Mesh(wb.geo(), hWallMat); wm.position.set(F.x, F.y, F.z); wm.receiveShadow = true; scene.add(wm);
+  const dmm = db.mesh(); dmm.position.set(F.x, F.y, F.z); scene.add(dmm);
+  const ft = hFloorTex.clone(); ft.needsUpdate = true; ft.repeat.set(9, 9);
+  const ff = new T.Mesh(new T.PlaneGeometry(n * cs, n * cs), new T.MeshStandardMaterial({ map: ft, color: '#8a7a70', roughness: 1 })); ff.rotation.x = -Math.PI / 2; ff.position.set(F.x, F.y + .01, F.z); scene.add(ff);
+  const ce = new T.Mesh(new T.PlaneGeometry(n * cs, n * cs), new T.MeshStandardMaterial({ color: '#3a3530', roughness: 1, side: T.DoubleSide })); ce.rotation.x = Math.PI / 2; ce.position.set(F.x, F.y + H, F.z); scene.add(ce);
+  addCollider({ x: F.x, z: F.z, hw: n * cs / 2 + .5, hd: n * cs / 2 + .5, top: F.y, bot: F.y - 2 });
+  const [sx, sz] = cc(0, 0); hCabin('start', sx, F.y, sz - cs / 2 - .05, 0);
+  const [exx, exz] = cc(ex[0], ex[1]);
+  if (exSide === 's') hCabin('exit', exx, F.y, exz + cs / 2 + .05, Math.PI); else hCabin('exit', exx + cs / 2 + .05, F.y, exz, -Math.PI / 2);
+  hMaze = { n, cs, ox, oz, open, bfs, ex, cc };
+  // Staub in der Luft
+  const DN = 500, dp = new Float32Array(DN * 3); for (let i = 0; i < DN; i++) dp.set([F.x + (R() - .5) * n * cs, F.y + R() * H, F.z + (R() - .5) * n * cs], i * 3);
+  const dg = new T.BufferGeometry(); dg.setAttribute('position', new T.BufferAttribute(dp, 3));
+  hDust = new T.Points(dg, new T.PointsMaterial({ color: 0xcfc4a8, size: .04, transparent: true, opacity: .7 })); scene.add(hDust);
+  // Die Gestalt
+  const fb = new PB(), K = '#08080a';
+  fb.box(K, 0, 1.55, 0, .42, 1.0, .22).cyl(K, 0, 2.15, 0, .07, .2).sph(K, 0, 2.38, 0, .17, .23, .18)
+    .box(K, -.13, .55, 0, .13, 1.1, .13).box(K, .13, .55, 0, .13, 1.1, .13)
+    .box(K, -.29, 1.2, .02, .09, 1.35, .09, 0, 0, .06).box(K, .29, 1.2, .02, .09, 1.35, .09, 0, 0, -.06)
+    .box(K, -.33, .48, .04, .05, .18, .04).box(K, .33, .48, .04, .05, .18, .04);
+  figMesh = new T.Group(); figMesh.add(fb.mesh(new T.MeshStandardMaterial({ color: '#0a0a0c', roughness: .9 }), false));
+  const em = new T.MeshBasicMaterial({ color: 0xf2f2e8, toneMapped: false });
+  for (const sd of [-1, 1]) { const e = new T.Mesh(GEO.sphL, em); e.scale.set(.03, .018, .01); e.position.set(sd * .06, 2.4, .165); figMesh.add(e); }
+  figMesh.scale.setScalar(1.08); figMesh.visible = false; scene.add(figMesh);
+}
+function hCell(x, z) { const m = hMaze; return [clamp(Math.floor((x - m.ox) / m.cs), 0, m.n - 1), clamp(Math.floor((z - m.oz) / m.cs), 0, m.n - 1)]; }
+function hLOS(a, b) { // Sicht durch das Labyrinth (Wände zwischen Zellen)
+  const m = hMaze, d = Math.hypot(b.x - a.x, b.z - a.z), st = Math.max(1, Math.ceil(d / .15));
+  let [pi, pj] = hCell(a.x, a.z);
+  for (let k = 1; k <= st; k++) {
+    const t = k / st, [i, j] = hCell(a.x + (b.x - a.x) * t, a.z + (b.z - a.z) * t);
+    if (i !== pi || j !== pj) { if (i !== pi && j !== pj) { if (!(m.open(pi, pj, i, pj) && m.open(i, pj, i, j)) && !(m.open(pi, pj, pi, j) && m.open(pi, j, i, j))) return false; } else if (!m.open(pi, pj, i, j)) return false; pi = i; pj = j; }
+  }
+  return true;
+}
+function enterHotel() {
+  HT = { zone: 'lobby', mode: C.mode, cab: hcabs.lobby, fig: null, beat: 0 };
+  C.mode = 'fps'; P.fly = false; P.vel.set(0, 0, 0); P.pos.set(HOTEL_L.x, HOTEL_L.y, HOTEL_L.z + 7.5); C.yaw = Math.PI; C.pitch = 0;
+  for (const c of Object.values(hcabs)) { c.open = c.tgt = 0; } hDisp(hcabs.lobby, 'E');
+  $('hdisp').classList.remove('hide'); $('hdisp').textContent = 'E';
+  msg('🏚 Altes Hotel Kurayami… Es riecht nach Staub. Hinten ist ein Fahrstuhl.', true); sfx('door');
+}
+function leaveHotel(dead) {
+  if (!HT) return; C.mode = HT.mode; HT = null; figMesh.visible = false; flash.intensity = 0; sky.visible = true;
+  $('hdisp').classList.add('hide'); $('scare').classList.add('hide');
+  if (!dead) { P.pos.copy(hotel.out); P.pos.y = groundAt(P.pos.x, P.pos.z) + .3; P.vel.set(0, 0, 0); C.yaw = hotel.yaw + Math.PI; msg('Du bist wieder draußen. Puh…'); }
+}
+function hCall(cab) { if (cab.tgt) return; sfx('beep'); msg('🛗 Aufzug kommt…'); setTimeout(() => { if (HT && !HT.ride) { cab.tgt = 1; sfx('ding'); } }, cab.name === 'exit' ? 1200 : 700); }
+function hPanel(cab) {
+  if (cab.name === 'start') { sfx('beep'); msg('Die Knöpfe leuchten nicht… dieser Aufzug ist tot. Finde den anderen Aufzug!', true); return; }
+  $('liftT').textContent = '🛗 Aufzug – Etage wählen';
+  const fl = ['E', 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+  $('liftB').innerHTML = `<p class="pnote">${cab.name === 'exit' ? 'Bitte… irgendeine Taste. Nur weg hier!' : 'Ein altes Bedienfeld. Manche Knöpfe sind abgegriffen.'}</p><div class="lfloors hfl">${fl.map(k => `<button class="opt" data-hf="${k}">${k}</button>`).join('')}</div>`;
+  $('liftB').querySelectorAll('[data-hf]').forEach(x => x.onclick = () => hChoose(cab, x.dataset.hf));
+  openUI('lift');
+}
+function hChoose(cab, k) {
+  closeUI();
+  if (cab.name === 'lobby' && k === 'E') { msg('Du bist schon im Erdgeschoss.'); return; }
+  sfx('beep'); cab.tgt = 0;
+  HT.ride = cab.name === 'exit' ? { t: 0, dur: 6.5, from: cab, to: hcabs.lobby, fin: 'E', nt: 0 } : { t: 0, dur: 10, from: cab, to: hcabs.start, fin: '666', nt: 0, want: k };
+}
+const H_CRAZY = ['13', '4', '87', '-2', '301', '9', '44', '0', '512', '7', '-13', '99', '230', '1', '58', '404', '-6', '19', '777', '3', '??', '65', '-1', '118', '6', '28', '213', '−∞'];
+function hotelPlayer(dt) { // true = Spieler steht still (Aufzugfahrt / erwischt)
+  P.fly = false;
+  if (!HT.ride && !HT.caught) return false;
+  P.vel.set(0, 0, 0); animH(P.model, dt, { speed: 0 }); P.model.root.position.copy(P.pos); return true;
+}
+function hotelTick(dt) {
+  if (!HT) return;
+  if (P.dead > 0) { leaveHotel(true); return; }
+  const F = F666, fy = HT.zone === '666' ? F.y : HOTEL_L.y;
+  if (P.pos.y > fy + 1.75 && P.vel.y > 0) { P.pos.y = fy + 1.75; P.vel.y = 0; }
+  if (P.pos.y < fy - 4) { const c = HT.zone === '666' ? hcabs.start : hcabs.lobby, p = hCenter(c); P.pos.set(p.x, c.y + .1, p.z); P.vel.set(0, 0, 0); }
+  for (const c of Object.values(hcabs)) {
+    c.open += (c.tgt - c.open) * Math.min(1, dt * 2.6); if (Math.abs(c.tgt - c.open) < .01) c.open = c.tgt;
+    const o = c.open * c.W / 2 * .96; c.dl.position.x = -c.W / 4 - o; c.dr.position.x = c.W / 4 + o;
+    c.door.top = c.open > .8 ? -1e4 : c.y + 3.4;
+  }
+  const R = HT.ride;
+  if (R) {
+    if (R.from.open > .03 && R.t === 0) { R.wait = (R.wait || 0) + dt; if (R.wait < 3) return; }
+    R.t += dt; const end = R.t > R.dur - 1.8; R.nt -= dt;
+    if (!end) { C.shake = Math.max(C.shake, .07 + Math.random() * .12); C.yaw += Math.sin(R.t * 6.3) * dt * .5; }
+    if (end) { hDisp(R.from, Math.sin(R.t * 18) > 0 ? R.fin : ''); }
+    else if (R.nt <= 0) { R.nt = .07 + Math.random() * .33; hDisp(R.from, pick(H_CRAZY)); if (Math.random() < .5) sfx('beep'); if (Math.random() < .12) { C.shake = .5; sfx('thud'); } }
+    R.from.lamp.visible = end || Math.random() > .18;
+    if (R.t >= R.dur) { // ankommen
+      const l = hLocal(R.from, P.pos), to = R.to, c = Math.cos(to.yaw), s = Math.sin(to.yaw);
+      P.pos.set(to.x + l.x * c + l.z * s, to.y + .02, to.z - l.x * s + l.z * c); C.yaw += to.yaw - R.from.yaw;
+      R.from.lamp.visible = true; HT.cab = to; hDisp(to, R.fin); $('hdisp').textContent = R.fin; HT.ride = null; to.open = 0; to.tgt = 1; sfx('ding');
+      if (to.name === 'start') {
+        HT.zone = '666'; HT.fig = { wait: 5, on: false, pos: new T.Vector3(), path: 0, dist: null }; HT.left = false;
+        msg('Etage 666… Alles ist verstaubt und dunkel. 🔦 Du hast eine Taschenlampe.', true);
+        setTimeout(() => { if (HT && HT.zone === '666') msg('Finde den anderen Aufzug… und lass sie nicht aus den Augen.', true); }, 3500);
+      } else {
+        HT.zone = 'lobby'; HT.fig = null; figMesh.visible = false;
+        const first = !S.hotelWon; S.hotelWon = true; S.yen += first ? 6666 : 666; addXp(first ? 800 : 120); save();
+        msg(first ? '😮‍💨 Du bist entkommen! Zurück im Erdgeschoss. +¥6.666' : 'Wieder entkommen! +¥666', true); sfx('buy');
+      }
+    }
+    return;
+  }
+  if (HT.caught) {
+    HT.caught.t += dt;
+    if (HT.caught.t > 2.6) { HT.caught = null; $('scare').classList.add('hide'); HT.zone = 'lobby'; HT.fig = null; figMesh.visible = false; HT.cab = hcabs.lobby; hDisp(hcabs.lobby, 'E'); $('hdisp').textContent = 'E';
+      for (const c of Object.values(hcabs)) c.open = c.tgt = 0; P.pos.set(HOTEL_L.x, HOTEL_L.y, HOTEL_L.z + 6); C.yaw = Math.PI; msg('Du wachst in der Lobby auf… War das ein Traum?', true); }
+    return;
+  }
+  if (HT.zone !== '666') return;
+  const st = hcabs.start; if (!HT.left && P.pos.distanceTo(hCenter(st)) > 5) { HT.left = true; st.tgt = 0; sfx('thud'); msg('Hinter dir gehen die Türen zu…'); }
+  if (hDust) { const a = hDust.geometry.attributes.position.array; for (let i = 1; i < a.length; i += 3) { a[i] -= dt * .05; if (a[i] < F.y) a[i] += F.h; } hDust.geometry.attributes.position.needsUpdate = true; }
+  const f = HT.fig; if (!f) return;
+  if (!f.on) {
+    f.wait -= dt; if (f.wait > 0) return;
+    const [pi, pj] = hCell(P.pos.x, P.pos.z), d = hMaze.bfs(pi, pj), cand = [];
+    for (let i = 0; i < F.n; i++) for (let j = 0; j < F.n; j++) if (d[i][j] >= 4 && d[i][j] <= 7 && !(i === hMaze.ex[0] && j === hMaze.ex[1])) cand.push([i, j]);
+    const [ci, cj] = cand.length ? pick(cand) : [F.n - 1, 0], [x, z] = hMaze.cc(ci, cj); f.pos.set(x, F.y, z); f.on = true; figMesh.visible = true; return;
+  }
+  // gesehen? (im Bild, nicht hinter einer Wand, nicht im Nebel)
+  const ey = _v.copy(f.pos).setY(F.y + 1.6), dist = P.pos.distanceTo(f.pos);
+  let seen = false;
+  if (dist < scene.fog.far + 1) { const ndc = _v2.copy(ey).project(camera); if (ndc.z < 1 && Math.abs(ndc.x) < 1.02 && Math.abs(ndc.y) < 1.05 && hLOS(camera.position, f.pos)) seen = true; }
+  HT.seen = seen;
+  if (!seen) {
+    f.path -= dt; if (f.path <= 0 || !f.dist) { f.path = .25; const [pi, pj] = hCell(P.pos.x, P.pos.z); f.dist = hMaze.bfs(pi, pj); f.pc = [pi, pj]; }
+    const [ci, cj] = hCell(f.pos.x, f.pos.z); let tx = P.pos.x, tz = P.pos.z;
+    if (ci !== f.pc[0] || cj !== f.pc[1]) {
+      let best = null, bd = f.dist[ci][cj]; for (const [a, c] of [[ci + 1, cj], [ci - 1, cj], [ci, cj + 1], [ci, cj - 1]]) if (hMaze.open(ci, cj, a, c) && f.dist[a][c] < bd) { bd = f.dist[a][c]; best = [a, c]; }
+      if (best) { const [cx, cz] = hMaze.cc(ci, cj), [nx, nz] = hMaze.cc(best[0], best[1]); const off = Math.abs(f.pos.x - cx) + Math.abs(f.pos.z - cz); if (best[0] !== ci && Math.abs(f.pos.z - cz) > .15) { tx = cx; tz = cz; } else if (best[1] !== cj && Math.abs(f.pos.x - cx) > .15) { tx = cx; tz = cz; } else { tx = nx; tz = nz; } void off; }
+    }
+    const dx = tx - f.pos.x, dz = tz - f.pos.z, l = Math.hypot(dx, dz) || 1, sp = 6.4 * dt;
+    f.pos.x += dx / l * Math.min(sp, l); f.pos.z += dz / l * Math.min(sp, l);
+    figMesh.rotation.y = Math.atan2(P.pos.x - f.pos.x, P.pos.z - f.pos.z);
+    HT.beat -= dt; if (dist < 14 && HT.beat <= 0) { HT.beat = .35 + dist / 18; sfx('beat'); }
+  }
+  figMesh.position.copy(f.pos);
+  if (dist < 1.05) { HT.caught = { t: 0 }; $('scare').classList.remove('hide'); sfx('scare'); C.shake = .8; }
+}
+function hotelLight() {
+  if (!HT) { if (!sky.visible) sky.visible = true; flash.intensity = 0; return; }
+  sky.visible = false; sun.intensity = 0; if (rainObj) rainObj.visible = false; if (snowObj) snowObj.visible = false;
+  const z = HT.zone, ride = HT.ride && HT.ride.t > 0 && HT.ride.t < HT.ride.dur - 1.8;
+  const col = z === '666' ? 0x030303 : 0x140d08;
+  FOGC.set(col); scene.fog.color.set(col); scene.background = FOGC;
+  if (z === '666') { hemi.intensity = .018; scene.fog.near = 1; scene.fog.far = 17; flash.intensity = 3.4 * (Math.random() < .015 ? .2 : 1); }
+  else { hemi.intensity = ride ? (Math.random() < .2 ? .04 : .3) : .42; scene.fog.near = 6; scene.fog.far = 48; flash.intensity = ride ? 1.2 : 0; }
+}
+function hotelQuest() { return HT.zone === '666' ? '🔦 Etage 666 – finde den anderen Aufzug! Lass die Gestalt nicht aus den Augen.' : '🏚 Altes Hotel – Fahrstuhl hinten in der Lobby'; }
+function hotelInteract(consider) {
+  if (!HT) { if (hotel) consider(hotel.front, 6, '🏚 Altes Hotel betreten', enterHotel); return; }
+  if (HT.ride || HT.caught) return;
+  const cabs = HT.zone === 'lobby' ? [hcabs.lobby] : [hcabs.start, hcabs.exit];
+  if (HT.zone === 'lobby') consider(new T.Vector3(HOTEL_L.x, HOTEL_L.y, HOTEL_L.z + 8.6), 2.6, '🚪 Hotel verlassen', () => leaveHotel(false));
+  for (const c of cabs) {
+    if (hInside(c)) consider(hCenter(c), 3, c.name === 'start' ? '🛗 Knöpfe drücken' : '🛗 Etage wählen', () => hPanel(c));
+    else if (c.tgt === 0 && c.name !== 'start') consider(hFront(c), 2.8, '🛗 Aufzug rufen', () => hCall(c));
+  }
 }
 /* ---------- Badminton-Hallen: gegen Bertholt (Bot) oder andere Spieler ---------- */
 const bmHalls = [];
@@ -3695,7 +4010,7 @@ function updateHUD() {
   let near = null, nd = 1e9; for (const p of places) { const d = Math.hypot(p.x - P.pos.x, p.z - P.pos.z) - p.size; if (d < nd) { nd = d; near = p; } }
   $('loc').textContent = duel ? `Duell: ${duel.e.duelName} ${Math.max(0, Math.ceil(duel.e.hp))}/${duel.e.max} LP` : nd < 40 ? near.name : 'bei ' + near.name;
   $('clock').textContent = `${clockText()} · ${weatherName()} · Lv ${charLevel()} · ${STYLES[S.style].icon} ${STYLES[S.style].name}${P.spCd > 0 ? ' (' + Math.ceil(P.spCd) + ')' : ' ✓'}`;
-  $('quest').textContent = boss ? `⚔ BOSS-KAMPF: ${boss.e ? Math.max(0, Math.ceil(boss.e.hp / boss.e.max * 100)) : 0}%` : `🏅 Medaillons: ${S.destroyed.length}/${etemples.length} · Eigene Tempel: ${S.owned.length}${S.bossWon ? ' · 👑 Boss besiegt' : ''}`;
+  $('quest').textContent = HT ? hotelQuest() : boss ? `⚔ BOSS-KAMPF: ${boss.e ? Math.max(0, Math.ceil(boss.e.hp / boss.e.max * 100)) : 0}%` : `🏅 Medaillons: ${S.destroyed.length}/${etemples.length} · Eigene Tempel: ${S.owned.length}${S.bossWon ? ' · 👑 Boss besiegt' : ''}`;
   const pr = $('prompt');
   const veh = !P.veh && findVehicle();
   let txt = '';
@@ -4367,7 +4682,7 @@ function update(dt) {
   G.time += dt;
   readInput();
   if (!G.ui) {
-    if (pressed.has('view')) { C.mode = C.mode === 'tps' ? 'fps' : 'tps'; msg(C.mode === 'fps' ? 'Ego-Sicht' : 'Sicht von hinten'); }
+    if (pressed.has('view') && !HT) { C.mode = C.mode === 'tps' ? 'fps' : 'tps'; msg(C.mode === 'fps' ? 'Ego-Sicht' : 'Sicht von hinten'); }
     if (pressed.has('map')) openUI('map');
     if (pressed.has('help')) openUI('help');
     if (pressed.has('heroes')) openHeroes();
@@ -4401,7 +4716,7 @@ function update(dt) {
       }
     }
     for (const sp of spinners) sp.mesh.rotation.y += sp.speed * dt;
-    updateEnemies(dt); updateBossState(dt); updateDuel(); updateProjectiles(dt); updateEffects(dt); updateClones(dt); updateNPCs(dt);
+    updateEnemies(dt); updateBossState(dt); hotelTick(dt); updateDuel(); updateProjectiles(dt); updateEffects(dt); updateClones(dt); updateNPCs(dt);
     // Münzen
     let ci = 0; const spin = G.time * 3;
     for (const c of coins) {
@@ -4423,7 +4738,7 @@ function update(dt) {
   particles.update(dt);
   grassTime.value = G.time; updateGrass();
   if (waterMesh.material.normalMap) waterMesh.material.normalMap.offset.set(G.time * .004, G.time * .0025);
-  updateCamera(dt); updateWorldTime(dt); updateLabels(dt); updateOnline(dt);
+  updateCamera(dt); updateWorldTime(dt); hotelLight(); updateLabels(dt); updateOnline(dt);
   updateHUD();
   if ((G.time * 10 | 0) % 2 === 0) drawMini();
 }
@@ -4506,7 +4821,7 @@ function toMenu() {
 }
 function applySave(s) {
   Object.assign(S, { skins: (s.skins || []).concat(s.skins && s.skins.includes(s.char || 0) ? [] : [s.char || 0]), look: s.look || null, style: s.style || 'samurai', sxp: s.sxp || {}, xp: s.xp || 0, vehicles: s.vehicles || [], tune: s.tune || {}, katanas: s.katanas || [], katana: s.katana || null, equip: s.equip || (s.powers || []).slice(0, SLOTS), lvl: s.lvl || {}, yen: s.yen, powers: s.powers || [], planes: s.planes || [], owned: s.owned || [], destroyed: s.destroyed || [], char: s.char || 0, sel: s.sel || 0, kills: s.kills || 0 });
-  S.towers = s.towers || []; S.bossWon = !!s.bossWon;
+  S.towers = s.towers || []; S.bossWon = !!s.bossWon; S.hotelWon = !!s.hotelWon;
   for (const id of S.towers) { const t = towersList.find(t => t.id === id); if (t && !t.owned) ownTower(t, false); }
   for (const id of S.owned) { const p = plots.find(p => p.id === id); if (p && !p.owned) ownPlot(p, false); }
   for (const id of S.destroyed) { const t = etemples.find(t => t.id === id); if (t && t.alive) destroyTemple(t, false); }
@@ -4518,14 +4833,14 @@ function startGame(s) {
   if (s) applySave(s);
   else {
     let k = null; try { k = JSON.parse(sessionStorage.getItem('je.keep')); sessionStorage.removeItem('je.keep'); } catch (e) { }
-    k = k || {}; S.bossWon = !!k.bossWon;
+    k = k || {}; S.bossWon = !!k.bossWon; S.hotelWon = !!k.hotelWon;
     Object.assign(S, { skins: k.skins || (k.char != null ? [k.char] : []), look: k.look || null, style: k.style || 'samurai', sxp: k.sxp || {}, xp: k.xp || 0, vehicles: k.vehicles || [], tune: k.tune || {}, katanas: k.katanas || [], katana: k.katana || null,
       equip: k.equip || (k.powers || []).slice(0, SLOTS), lvl: k.lvl || {}, yen: selChar === 0 ? 800 : 300, powers: k.powers || [], planes: k.planes || [], towers: [], owned: [], destroyed: [], char: selChar, sel: 0, kills: k.kills || 0 });
   }
   spawnPlayerModel();
   if (s && s.pos && Math.abs(s.pos[0]) < HALF && Math.abs(s.pos[2]) < HALF) { P.pos.set(s.pos[0], s.pos[1], s.pos[2]); P.hp = s.hp || 100; if (s.veh) G.pendingVeh = s.veh; }
   else placeAtTemple(temples.find(t => t.place.name === 'Tokio'));
-  spawnParkedPlanes(); buildHarbors(); buildBadmintonHalls(); buildPortal(); buildBossArena();
+  spawnParkedPlanes(); buildHarbors(); buildBadmintonHalls(); buildPortal(); buildBossArena(); if (!hotel) buildHotel();
   if (!S.planes.includes('prop')) S.planes.unshift('prop');
   if (!S.skins.includes(S.char)) S.skins.push(S.char);
   P.maxHp = 100 + (charLevel() - 1) * 6;
@@ -4565,5 +4880,5 @@ async function boot(data) {
 const hot = window.claude?.hot;
 if (hot && hot.ready) hot.ready(d => boot(d)); else boot(null);
 // Test-Hook
-window.__JE = { snapshot, restoreVeh, planeMesh, get BM() { return BM; }, startBM, endBM, bmHalls, openBadminton, bmFinish, hitEnemy, startBoss, usePortal, get boss() { return boss; }, get portal() { return portal; }, ARENA, etemples, hitTemple, harbors, makeShip, summonVehicle, attachKatana, updatePlane, inp, planes, PLANE_INFO, KATA, buildKatana, KAT, towersList, rideLift, buyTower, openLift, placeBy, towerAt, surfaceBelow, GESTURES, buildHumanoid, animH, playerCfg, scene, camera, NET, others, sendEmote, openPhone, doSpecial: () => doSpecial(stats()), summonVehicle, setWeather, get myRide() { return myRide; }, VEH, STYLES, doLogin, buySkin, buyKatana, KATANAS, get vm() { return vmKatana; }, openShop, usePower, POWERS, selectPower, enemyTarget: () => enemies.find(e => !e.dead), arenas, openDuel, startDuel, DUELS, onRoad, get duel() { return duel; }, S, P, C, G, places, etemples, temples, plots, airports, cars, planes, enemies, startGame, spawnPlane, enterVehicle, heightAt };
+window.__JE = { enterHotel, leaveHotel, get HT() { return HT; }, hcabs, hChoose, hPanel, hCall, get hotel() { return hotel; }, get figMesh() { return figMesh; }, hInside, hCenter, hFront, get hMaze() { return hMaze; }, F666, snapshot, restoreVeh, planeMesh, get BM() { return BM; }, startBM, endBM, bmHalls, openBadminton, bmFinish, hitEnemy, startBoss, usePortal, get boss() { return boss; }, get portal() { return portal; }, ARENA, etemples, hitTemple, harbors, makeShip, summonVehicle, attachKatana, updatePlane, inp, planes, PLANE_INFO, KATA, buildKatana, KAT, towersList, rideLift, buyTower, openLift, placeBy, towerAt, surfaceBelow, GESTURES, buildHumanoid, animH, playerCfg, scene, camera, NET, others, sendEmote, openPhone, doSpecial: () => doSpecial(stats()), summonVehicle, setWeather, get myRide() { return myRide; }, VEH, STYLES, doLogin, buySkin, buyKatana, KATANAS, get vm() { return vmKatana; }, openShop, usePower, POWERS, selectPower, enemyTarget: () => enemies.find(e => !e.dead), arenas, openDuel, startDuel, DUELS, onRoad, get duel() { return duel; }, S, P, C, G, places, etemples, temples, plots, airports, cars, planes, enemies, startGame, spawnPlane, enterVehicle, heightAt };
 })();
