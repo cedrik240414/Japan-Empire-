@@ -3344,12 +3344,12 @@ function hFront(cab, d = 1.4) { return new T.Vector3(cab.x + Math.sin(cab.yaw) *
 function hCenter(cab) { return new T.Vector3(cab.x - Math.sin(cab.yaw) * 1.3, cab.y, cab.z - Math.cos(cab.yaw) * 1.3); }
 function buildHotel() {
   // ---- Außen: altes Hotel bei Hakone ----
-  const pl = placeBy['Hakone'] || placeBy['Nikko']; let spot = null;
-  for (let r = pl.size * .6 + 20; r < pl.size + 140 && !spot; r += 6) for (let k = 0; k < 28; k++) {
+  const pl = { x: 789, z: -1450, size: 0 }; let spot = null; // ganz im Norden von Hokkaido (über Asahikawa)
+  for (let r = 0; r < 200 && !spot; r += 6) for (let k = 0; k < 28; k++) {
     const a = k / 28 * TAU + .4, x = pl.x + Math.sin(a) * r, z = pl.z + Math.cos(a) * r, h = heightAt(x, z);
     if (h < .8 || onRoad(x, z) || overlapsCollider(x, z, 15, 15, 2, h)) continue;
     let ok = true; for (const [ox, oz] of [[13, 13], [-13, 13], [13, -13], [-13, -13], [0, 16]]) if (onRoad(x + ox, z + oz) || Math.abs(heightAt(x + ox, z + oz) - h) > 3) ok = false;
-    if (!ok) continue; spot = { x, z, h, yaw: Math.atan2(pl.x - x, pl.z - z) }; break;
+    if (!ok) continue; spot = { x, z, h, yaw: 0 }; break;
   }
   if (!spot) spot = { x: pl.x + 60, z: pl.z + 60, h: heightAt(pl.x + 60, pl.z + 60), yaw: 0 };
   { const { x, z, h, yaw } = spot, b = new PB(), r = mulberry(4040);
