@@ -2207,7 +2207,29 @@ const enemies = [], projectiles = [], effects = [], clones = [];
 let selChar = 0;
 
 function loadSave() { try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); return s && s.v === 1 ? s : null; } catch (e) { return null; } }
-function snapshot() { return { v: 1, towers: S.towers, skins: S.skins, look: S.look, style: S.style, sxp: S.sxp, xp: S.xp, vehicles: S.vehicles, tune: S.tune, clock: G.clock, katanas: S.katanas, katana: S.katana, yen: S.yen, powers: S.powers, equip: S.equip, lvl: S.lvl, planes: S.planes, owned: S.owned, destroyed: S.destroyed, char: S.char, sel: S.sel, kills: S.kills, pos: [P.pos.x, P.pos.y, P.pos.z], hp: P.hp, bossWon: !!S.bossWon, saved: Date.now() }; }
+function snapshot() { return { v: 1, towers: S.towers, skins: S.skins, look: S.look, style: S.style, sxp: S.sxp, xp: S.xp, vehicles: S.vehicles, tune: S.tune, clock: G.clock, katanas: S.katanas, katana: S.katana, yen: S.yen, powers: S.powers, equip: S.equip, lvl: S.lvl, planes: S.planes, owned: S.owned, destroyed: S.destroyed, char: S.char, sel: S.sel, kills: S.kills, pos: [P.pos.x, P.pos.y, P.pos.z], hp: P.hp, bossWon: !!S.bossWon, veh: vehSnap(), saved: Date.now() }; }
+// Fahrzeug, in dem man sitzt, mitspeichern (damit es nach einem Update / Weiterspielen noch da ist)
+function vehSnap() {
+  const v = P.veh; if (!v || BM) return null;
+  let col = null; try { const m0 = v.mesh.children.find(c => c.isMesh && c.material && c.material.color); if (m0) col = '#' + m0.material.color.getHexString(); } catch (e) { }
+  return { type: v.type, kind: v.kind, p: [v.pos.x, v.pos.y, v.pos.z], yaw: v.yaw || 0, pitch: v.pitch || 0, speed: v.speed || 0, thr: v.throttle || 0, col, own: !!v.own };
+}
+function restoreVeh(d) {
+  try {
+    let v;
+    if (d.type === 'plane' && PLANE_INFO[d.kind]) {
+      const m = planeMesh(d.kind); scene.add(m);
+      v = { type: 'plane', kind: d.kind, mesh: m, prop: m.userData.prop, pos: new T.Vector3(d.p[0], d.p[1], d.p[2]), yaw: d.yaw, pitch: d.pitch, roll: 0, speed: d.speed, throttle: d.thr };
+      planes.push(v);
+    } else if (d.type === 'car' && CAR_KINDS[d.kind]) {
+      const tn = S.tune[d.kind] || {}, m = makeCar(d.kind, (d.own && tn.color) || d.col || (VEH[d.kind] && VEH[d.kind].col) || '#c62f2f');
+      v = { kind: d.kind, mesh: m, ai: false, parked: false, own: d.own, pos: new T.Vector3(d.p[0], d.p[1], d.p[2]), yaw: d.yaw, pitch: 0, roll: 0, type: 'car', speed: d.speed };
+      cars.push(v); if (d.own) myRide = v;
+    } else return;
+    v.mesh.position.copy(v.pos); v.mesh.rotation.set(-(v.pitch || 0), v.yaw, 0);
+    P.pos.copy(v.pos); enterVehicle(v); P.board = null; P.alight = null; v.speed = d.speed;
+  } catch (e) { }
+}
 function save() { if (G.state !== 'play') return; const d = JSON.stringify(snapshot()); try { localStorage.setItem(SAVE_KEY, d); } catch (e) { } cloudSave(d); }
 /* ---------- Cloud-Spielstand (Online-Datenbank) ---------- */
 let cloudT = 0;
@@ -4501,7 +4523,7 @@ function startGame(s) {
       equip: k.equip || (k.powers || []).slice(0, SLOTS), lvl: k.lvl || {}, yen: selChar === 0 ? 800 : 300, powers: k.powers || [], planes: k.planes || [], towers: [], owned: [], destroyed: [], char: selChar, sel: 0, kills: k.kills || 0 });
   }
   spawnPlayerModel();
-  if (s && s.pos && Math.abs(s.pos[0]) < HALF && Math.abs(s.pos[2]) < HALF) { P.pos.set(s.pos[0], s.pos[1], s.pos[2]); P.hp = s.hp || 100; }
+  if (s && s.pos && Math.abs(s.pos[0]) < HALF && Math.abs(s.pos[2]) < HALF) { P.pos.set(s.pos[0], s.pos[1], s.pos[2]); P.hp = s.hp || 100; if (s.veh) G.pendingVeh = s.veh; }
   else placeAtTemple(temples.find(t => t.place.name === 'Tokio'));
   spawnParkedPlanes(); buildHarbors(); buildBadmintonHalls(); buildPortal(); buildBossArena();
   if (!S.planes.includes('prop')) S.planes.unshift('prop');
@@ -4510,6 +4532,7 @@ function startGame(s) {
   if (s && s.clock != null) G.clock = s.clock;
   $('menu').classList.add('hide'); $('hud').classList.remove('hide'); if (isTouch) $('touch').classList.remove('hide');
   G.state = 'play'; renderHotbar(); audio();
+  if (G.pendingVeh) { const d = G.pendingVeh; G.pendingVeh = null; restoreVeh(d); }
   if (!s) { openUI('help'); msg('Willkommen in Japan, ' + CHARS[S.char].name + '!', true); }
   else msg('Willkommen zurück, ' + CHARS[S.char].name + '!', true);
   save();
@@ -4542,5 +4565,5 @@ async function boot(data) {
 const hot = window.claude?.hot;
 if (hot && hot.ready) hot.ready(d => boot(d)); else boot(null);
 // Test-Hook
-window.__JE = { planeMesh, get BM() { return BM; }, startBM, endBM, bmHalls, openBadminton, bmFinish, hitEnemy, startBoss, usePortal, get boss() { return boss; }, get portal() { return portal; }, ARENA, etemples, hitTemple, harbors, makeShip, summonVehicle, attachKatana, updatePlane, inp, planes, PLANE_INFO, KATA, buildKatana, KAT, towersList, rideLift, buyTower, openLift, placeBy, towerAt, surfaceBelow, GESTURES, buildHumanoid, animH, playerCfg, scene, camera, NET, others, sendEmote, openPhone, doSpecial: () => doSpecial(stats()), summonVehicle, setWeather, get myRide() { return myRide; }, VEH, STYLES, doLogin, buySkin, buyKatana, KATANAS, get vm() { return vmKatana; }, openShop, usePower, POWERS, selectPower, enemyTarget: () => enemies.find(e => !e.dead), arenas, openDuel, startDuel, DUELS, onRoad, get duel() { return duel; }, S, P, C, G, places, etemples, temples, plots, airports, cars, planes, enemies, startGame, spawnPlane, enterVehicle, heightAt };
+window.__JE = { snapshot, restoreVeh, planeMesh, get BM() { return BM; }, startBM, endBM, bmHalls, openBadminton, bmFinish, hitEnemy, startBoss, usePortal, get boss() { return boss; }, get portal() { return portal; }, ARENA, etemples, hitTemple, harbors, makeShip, summonVehicle, attachKatana, updatePlane, inp, planes, PLANE_INFO, KATA, buildKatana, KAT, towersList, rideLift, buyTower, openLift, placeBy, towerAt, surfaceBelow, GESTURES, buildHumanoid, animH, playerCfg, scene, camera, NET, others, sendEmote, openPhone, doSpecial: () => doSpecial(stats()), summonVehicle, setWeather, get myRide() { return myRide; }, VEH, STYLES, doLogin, buySkin, buyKatana, KATANAS, get vm() { return vmKatana; }, openShop, usePower, POWERS, selectPower, enemyTarget: () => enemies.find(e => !e.dead), arenas, openDuel, startDuel, DUELS, onRoad, get duel() { return duel; }, S, P, C, G, places, etemples, temples, plots, airports, cars, planes, enemies, startGame, spawnPlane, enterVehicle, heightAt };
 })();
