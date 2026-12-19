@@ -3723,8 +3723,21 @@ function boardPlane(v) {
   const door = planeLocal(v, lx - 1.1, 0, lz, new T.Vector3()); door.y = Math.max(groundAt(door.x, door.z), gnd);
   const step = planeLocal(v, lx, 0, lz, new T.Vector3()); step.y = v.pos.y + ly - (v.kind === 'fighter' ? .1 : .55);
   const seat = planeLocal(v, lx + 1.05, ly - .45, lz, new T.Vector3());
-  const jet = v.kind === 'fighter', walk = Math.min(1.4, P.pos.distanceTo(door) / 3.4);
-  P.pboard = { v, t: 0, from: P.pos.clone(), door, step, seat, jet, walk, climb: jet ? 2.4 : 1.6 };
+  const jet = v.kind === 'fighter';
+  let ladder = null;
+  if (jet) { // Kampfjet: Leiter an die Cockpitkante stellen, Füße auf den Sprossen
+    const top = v.pos.y + .62, len = Math.hypot(.75, top - gnd), b = new PB();
+    for (const sz of [-.22, .22]) b.box('#e0b020', 0, len / 2, sz, .05, len, .05);
+    for (let y = .3; y < len - .1; y += .32) b.box('#e0b020', 0, y, 0, .05, .04, .44);
+    b.box('#e0b020', .1, len, 0, .25, .06, .5);
+    ladder = new T.Group(); const lm = b.mesh(); lm.rotation.z = -Math.atan2(.75, top - gnd); ladder.add(lm);
+    planeLocal(v, -1.95, 0, 2.6, ladder.position); ladder.position.y = gnd; ladder.rotation.y = v.yaw; scene.add(ladder);
+    planeLocal(v, -2.35, 0, 2.6, door); door.y = Math.max(groundAt(door.x, door.z), gnd);
+    planeLocal(v, -1.55, 0, 2.6, step); step.y = top - .25;
+    planeLocal(v, 0, .08 - PLANE_INFO.fighter.gear + 1.2 - 1.2, 2.3, seat); seat.y = v.pos.y + .05;
+  }
+  const walk = Math.min(1.4, P.pos.distanceTo(door) / 3.4);
+  P.pboard = { v, t: 0, from: P.pos.clone(), door, step, seat, jet, walk, climb: jet ? 2.6 : 1.6, ladder };
   P.vel.set(0, 0, 0); v.speed = 0;
   if (C.mode === 'fps') { P.pboard.fps = true; C.mode = 'tps'; }
 }
@@ -3766,7 +3779,7 @@ function pboardUpdate(dt) {
         h.sL.rotation.x = h.sR.rotation.x = lerp(-.6, -.9, a); h.eL.rotation.x = h.eR.rotation.x = lerp(-.2, -.9, a); h.sL.rotation.z = h.sR.rotation.z = 0;
       }
     }
-    if (u >= 1) { P.pboard = null; h.hR.rotation.z = 0; h.body.position.y = .93; h.body.rotation.x = 0; if (b.fps) C.mode = 'fps'; P.pos.copy(v.pos); enterVehicle(v); return true; }
+    if (u >= 1) { if (b.ladder) scene.remove(b.ladder); P.pboard = null; h.hR.rotation.z = 0; h.body.position.y = .93; h.body.rotation.x = 0; if (b.fps) C.mode = 'fps'; P.pos.copy(v.pos); enterVehicle(v); return true; }
   }
   P.pos.copy(pos); P.face = face; P.vel.set(0, 0, 0);
   h.root.position.copy(pos); h.root.rotation.set(0, face, 0);
