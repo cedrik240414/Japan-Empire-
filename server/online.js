@@ -55,6 +55,13 @@ export class Room {
           this.bc({ t: 's', id, s: me.state }, id);
         } else if (m.t === 'cfg') { me.cfg = cleanCfg(m.cfg); this.bc({ t: 'cfg', id, cfg: me.cfg }, id); }
         else if (m.t === 'e' && Number.isInteger(m.e) && m.e >= 0 && m.e < 12) { const now = Date.now(); if (now - me.le < 1500) return; me.le = now; this.bc({ t: 'e', id, e: m.e }, id); }
+        else if (m.t === 'bm' && Number.isInteger(m.to) && m.d && typeof m.d === 'object') {
+          // Badminton-Duell: nur Zahlen und feste Befehle an genau einen Mitspieler weiterleiten
+          const now = Date.now(); if (now - (me.bmT || 0) < 1000) { if ((me.bmN = (me.bmN || 0) + 1) > 30) return; } else { me.bmT = now; me.bmN = 0; }
+          const tg = this.socks.get(m.to); if (!tg || !['inv', 'acc', 'no', 'hit', 'st', 'pt', 'end'].includes(m.d.k)) return;
+          const d = { k: m.d.k }; for (const key of ['x', 'y', 'vx', 'vy', 'hold', 'side', 'slot', 'a', 'b', 'srv', 'win']) { const v = m.d[key]; if (typeof v === 'number' && isFinite(v)) d[key] = Math.round(v * 1000) / 1000; }
+          try { tg.ws.send(JSON.stringify({ t: 'bm', from: id, name, d })); } catch (e) { }
+        }
         else if (m.t === 'adm' && me.admin && ADM_ACTS.includes(m.a)) {
           // Admin-Befehl an einen Spieler oder an alle
           const targets = m.to === 'all' ? [...this.socks.values()].filter(p => p.id !== id) : [this.socks.get(m.to)].filter(Boolean);

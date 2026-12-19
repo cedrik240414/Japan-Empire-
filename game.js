@@ -1722,6 +1722,7 @@ function animH(h, dt, st) {
     const pose = { shL, shR, szL, szR, elL, elR, spX, spY, headX };
     if (gesturePose(st.gest.g, st.gest.t, pose)) ({ shL, shR, szL, szR, elL, elR, spX, spY, headX } = pose);
   } else if (st.cast > 0) { const pp = Math.sin(clamp(st.cast, 0, 1) * Math.PI); shL = lerp(shL, -1.5, pp); shR = lerp(shR, -1.5, pp); elL = lerp(elL, -.1, pp); elR = lerp(elR, -.1, pp); szL = lerp(szL, -.1, pp); szR = lerp(szR, .1, pp); }
+  if (st.pushup !== undefined) { const u = clamp(st.pushup, -.4, 1), ua = Math.max(0, u); bodyX = 1.45; bodyY = .2 + u * .2; shL = shR = -1.5 - (1 - ua) * .35; szL = .22; szR = -.22; elL = elR = -(1 - ua) * 1.5; thL = thR = -.05; knL = knR = .02; headX = -.75; spX = 0; spY = 0; }
   if (st.dead) { bodyX = -1.45; bodyY = .25; }
   _lr(h.hL, 'x', thL, k); _lr(h.hR, 'x', thR, k); _lr(h.kL, 'x', knL, k); _lr(h.kR, 'x', knR, k);
   _lr(h.sL, 'x', shL, k); _lr(h.sR, 'x', shR, k); _lr(h.sL, 'z', szL, k); _lr(h.sR, 'z', szR, k);
@@ -1906,49 +1907,130 @@ const PLANE_INFO = {
   airliner: { name: 'Jumbojet', max: 100, acc: 4, stall: 36, turn: .45, gear: 2.7, price: 12000, desc: 'Riesiges Passagierflugzeug mit vier Triebwerken.', color: '#1f4e9c' },
   fighter: { name: 'Kampfjet', max: 125, acc: 11, stall: 32, turn: 1.25, gear: 1.2, price: 6000, desc: 'Extrem schnell, feuert Raketen (Linksklick / Schlag).', color: '#5c6670' },
 };
-const planeGeoCache = {};
+// Realistischere Flugzeuge: runder Rumpf (Lathe), gepfeilte Flügel, Triebwerke, Cockpitglas, Fenster, Fahrwerk, Positionslichter
+const PLANE_MATS = {};
+function pmat(c, o = {}) { const k = c + JSON.stringify(o); return PLANE_MATS[k] || (PLANE_MATS[k] = new T.MeshStandardMaterial(Object.assign({ color: c, roughness: .35, metalness: .35, side: T.DoubleSide }, o))); }
+function fuselageGeo(len, r, nose, tail, tailR = .12, seg = 20) {
+  const z0 = -len / 2, z1 = len / 2, pts = [];
+  pts.push(new T.Vector2(tailR * .4, z0));
+  for (let i = 0; i <= 6; i++) { const t = i / 6; pts.push(new T.Vector2(tailR + (r - tailR) * Math.sin(t * Math.PI / 2), z0 + t * tail)); }
+  for (let i = 0; i <= 8; i++) { const t = i / 8; pts.push(new T.Vector2(r * Math.cos(t * Math.PI / 2) ** .7 + .001, z1 - nose + t * nose)); }
+  const g = new T.LatheGeometry(pts, seg); g.rotateX(Math.PI / 2); return g;
+}
+function wingGeo(span, rc, tc, sweep, th = .12) {
+  // halber Flügel, Wurzel bei x = 0, Spitze bei x = span; Vorderkante zeigt nach +z
+  const s = new T.Shape(); s.moveTo(0, rc / 2); s.lineTo(span, rc / 2 - sweep); s.lineTo(span, rc / 2 - sweep - tc); s.lineTo(0, -rc / 2); s.closePath();
+  const g = new T.ExtrudeGeometry(s, { depth: th, bevelEnabled: true, bevelThickness: th * .4, bevelSize: th * .35, bevelSegments: 2 });
+  g.translate(0, 0, -th / 2); g.rotateX(-Math.PI / 2); g.computeVertexNormals(); return g; // Form-y wird zu -z … daher Vorderkante nach -z: unten korrigiert
+}
+function finGeo(h, rc, tc, sweep, th = .1) {
+  const s = new T.Shape(); s.moveTo(-rc / 2, 0); s.lineTo(rc / 2, 0); s.lineTo(rc / 2 - sweep + tc - tc, h); s.lineTo(rc / 2 - sweep - tc, h); s.closePath();
+  const g = new T.ExtrudeGeometry(s, { depth: th, bevelEnabled: true, bevelThickness: th * .3, bevelSize: th * .3, bevelSegments: 1 });
+  g.translate(0, 0, -th / 2); g.rotateY(-Math.PI / 2); g.computeVertexNormals(); return g; // Form-x wird zu +z
+}
 function planeMesh(kind) {
-  if (!planeGeoCache[kind]) {
-    const b = new PB(), p = new PB(), info = PLANE_INFO[kind], A = info.color, Wt = '#f4f4f4', G = '#1d3557', D = '#222';
-    if (kind === 'prop') {
-      b.cyl(Wt, 0, 0, 0, .65, 7, Math.PI / 2).sph(Wt, 0, 0, 3.5, .65, .65, .9).add(GEO.cone, Wt, 0, .05, -4.6, .5, 2.2, .5, -Math.PI / 2);
-      b.box(A, 0, -.1, .6, 11, .14, 1.7).box(A, 0, 1, -4.8, .12, 1.6, 1.1).box(A, 0, .1, -4.8, 3.8, .1, .9).box(G, 0, .55, 1.2, .9, .45, 1.4).box(A, 0, 0, 0, 1.34, .2, 6.6);
-      for (const s of [1, -1]) b.cyl(D, 1.2 * s, -.95, 1, .25, .2, 0, 0, Math.PI / 2).box('#999', 1.2 * s, -.55, 1, .08, .6, .08);
-      b.cyl(D, 0, -.5, -3.6, .14, .14, 0, 0, Math.PI / 2);
-      p.box('#333', 0, 0, 0, .18, 3, .1).sph('#d4a017', 0, 0, .05, .25);
-    } else if (kind === 'jet') {
-      b.cyl(Wt, 0, 0, 0, .9, 12, Math.PI / 2).sph(Wt, 0, 0, 6, .9, .9, 1.6).add(GEO.cone, Wt, 0, .2, -7.4, .85, 3, .85, -Math.PI / 2);
-      for (const s of [1, -1]) { b.box(Wt, 3.6 * s, -.3, -.5, 7, .18, 2.4, .45 * s); b.cyl('#cfd5db', 2.6 * s, -.8, .6, .45, 2.4, Math.PI / 2); b.box(A, 1.6 * s, .2, -7.2, 3, .12, 1.2, .35 * s); b.cyl(D, 1.1 * s, -1.0, .4, .3, .25, 0, 0, Math.PI / 2); }
-      b.box(A, 0, 1.4, -7.1, .14, 2.6, 1.8, 0, -.4).box(A, 0, 0, 0, 1.84, .25, 11).box(G, 0, .45, 5.9, 1.1, .35, .8).cyl(D, 0, -1.0, 4.5, .3, .25, 0, 0, Math.PI / 2);
-      for (let i = -4; i <= 4; i++) for (const s of [1, -1]) b.box(G, .89 * s, .3, i * 1.05, .04, .26, .35);
-    } else if (kind === 'stunt') {
-      b.cyl(A, 0, 0, 0, .6, 5.6, Math.PI / 2).sph(A, 0, 0, 2.8, .62, .62, .8).add(GEO.cone, A, 0, .05, -3.8, .45, 1.8, .45, -Math.PI / 2);
-      b.box(Wt, 0, -.25, .8, 9, .12, 1.4).box(Wt, 0, 1.25, .9, 9.4, .12, 1.4);
-      for (const s of [1, -1]) { b.box('#5a3a22', 3.2 * s, .5, .85, .06, 1.5, .06).box('#5a3a22', 1.0 * s, .5, .85, .06, 1.5, .06); b.cyl(D, .9 * s, -.95, 1, .25, .18, 0, 0, Math.PI / 2).box('#999', .9 * s, -.55, 1, .06, .6, .06); }
-      b.box('#c62f2f', 0, .9, -3.9, .1, 1.3, .9).box('#c62f2f', 0, .1, -3.9, 3, .08, .8).box(G, 0, .55, -.2, .7, .3, .6);
-      p.box('#333', 0, 0, 0, .15, 2.4, .08).sph('#c62f2f', 0, 0, .05, .2);
-    } else if (kind === 'airliner') {
-      b.cyl(Wt, 0, .5, 0, 1.7, 26, Math.PI / 2).sph(Wt, 0, .5, 13, 1.7, 1.7, 2.6).add(GEO.cone, Wt, 0, .9, -15.5, 1.6, 5, 1.2, -Math.PI / 2).sph(Wt, 0, 1.7, 9, 1.1, .9, 4);
-      for (const s of [1, -1]) { b.box(Wt, 8 * s, -.2, -1, 15, .3, 4, .12 * s, -.45 * s); for (const k of [5, 10]) b.cyl('#cfd5db', k * s, -1.0, .5 - k * .25, .75, 3.2, Math.PI / 2); b.box(Wt, 3.6 * s, 1.2, -15, 6, .2, 2.2, 0, -.4 * s); b.cyl(D, 2.2 * s, -1.6, 0, .55, .5, 0, 0, Math.PI / 2); }
-      b.box(A, 0, 4, -15.2, .3, 5.4, 3.4, 0, -.5).box(A, 0, -.2, 0, 3.44, .5, 24).box(G, 0, 1.4, 12.6, 1.6, .5, 1).cyl(D, 0, -1.6, 10, .5, .45, 0, 0, Math.PI / 2);
-      for (let i = -10; i <= 9; i++) for (const s of [1, -1]) b.box(G, 1.69 * s, 1.0, i * 1.1, .05, .35, .45);
-    } else if (kind === 'heli') {
-      b.sph(A, 0, 0, 0, 1.3, 1.2, 2).sph(G, 0, .25, 1.2, 1.05, .85, 1.0).cyl(A, 0, .3, -3.8, .25, 5, Math.PI / 2).box(A, 0, .9, -6.2, .12, 1.6, .9).box(A, 0, .3, -6, 1.6, .08, .5);
-      for (const s of [1, -1]) { b.box(D, .85 * s, -1.4, 0, .1, .1, 3.4); b.box('#888', .8 * s, -1.0, .8, .06, .8, .06).box('#888', .8 * s, -1.0, -.8, .06, .8, .06); }
-      b.cyl('#666', 0, 1.35, 0, .2, .6);
-      p.box('#333', 0, 0, 0, 11, .06, .35).box('#333', 0, 0, 0, .35, .06, 11);
-    } else {
-      b.cyl(A, 0, 0, 0, .8, 11, Math.PI / 2).add(GEO.cone, A, 0, 0, 7.2, .8, 3.4, .8, Math.PI / 2).box(G, 0, .6, 3.4, .7, .55, 2.2);
-      for (const s of [1, -1]) { b.box(A, 3.2 * s, -.1, -1.6, 5, .15, 3.6, .25 * s); b.box(A, .9 * s, 1.3, -4.6, .12, 2.2, 1.6, 0, -.35, -.3 * s); b.box(A, 2.0 * s, 0, -5, 2.6, .1, 1.3, .3 * s); b.cyl(D, 1.2 * s, -1.0, -.6, .26, .22, 0, 0, Math.PI / 2); }
-      b.cyl('#ff7a1a', 0, 0, -5.6, .6, .2, Math.PI / 2).cyl(D, 0, -1.0, 3.4, .22, .2, 0, 0, Math.PI / 2);
-      b.box('#c62f2f', 0, .3, 5.5, .05, .4, .6);
-    }
-    planeGeoCache[kind] = { b: b.geo(), p: p.parts.length ? p.geo() : null };
+  const info = PLANE_INFO[kind], A = info.color, grp = new T.Group(); grp.rotation.order = 'YXZ';
+  const WHITE = pmat('#f2f4f6'), ACC = pmat(A), DARK = pmat('#23262b', { roughness: .6 }), METAL = pmat('#b9c0c8', { metalness: .8, roughness: .25 });
+  const GLASS = pmat('#16222e', { metalness: .9, roughness: .08, transparent: true, opacity: .88 }), TIRE = pmat('#151515', { roughness: .9, metalness: 0 });
+  const add = (geo, mat, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) => { const m = new T.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); m.scale.set(sx, sy, sz); m.castShadow = true; grp.add(m); return m; };
+  const wing = (span, rc, tc, sweep, th, mat, x, y, z, dih = 0) => { for (const s of [1, -1]) { const g = wingGeo(span, rc, tc, sweep, th); g.scale(1, 1, -1); const m = add(g, mat, x * s, y, z, 0, 0, dih * s); m.scale.x = s; } };
+  const fin = (h, rc, tc, sweep, th, mat, x, y, z, rz = 0) => add(finGeo(h, rc, tc, sweep, th), mat, x, y, z, 0, 0, rz);
+  const wheel = (x, y, z, r = .25, w = .16) => { add(new T.CylinderGeometry(r, r, w, 14), TIRE, x, y, z, 0, 0, Math.PI / 2); add(new T.CylinderGeometry(r * .45, r * .45, w + .02, 10), METAL, x, y, z, 0, 0, Math.PI / 2); };
+  const strut = (x, y0, y1, z, r = .05) => add(new T.CylinderGeometry(r, r, Math.abs(y1 - y0), 6), METAL, x, (y0 + y1) / 2, z);
+  const light = (c, x, y, z) => add(new T.SphereGeometry(.09, 8, 6), new T.MeshBasicMaterial({ color: c }), x, y, z);
+  const windows = (n, z0, dz, y, xr, w = .22, h = .28) => { const g = new T.BoxGeometry(.04, h, w); for (let i = 0; i < n; i++) for (const s of [1, -1]) add(g, GLASS, xr * s, y, z0 + i * dz); };
+  let prop = null;
+  if (kind === 'prop') {
+    // Hochdecker wie eine kleine Reisemaschine
+    add(fuselageGeo(7.8, .66, 1.1, 4.2, .14), WHITE, 0, 0, -.4, 0, 0, 0, 1, 1.12, 1);
+    add(new T.CylinderGeometry(.6, .66, .9, 20), ACC, 0, 0, 3.05, Math.PI / 2);
+    add(new T.ConeGeometry(.24, .55, 14), METAL, 0, 0, 3.75, Math.PI / 2);
+    add(new T.BoxGeometry(1.36, .08, 5.6), ACC, 0, -.12, -.6);
+    add(new T.SphereGeometry(.62, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), GLASS, 0, .38, 1.55, -.25, 0, 0, 1.02, .7, 1.4);
+    windows(2, -.1, .9, .42, .62, .65, .36);
+    wing(5.4, 1.6, 1.15, .15, .14, ACC, .2, .86, .9, .03);
+    add(new T.BoxGeometry(.7, .16, 1.55), WHITE, 0, .86, .9);
+    for (const s of [1, -1]) { const st = add(new T.CylinderGeometry(.04, .04, 2.4, 6), METAL, 1.25 * s, .1, .9, 0, 0, -1.08 * s); }
+    fin(1.5, 1.3, .7, .8, .1, ACC, 0, .3, -4.0);
+    wing(1.7, .95, .6, .25, .08, WHITE, 0, .2, -4.1);
+    for (const s of [1, -1]) { strut(1.0 * s, -.35, -.85, 1.0); wheel(1.0 * s, -.9, 1.0); add(new T.SphereGeometry(.3, 12, 8), ACC, 1.0 * s, -.82, 1.0, 0, 0, 0, .55, .7, 1.2); }
+    strut(0, -.4, -.8, 2.9); wheel(0, -.9, 2.9, .22, .12);
+    light('#ff2a2a', -5.65, .88, .9); light('#2aff4a', 5.65, .88, .9); light('#ffffff', 0, 1.82, -4.55);
+    const pg = new T.Group(); pg.add(new T.Mesh(new T.BoxGeometry(.14, 3.0, .07), DARK)); pg.children[0].rotation.y = .3; pg.position.set(0, 0, 4.05); grp.add(pg); prop = pg;
+  } else if (kind === 'jet') {
+    // Privatjet mit Heck-Triebwerken und T-Leitwerk
+    add(fuselageGeo(13, .95, 2.6, 4.2, .25), WHITE, 0, 0, 0);
+    add(new T.SphereGeometry(.92, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2.4), GLASS, 0, .15, 4.6, -.55, 0, 0, .95, .55, .9);
+    add(new T.BoxGeometry(.06, .22, 9), ACC, .9, .05, -.3); add(new T.BoxGeometry(.06, .22, 9), ACC, -.9, .05, -.3);
+    windows(7, -2.4, .85, .38, .9, .3, .3);
+    wing(5.4, 2.6, 1.0, 1.7, .16, WHITE, .5, -.45, .2, .08);
+    for (const s of [1, -1]) { fin(.8, .7, .35, .4, .06, ACC, 5.9 * s, -.0, -1.2, -.15 * s); }
+    for (const s of [1, -1]) { add(new T.CylinderGeometry(.48, .42, 2.6, 16), METAL, 1.45 * s, .45, -3.5, Math.PI / 2); add(new T.CylinderGeometry(.38, .38, .05, 16), DARK, 1.45 * s, .45, -2.2, Math.PI / 2); add(new T.BoxGeometry(.7, .18, .9), WHITE, 1.0 * s, .45, -3.5); }
+    fin(2.6, 2.3, 1.1, 1.6, .14, ACC, 0, .55, -5.3);
+    wing(2.2, 1.1, .6, .5, .09, ACC, 0, 3.05, -6.5);
+    for (const s of [1, -1]) { strut(1.5 * s, -.6, -1.05, -.2); wheel(1.5 * s, -1.05, -.2, .3, .2); }
+    strut(0, -.7, -1.05, 4.4); wheel(0, -1.05, 4.4, .25, .16);
+    light('#ff2a2a', -5.95, -.2, -.6); light('#2aff4a', 5.95, -.2, -.6); light('#ffffff', 0, 3.1, -7.1);
+  } else if (kind === 'fighter') {
+    // Kampfjet: spitze Nase, Deltaflügel, zwei schräge Seitenleitwerke, Lufteinlässe, Nachbrenner
+    const GR = pmat('#6b747d', { metalness: .5, roughness: .45 }), GR2 = pmat('#58616a', { metalness: .5, roughness: .45 });
+    add(fuselageGeo(12.5, .82, 4.4, 2.6, .55), GR, 0, 0, 0, 0, 0, 0, 1.15, .9, 1);
+    add(new T.SphereGeometry(.55, 16, 10), GLASS, 0, .58, 2.6, 0, 0, 0, .8, .7, 2.4);
+    for (const s of [1, -1]) { add(new T.BoxGeometry(.6, .8, 3.4), GR2, .95 * s, -.15, .2); add(new T.BoxGeometry(.5, .66, .08), DARK, .95 * s, -.15, 1.92); }
+    wing(4.4, 5.2, 1.1, 3.6, .12, GR, .7, -.15, -.6);
+    wing(1.9, 1.8, .8, 1.0, .08, GR2, .6, -.1, -5.3);
+    for (const s of [1, -1]) fin(2.0, 2.2, .9, 1.4, .08, GR, .7 * s, .4, -4.3, -.35 * s);
+    add(new T.CylinderGeometry(.55, .6, .9, 16), DARK, 0, 0, -6.4, Math.PI / 2);
+    add(new T.CylinderGeometry(.45, .45, .05, 16), new T.MeshBasicMaterial({ color: '#ff8a2a' }), 0, 0, -6.86, Math.PI / 2);
+    for (const s of [1, -1]) { add(new T.CylinderGeometry(.11, .11, 2.4, 8), WHITE, 3.0 * s, -.45, -.2, Math.PI / 2); add(new T.ConeGeometry(.11, .4, 8), pmat('#c62f2f'), 3.0 * s, -.45, 1.2, Math.PI / 2); }
+    add(new T.ConeGeometry(.12, .6, 8), DARK, 0, 0, 6.5, Math.PI / 2);
+    for (const s of [1, -1]) { strut(1.2 * s, -.5, -.95, -.8); wheel(1.2 * s, -.98, -.8, .24, .16); }
+    strut(0, -.5, -.95, 3.6); wheel(0, -.98, 3.6, .2, .12);
+    light('#ff2a2a', -5.05, -.15, -3.4); light('#2aff4a', 5.05, -.15, -3.4);
+  } else if (kind === 'airliner') {
+    // Großes Passagierflugzeug: vier Triebwerke, gepfeilte Flügel, Fensterreihen, Buckel vorne
+    add(fuselageGeo(28, 1.8, 4.4, 8, .35, 24), WHITE, 0, .5, 0);
+    add(new T.SphereGeometry(1.3, 16, 10), WHITE, 0, 1.55, 8.2, 0, 0, 0, 1, .75, 4.2);
+    add(new T.BoxGeometry(.1, .45, 20), ACC, 1.79, .15, -1.0); add(new T.BoxGeometry(.1, .45, 20), ACC, -1.79, .15, -1.0);
+    add(new T.BoxGeometry(3.3, .5, 20), ACC, 0, -1.1, -1.0, 0, 0, 0, .9, 1, 1);
+    windows(24, -11, .9, 1.05, 1.72, .3, .36); windows(6, 6.5, .9, 2.35, 1.08, .3, .3);
+    add(new T.SphereGeometry(1.1, 16, 8, 0, Math.PI * 2, 0, Math.PI / 3), GLASS, 0, 1.25, 12.2, -1.2, 0, 0, 1, .7, .6);
+    wing(14, 6.2, 1.6, 7.5, .3, WHITE, 1.2, -.55, 2.2, .09);
+    for (const s of [1, -1]) { fin(1.3, 1.4, .6, .6, .08, ACC, 15.0 * s, .7, -5.2, -.25 * s); for (const k of [5.2, 9.8]) { const zz = 1.8 - k * .52; add(new T.CylinderGeometry(.82, .7, 3.6, 18), METAL, k * s, -1.25 + k * .09 * .6, zz, Math.PI / 2); add(new T.CylinderGeometry(.66, .66, .06, 16), DARK, k * s, -1.25 + k * .09 * .6, zz + 1.82, Math.PI / 2); add(new T.BoxGeometry(.25, .7, 2), WHITE, k * s, -.65 + k * .05, zz - .3); } }
+    fin(6.2, 6.4, 2.6, 4.8, .3, ACC, 0, 1.6, -11.0);
+    wing(6.2, 3.6, 1.4, 2.8, .2, WHITE, .5, 1.0, -12.2, .1);
+    for (const s of [1, -1]) for (const z of [0, -1.4]) { strut(2.4 * s, -1.0, -2.2, z, .12); wheel(2.2 * s, -2.2, z, .5, .3); wheel(2.65 * s, -2.2, z, .5, .3); }
+    strut(0, -1.1, -2.2, 10.5, .1); wheel(0, -2.25, 10.5, .45, .3);
+    light('#ff2a2a', -15.3, .9, -5.4); light('#2aff4a', 15.3, .9, -5.4); light('#ffffff', 0, -.2, -14.3); light('#ff2a2a', 0, 7.8, -12.8);
+  } else if (kind === 'stunt') {
+    // Doppeldecker mit Sternmotor und Radverkleidungen
+    add(fuselageGeo(6.2, .66, .8, 3.4, .14), ACC, 0, 0, -.3, 0, 0, 0, 1, 1.05, 1);
+    add(new T.CylinderGeometry(.72, .72, .55, 20), DARK, 0, 0, 2.6, Math.PI / 2);
+    add(new T.ConeGeometry(.22, .5, 14), pmat('#c62f2f'), 0, 0, 3.05, Math.PI / 2);
+    for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2; add(new T.CylinderGeometry(.09, .09, .3, 6), METAL, Math.sin(a) * .58, Math.cos(a) * .58, 2.55, Math.PI / 2); }
+    add(new T.SphereGeometry(.42, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), GLASS, 0, .48, .55, -.3, 0, 0, .9, .6, 1);
+    wing(4.4, 1.45, 1.1, .1, .1, WHITE, .3, -.3, .9, .06);
+    wing(4.7, 1.45, 1.1, .1, .1, WHITE, .3, 1.3, 1.05, .0);
+    for (const s of [1, -1]) for (const x of [1.3, 3.6]) add(new T.CylinderGeometry(.04, .04, 1.65, 6), pmat('#5a3a22'), x * s, .5, .95);
+    add(new T.BoxGeometry(9.2, .02, .22), pmat('#c62f2f'), 0, 1.37, .5);
+    fin(1.3, 1.1, .6, .5, .08, pmat('#c62f2f'), 0, .25, -3.2);
+    wing(1.5, .85, .55, .2, .07, WHITE, 0, .15, -3.3);
+    for (const s of [1, -1]) { strut(.9 * s, -.4, -.85, 1.0); add(new T.SphereGeometry(.3, 12, 8), pmat('#c62f2f'), .9 * s, -.85, 1.0, 0, 0, 0, .55, .75, 1.3); wheel(.9 * s, -.88, 1.0, .25, .14); }
+    wheel(0, -.45, -3.0, .1, .06);
+    const pg = new T.Group(); pg.add(new T.Mesh(new T.BoxGeometry(.13, 2.4, .07), DARK)); pg.position.set(0, 0, 3.3); grp.add(pg); prop = pg;
+  } else if (kind === 'heli') {
+    add(new T.SphereGeometry(1.3, 20, 14), ACC, 0, 0, 0, 0, 0, 0, 1, .95, 1.55);
+    add(new T.SphereGeometry(1.06, 18, 12, 0, Math.PI * 2, 0, Math.PI / 1.8), GLASS, 0, .1, .95, 1.1, 0, 0, 1, 1, 1.1);
+    add(new T.CylinderGeometry(.16, .3, 5, 10), ACC, 0, .3, -3.6, Math.PI / 2 + .06);
+    fin(1.5, 1.0, .5, .6, .1, ACC, 0, .4, -5.9); wing(.9, .55, .35, .1, .06, ACC, 0, .3, -5.5);
+    add(new T.CylinderGeometry(.5, .5, .06, 14), DARK, .14, .9, -6.1, 0, 0, Math.PI / 2);
+    add(new T.BoxGeometry(1.2, .5, 1.6), ACC, 0, 1.05, -.3);
+    for (const s of [1, -1]) { add(new T.CylinderGeometry(.06, .06, 3.6, 8), METAL, .9 * s, -1.4, 0, Math.PI / 2); for (const z of [.8, -.8]) add(new T.CylinderGeometry(.04, .04, .7, 6), METAL, .82 * s, -1.08, z, 0, 0, .25 * s); }
+    add(new T.CylinderGeometry(.18, .22, .5, 10), DARK, 0, 1.45, 0);
+    light('#ff2a2a', -1.25, .2, 0); light('#2aff4a', 1.25, .2, 0);
+    const pg = new T.Group(); pg.add(new T.Mesh(new T.BoxGeometry(11, .05, .32), DARK)); pg.add(new T.Mesh(new T.BoxGeometry(.32, .05, 11), DARK)); pg.position.set(0, 1.7, 0); grp.add(pg); prop = pg;
   }
-  const g = planeGeoCache[kind];
-  const grp = new T.Group(); grp.rotation.order = 'YXZ';
-  const m = new T.Mesh(g.b, new T.MeshStandardMaterial({ vertexColors: true, roughness: .4, metalness: .3 })); m.castShadow = true; grp.add(m);
-  if (g.p) { const pm = new T.Mesh(g.p, VCOL); pm.position.set(0, kind === 'heli' ? 1.7 : 0, kind === 'heli' ? 0 : kind === 'stunt' ? 3.25 : 4.15); grp.add(pm); grp.userData.prop = pm; }
+  if (prop) grp.userData.prop = prop;
   return grp;
 }
 const planes = [];
@@ -2220,14 +2302,14 @@ document.querySelectorAll('#tbtns button').forEach(b => {
   const a = b.dataset.b;
   b.addEventListener('pointerdown', e => {
     e.preventDefault(); audio();
-    const gasB = P.veh && P.veh.type === 'plane' && !PLANE_INFO[P.veh.kind].heli && (a === 'power' || a === 'sheath');
-    if (gasB) { touchState[a === 'power' ? 'gasUp' : 'gasDn'] = true; b.style.background = 'rgba(245,194,76,.85)'; }
+    const gasB = P.veh && P.veh.type === 'plane' && !PLANE_INFO[P.veh.kind].heli && (a === 'jump' || a === 'down');
+    if (gasB) { touchState[a === 'jump' ? 'gasUp' : 'gasDn'] = true; b.style.background = 'rgba(245,194,76,.85)'; }
     else if (a === 'jump' || a === 'down') { touchState[a] = true; if (a === 'jump') pressed.add('jumpEdge'); }
     else if (a === 'sprint') { touchState.sprint = !touchState.sprint; b.style.background = touchState.sprint ? 'rgba(245,194,76,.85)' : ''; }
     else if (a === 'attack') { pressed.add('attack'); touchState.attack = true; }
     else pressed.add(a);
   });
-  const up = () => { if (a === 'power' || a === 'sheath') { if (touchState.gasUp || touchState.gasDn) b.style.background = ''; touchState.gasUp = touchState.gasDn = false; } if (a === 'jump' || a === 'down') touchState[a] = false; if (a === 'attack') touchState.attack = false; };
+  const up = () => { if (a === 'jump' || a === 'down') { if (touchState.gasUp || touchState.gasDn) b.style.background = ''; touchState.gasUp = touchState.gasDn = false; } if (a === 'jump' || a === 'down') touchState[a] = false; if (a === 'attack') touchState.attack = false; };
   b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); b.addEventListener('pointerleave', up);
 });
 
@@ -2298,6 +2380,7 @@ function handOrigin() { return P.pos.clone().add(_v.set(Math.sin(P.face) * .6, 1
 function aimDirFrom(origin) { const tgt = aimPoint(250); return tgt.sub(origin).normalize(); }
 
 function updatePlayer(dt) {
+  if (BM) { bmUpdate(dt); return; }
   const st = stats();
   if (P.dead > 0) {
     P.dead -= dt; animH(P.model, dt, { dead: true });
@@ -2857,21 +2940,19 @@ function enterVehicle(v) {
   P.veh = v; v.ai = false; P.model.root.visible = !!(CAR_KINDS[v.kind] && (CAR_KINDS[v.kind].bike || isSeatCar(v))); P.fly = false;
   if (v.type === 'car') msg(CAR_KINDS[v.kind].boat ? 'Leinen los! W/S Gas, A/D lenken' : 'W/S Gas & Bremse, A/D lenken, Shift Turbo, F aussteigen');
   else if (v.kind === 'heli') msg(isTouch ? 'Joystick: fliegen und drehen · Steigen / Sinken: hoch und runter' : 'W/S vor/zurück, A/D drehen, Leertaste steigen, C sinken', true);
-  else msg(isTouch ? 'GAS + halten und rollen · ab ' + Math.round(PLANE_INFO[v.kind].stall * 3.6) + ' km/h „Nase hoch“ = abheben · BOOST = extra schnell' + (flyAim ? ' · wischen = lenken' : '') : 'W = mehr Schub, S = weniger · ab ' + Math.round(PLANE_INFO[v.kind].stall * 3.6) + ' km/h Leertaste = Nase hoch · Shift = BOOST' + (flyAim ? ' · Maus lenkt · L = Steuerung wechseln' : ' · A/D lenken'), true);
+  else msg(isTouch ? 'GAS + halten · ab ' + Math.round(PLANE_INFO[v.kind].stall * 3.6) + ' km/h Joystick hoch = abheben · Joystick runter = sinken, links/rechts = lenken · BOOST = extra schnell' : 'Leertaste = GAS +, C = GAS − · ab ' + Math.round(PLANE_INFO[v.kind].stall * 3.6) + ' km/h W = hoch (abheben), S = runter, A/D = lenken · Shift = BOOST', true);
   if (v.type === 'plane') { setFlightButtons(v); C.yaw = v.yaw; C.pitch = .04; }
 }
-let flyAim = true; try { flyAim = localStorage.getItem('je.flyAim') !== '0'; } catch (e) { }
+let flyAim = false; // Flugzeuge: Kamera fest hinter dem Flugzeug, Joystick hoch/runter = steigen/sinken (wie im Video)
 const BTN_DEFAULT = {};
 function setFlightButtons(v) {
   document.querySelectorAll('#tbtns button').forEach(b => {
     const a = b.dataset.b; if (!(a in BTN_DEFAULT)) BTN_DEFAULT[a] = b.textContent;
     let t = BTN_DEFAULT[a];
     if (v) {
-      if (a === 'jump') t = v.kind === 'heli' ? 'Steigen' : 'Nase hoch';
-      if (a === 'down') t = v.kind === 'heli' ? 'Sinken' : 'Nase runter';
+      if (a === 'jump') t = v.kind === 'heli' ? 'Steigen' : 'GAS +';
+      if (a === 'down') t = v.kind === 'heli' ? 'Sinken' : 'GAS −';
       if (a === 'sprint') t = v.kind === 'heli' ? 'Rennen' : 'BOOST';
-      if (a === 'power' && v.kind !== 'heli') t = 'GAS +';
-      if (a === 'sheath' && v.kind !== 'heli') t = 'GAS −';
       if (a === 'attack' && v.kind === 'fighter') t = 'Raketen';
       if (a === 'vehicle') t = 'Aussteigen';
     }
@@ -2964,7 +3045,7 @@ function updateCar(v, dt) {
 function updatePlane(v, dt) {
   const info = PLANE_INFO[v.kind];
   if (v.prop) v.prop.rotation[v.kind === 'heli' ? 'y' : 'z'] += dt * (8 + v.speed * .6 + (v.kind === 'heli' ? 25 : 0));
-  const mdx = inp.lx * .0025, mdy = inp.ly * .0025;
+  const mdx = isTouch ? 0 : inp.lx * .0025, mdy = isTouch ? 0 : inp.ly * .0025; // Wischen dreht weder Blick noch Flugzeug
   const gr = surfaceBelow(v.pos.x, v.pos.z, v.pos.y - info.gear) + info.gear;
   if (info.heli) {
     if (flyAim) { let dy = C.yaw - v.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); v.yaw += dy * Math.min(1, 2.5 * dt); }
@@ -2977,7 +3058,7 @@ function updatePlane(v, dt) {
     v.pitch = lerp(v.pitch, -v.speed / info.max * .3, Math.min(1, 4 * dt)); v.roll = lerp(v.roll, (flyAim ? -clamp(Math.atan2(Math.sin(C.yaw - v.yaw), Math.cos(C.yaw - v.yaw)), -1, 1) : inp.mx) * .25, Math.min(1, 4 * dt));
   } else {
     // Schub wie im echten Flugzeug: GAS+ / GAS− (W/S oder Joystick) ändern den Schub langsam, BOOST gibt kurz extra Tempo
-    const gasIn = (inp.gasUp ? 1 : 0) - (inp.gasDn ? 1 : 0) + inp.my;
+    const gasIn = (inp.gasUp ? 1 : 0) - (inp.gasDn ? 1 : 0) + (inp.jump ? 1 : 0) - (inp.down ? 1 : 0);
     v.throttle = clamp((v.throttle || 0) + gasIn * dt * .45, 0, 1);
     v.boost = inp.boost && v.throttle > .3;
     const onG0 = v.pos.y <= gr + .05, tgtSp = v.throttle * info.max * (v.boost ? 1.6 : 1);
@@ -3000,9 +3081,9 @@ function updatePlane(v, dt) {
     const turn = flyAim ? 0 : clamp(inp.mx + mdx * 6, -1.5, 1.5);
     if (!flyAim) v.roll = lerp(v.roll, onG ? 0 : turn * .8, Math.min(1, 3 * dt));
     if (!flyAim) v.yaw -= (onG ? turn * .9 : (v.roll * 1.1 + turn * .25)) * info.turn * dt * (onG ? clamp(v.speed / 10, 0, 1) : 1);
-    let pin = flyAim ? 0 : (inp.jump ? 1 : 0) - (inp.down ? 1 : 0) - mdy * 6;
+    let pin = flyAim ? 0 : clamp(inp.my - mdy * 6, -1, 1); // Joystick hoch = Nase hoch
     if (!flyAim) {
-      if (onG && !pin && v.speed > info.stall * 1.15 && v.throttle > .6) pin = .6; // Startassistent
+      if (onG && pin < 0) pin = 0;
       v.pitch = clamp(v.pitch + pin * dt * 1.1 * lift, -1.1, 1.1);
       if (!pin) v.pitch *= (1 - .3 * dt);
       if (!onG && v.speed < info.stall) v.pitch = Math.max(-1.1, v.pitch - dt * .5);
@@ -3017,7 +3098,7 @@ function updatePlane(v, dt) {
       const sink = (v.lastY != null ? (v.lastY - v.pos.y) / Math.max(dt, .001) : 0);
       v.pos.y = gr;
       if (sink > 22 || (v.pitch < -.7 && v.speed > info.stall * 1.6)) { explode(v.pos.clone(), 6, 0); v.speed *= .3; msg('Bruchlandung!'); }
-      else if (!v.landed && v.speed > 5) { v.landed = true; if (G.time - (v.landMsgT || -99) > 10) v.landMsgT = G.time, msg(sink > 10 ? 'Harte Landung – aber geschafft!' : 'Sanfte Landung! 👍 Schub runter (GAS −) oder „Nase runter“ = bremsen'); }
+      else if (!v.landed && v.speed > 5) { v.landed = true; if (G.time - (v.landMsgT || -99) > 10) v.landMsgT = G.time, msg(sink > 10 ? 'Harte Landung – aber geschafft!' : 'Sanfte Landung! 👍 GAS − = bremsen'); }
       if (v.pitch < 0) v.pitch = 0; v.roll = lerp(v.roll, 0, Math.min(1, 6 * dt));
     }
     if (v.pos.y > gr + 3) v.landed = false;
@@ -3065,6 +3146,7 @@ function findInteract() {
     for (const t of temples) consider(t.front, 9, (t.kind === 'owned' ? 'Dein Tempel – Shop öffnen' : 'Tempel-Shop öffnen'), () => openShop(t));
     for (const p of plots) if (!p.owned) consider(p, 13, 'Grundstück kaufen (¥' + p.price + ')', () => buyPlot(p));
     for (const a of airports) consider(a.front, 12, 'Flughafen-Schalter', () => openAirport(a));
+    for (const bh of bmHalls) consider(bh.front, 7, '🏸 Badmintonhalle betreten', () => openBadminton(bh));
     for (const hb of harbors) consider(hb.front, 7, '⚓ Bootsladen öffnen', () => openPhone('garage', 'boats'));
     if (portal && !boss) consider(portal.pos, 7, S.destroyed.length >= etemples.length ? '🌀 Medaillons einlösen – Boss-Kampf!' : `🌀 Boss-Portal (${S.destroyed.length}/${etemples.length} Medaillons)`, usePortal);
     if (!duel) for (const a of arenas) consider(a.front, 10, 'Duell starten', () => openDuel(a));
@@ -3167,6 +3249,258 @@ function endBoss() {
 function updateBossState(dt) {
   if (portal) { portal.swirl.rotation.z += dt * 1.5; portal.inner.rotation.z -= dt * 3; const full = S.destroyed.length >= etemples.length; portal.swirl.material.opacity = full ? .85 + Math.sin(G.time * 4) * .1 : .35; }
   if (boss && P.dead > 0 && !boss.won) { const e = boss.e; boss.won = true; if (e) removeEnemy(e); const back = boss.back; boss = null; setTimeout(() => msg('Der Dämonenkaiser war zu stark. Versuch es nochmal am Portal – deine Medaillons behältst du!', true), 3200); }
+}
+/* ---------- Badminton-Hallen: gegen Bertholt (Bot) oder andere Spieler ---------- */
+const bmHalls = [];
+let BM = null;
+const BM_LEN = 6.7, BM_NET = 1.55, BM_G = 7.5, BM_WIN = 7;
+const BERTHOLT_CFG = { f: 0, skin: '#f3d2b8', hair: 'messy', hairC: '#c9a25a', eye: '#3a6ea5', outfit: 'school', top: '#ffffff', bottom: '#2f4f8f', shoe: '#f2f2f2', acc1: '#e0a020', shirt: '#ffffff', extras: ['glasses', 'headband'], scale: 1 };
+function bmCourtPos(slot) { return { x: -HALF - 1700, y: 40, z: HALF + 1700 + slot * 45 }; }
+function buildBadmintonHalls() {
+  for (const nm of ['Tokio', 'Osaka', 'Sapporo', 'Fukuoka', 'Sendai', 'Nagoya']) {
+    const pl = placeBy[nm]; if (!pl) continue; let spot = null;
+    for (let r = pl.size * .55; r < pl.size + 60 && !spot; r += 6) for (let k = 0; k < 24; k++) {
+      const a = k / 24 * TAU + 1.3, x = pl.x + Math.sin(a) * r, z = pl.z + Math.cos(a) * r, h = heightAt(x, z);
+      if (h < .6 || onRoad(x, z) || onRoad(x + 9, z) || onRoad(x - 9, z) || onRoad(x, z + 9) || onRoad(x, z - 9) || overlapsCollider(x, z, 9, 9, 2, h)) continue;
+      if (Math.abs(heightAt(x + 8, z + 8) - h) > 2.5 || Math.abs(heightAt(x - 8, z - 8) - h) > 2.5) continue;
+      spot = { x, z, h, yaw: Math.atan2(pl.x - x, pl.z - z) }; break;
+    }
+    if (!spot) continue;
+    const { x, z, h, yaw } = spot, b = new PB();
+    b.box('#e8eef4', 0, 3.5, 0, 16, 7, 12).box('#2a6ebb', 0, 7.3, 0, 16.6, .6, 12.6).add(GEO.prism, '#3a7fd0', 0, 8.4, 0, 8.6, 1.6, 6.6, 0, Math.PI / 2)
+      .box('#9ad0ff', -5, 4.5, 6.02, 3, 1.6, .05).box('#9ad0ff', 5, 4.5, 6.02, 3, 1.6, .05).box('#3a2a1a', 0, 1.5, 6.02, 2.4, 3, .08)
+      .box('#ffffff', 0, 6.2, 6.1, 9, 1.4, .1).box('#2fb35a', 0, 6.2, 6.16, 8.6, 1.05, .05);
+    const m = b.mesh(); m.position.set(x, h - .1, z); m.rotation.y = yaw; scene.add(m);
+    const fx = x + Math.sin(yaw) * 7.6, fz = z + Math.cos(yaw) * 7.6;
+    const lab = makeLabel('🏸 Badmintonhalle', 3, { color: '#b6ffcb' }); lab.position.set(fx, h + 9.6, fz); scene.add(lab);
+    const c = Math.cos(yaw), s2 = Math.sin(yaw);
+    addCollider({ x, z, hw: Math.abs(8 * c) + Math.abs(6 * s2), hd: Math.abs(8 * s2) + Math.abs(6 * c), top: h + 7.5 });
+    bmHalls.push({ name: 'Badmintonhalle ' + nm, front: new T.Vector3(fx, h, fz), x, z, yaw });
+  }
+  for (let slot = 0; slot < 4; slot++) buildCourt(slot);
+}
+function buildCourt(slot) {
+  const C0 = bmCourtPos(slot), b = new PB();
+  b.box('#c98d4e', 0, -.25, 0, 30, .5, 20).box('#2e8b57', 0, .01, 0, BM_LEN * 2, .02, 6.1);
+  for (const lx of [-BM_LEN, -1.98, 1.98, BM_LEN]) b.box('#ffffff', lx, .03, 0, .06, .02, 6.1);
+  for (const lz of [-3.05, 3.05, 0]) b.box('#ffffff', 0, .03, lz, BM_LEN * 2, .02, .06);
+  // Netz
+  for (const nz of [-3.2, 3.2]) b.cyl('#d0d0d0', 0, BM_NET / 2, nz, .05, BM_NET);
+  b.box('#ffffff', 0, BM_NET - .03, 0, .04, .06, 6.4);
+  // Wände, Fenster, Lampen, Bank
+  b.box('#e8eef4', 0, 5, -10, 30, 10, .4).box('#e8eef4', -15, 5, 0, .4, 10, 20).box('#e8eef4', 15, 5, 0, .4, 10, 20)
+    .box('#9ad0ff', -8, 6.5, -9.75, 6, 2.5, .05).box('#9ad0ff', 8, 6.5, -9.75, 6, 2.5, .05).box('#2fb35a', 0, 8.6, -9.75, 10, 1.2, .05)
+    .box('#7a5230', -10, .45, -7.5, 5, .12, 1).box('#555', -12, .22, -7.5, .1, .44, .8).box('#555', -8, .22, -7.5, .1, .44, .8)
+    .box('#3a6ea5', 9, .02, -6.5, 4, .03, 2.2);
+  for (const lx of [-8, 0, 8]) b.box('#ffffee', lx, 9.6, 0, 3, .15, .6);
+  const m = b.mesh(); m.position.set(C0.x, C0.y, C0.z); scene.add(m);
+  const net = new T.Mesh(new T.PlaneGeometry(6.4, .75), new T.MeshBasicMaterial({ color: 0x222222, transparent: true, opacity: .45, side: T.DoubleSide }));
+  net.rotation.y = Math.PI / 2; net.position.set(C0.x, C0.y + BM_NET - .4, C0.z); scene.add(net);
+  addCollider({ x: C0.x, z: C0.z, hw: 15, hd: 10, top: C0.y, bot: C0.y - 3 });
+}
+function buildRacket() {
+  const g = new T.Group(), M = c => new T.MeshStandardMaterial({ color: c, roughness: .5, metalness: .3 });
+  const h = new T.Mesh(new T.CylinderGeometry(.018, .018, .62, 6), M('#222')); h.rotation.x = Math.PI / 2; h.position.z = .2; g.add(h);
+  const grip = new T.Mesh(new T.CylinderGeometry(.026, .026, .2, 6), M('#2fb35a')); grip.rotation.x = Math.PI / 2; grip.position.z = -.05; g.add(grip);
+  const fr = new T.Mesh(new T.TorusGeometry(.13, .012, 5, 20), M('#e63b2e')); fr.position.z = .62; fr.scale.set(1, .8, 1.25); fr.rotation.y = Math.PI / 2; g.add(fr);
+  const st = new T.Mesh(new T.CircleGeometry(.125, 16), new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .35, side: T.DoubleSide })); st.position.z = .62; st.scale.set(1, .8, 1.25); st.rotation.y = Math.PI / 2; g.add(st);
+  return g;
+}
+function bmGiveRacket(h) { const r = buildRacket(); r.position.set(0, -.26, .02); r.rotation.x = -.35; h.eR.add(r); h.racket = r; if (h.katana) h.katana.visible = false; if (h.katana2) h.katana2.visible = false; }
+function bmTakeRacket(h) { if (h && h.racket) { h.racket.parent.remove(h.racket); h.racket = null; } if (h && h.katana) h.katana.visible = true; if (h && h.katana2) h.katana2.visible = true; }
+function openBadminton(hall) {
+  const list = [...others.values()].filter(o => !o.bm);
+  $('bmT').textContent = '🏸 ' + (hall ? hall.name : 'Badminton');
+  $('bmB').innerHTML = `<p class="pnote">Spiel bis ${BM_WIN} Punkte. Bewegen: Joystick/A-D · Schlagen: Schlag/Klick · Springen + Schlag = Schmetterball · Runter + Schlag = Stoppball</p>
+    <button class="bmbig" id="bmBot">🤓 Gegen Bertholt spielen <small>Sieg: +¥400</small></button>
+    <div class="sub2">Andere Spieler herausfordern</div>
+    ${NET.ws && list.length ? list.map(o => `<button class="opt" data-bminv="${o.id}">🏸 ${esc(o.name)}</button>`).join('') : '<p class="pnote">Gerade ist niemand online (Online-Modus muss an sein).</p>'}`;
+  openUI('bmm');
+  $('bmBot').onclick = () => { closeUI(); startBM('bot', null, true, Math.floor(rand() * 4)); };
+  $('bmB').querySelectorAll('[data-bminv]').forEach(b => b.onclick = () => {
+    const id = +b.dataset.bminv, slot = Math.floor(rand() * 4); BM_PENDING = { id, slot, hall: P.pos.clone() };
+    netSend({ t: 'bm', to: id, d: { k: 'inv', slot } }); closeUI(); msg('Herausforderung gesendet …');
+  });
+}
+let BM_PENDING = null;
+function bmNet(m) {
+  const d = m.d || {}, from = m.from;
+  if (d.k === 'inv') {
+    if (BM || P.veh || P.dead > 0) { netSend({ t: 'bm', to: from, d: { k: 'no' } }); return; }
+    $('bmT').textContent = '🏸 Herausforderung!';
+    $('bmB').innerHTML = `<p style="font-size:17px"><b>${esc(m.name || 'Jemand')}</b> fordert dich zu Badminton heraus!</p><div class="opts"><button class="opt on" id="bmYes">Annehmen</button><button class="opt" id="bmNo">Ablehnen</button></div>`;
+    openUI('bmm');
+    $('bmYes').onclick = () => { closeUI(); netSend({ t: 'bm', to: from, d: { k: 'acc', slot: d.slot } }); startBM('pvp', from, false, d.slot | 0); };
+    $('bmNo').onclick = () => { closeUI(); netSend({ t: 'bm', to: from, d: { k: 'no' } }); };
+    return;
+  }
+  if (d.k === 'acc' && BM_PENDING && BM_PENDING.id === from && !BM) { const pd = BM_PENDING; BM_PENDING = null; startBM('pvp', from, true, pd.slot); return; }
+  if (d.k === 'no' && BM_PENDING && BM_PENDING.id === from) { BM_PENDING = null; msg((m.name || 'Der Spieler') + ' hat abgelehnt.'); return; }
+  if (!BM || BM.opp !== from) return;
+  const sh = BM.sh;
+  if (d.k === 'hit' || (d.k === 'st' && !BM.host && G.time - BM.myHitT > .35)) { Object.assign(sh, { x: +d.x || 0, y: +d.y || 0, vx: +d.vx || 0, vy: +d.vy || 0, hold: d.hold === undefined ? -1 : d.hold | 0 }); if (d.k === 'hit') { sh.last = d.side | 0; sh.netDone = false; sfx('punch'); } }
+  if (d.k === 'pt' && !BM.host) { BM.score = [d.a | 0, d.b | 0]; sh.hold = d.srv | 0; BM.srv = d.srv | 0; if (d.win === 0 || d.win === 1) bmFinish(d.win); }
+  if (d.k === 'end') { msg('Dein Gegner hat das Spiel verlassen.'); endBM(); }
+}
+function startBM(mode, opp, host, slot) {
+  if (P.veh) exitVehicle();
+  const C0 = bmCourtPos(slot);
+  BM = { mode, opp, host, slot, C0, side: host ? 0 : 1, score: [0, 0], srv: 0, sh: { x: 0, y: 1, vx: 0, vy: 0, hold: 0, last: 0, netDone: false }, back: P.pos.clone(), swingT: 0, vy: 0, py: 0, myHitT: -9, sendT: 0, over: null, bot: null, msgT: 0 };
+  P.pos.set(C0.x + (BM.side ? 4 : -4), C0.y, C0.z); P.vel.set(0, 0, 0); P.fly = false;
+  bmGiveRacket(P.model);
+  if (mode === 'bot') {
+    const h = buildHumanoid(BERTHOLT_CFG); scene.add(h.root); bmGiveRacket(h);
+    const lab = makeLabel('Bertholt', .5, { color: '#b6ffcb', bg: 'rgba(20,14,26,.7)' }); scene.add(lab);
+    BM.bot = { h, x: 4, y: 0, vy: 0, swingT: 0, reactT: 0, lab, wantX: 4 };
+  }
+  $('bmhud').classList.remove('hide'); bmHud();
+  msg(mode === 'bot' ? '🏸 Bertholt: „Ich bin der beste Badmintonspieler der Welt!“' : '🏸 Badminton-Duell startet!', true);
+}
+function endBM() {
+  if (!BM) return; const b = BM;
+  if (b.mode === 'pvp' && !b.over) netSend({ t: 'bm', to: b.opp, d: { k: 'end' } });
+  if (b.bot) { scene.remove(b.bot.h.root); scene.remove(b.bot.lab); if (b.bot.say) scene.remove(b.bot.say); }
+  if (b.shMesh) scene.remove(b.shMesh);
+  bmTakeRacket(P.model); BM = null; $('bmhud').classList.add('hide');
+  P.pos.copy(b.back); P.pos.y = groundAt(P.pos.x, P.pos.z) + .5; P.vel.set(0, 0, 0); P.model.root.rotation.set(0, P.face, 0);
+}
+function bmHud() {
+  if (!BM) return; const me = BM.side, opn = BM.mode === 'bot' ? 'Bertholt' : ((others.get(BM.opp) || {}).name || 'Gegner');
+  $('bmhud').innerHTML = `<b>Du ${BM.score[me]}</b> : <b>${BM.score[1 - me]} ${esc(opn)}</b><small>${BM.over ? '' : BM.sh.hold === me ? 'Dein Aufschlag – drück Schlag!' : 'Bis ' + BM_WIN + ' Punkte'}</small><button id="bmQuit">Verlassen</button>`;
+  $('bmQuit').onclick = endBM;
+}
+// Flugbahn berechnen, die über das Netz geht und bei tx landet
+function bmShot(x0, y0, tx, vy0) {
+  for (let vy = vy0; vy < 16; vy += .5) {
+    const t = (vy + Math.sqrt(vy * vy + 2 * BM_G * Math.max(.1, y0))) / BM_G, vx = (tx - x0) / t;
+    const tn = -x0 / vx; if (tn <= 0 || tn > t) return { vx, vy };
+    const yn = y0 + vy * tn - .5 * BM_G * tn * tn; if (yn > BM_NET + .25) return { vx, vy };
+  }
+  return { vx: (tx - x0) / 1.6, vy: 12 };
+}
+function bmHitFrom(side, px, py, kind) {
+  const sh = BM.sh, dir = side ? -1 : 1;
+  let tx, vy0;
+  if (kind === 'smash') { tx = dir * (3 + rand() * 3); vy0 = -3; }
+  else if (kind === 'drop') { tx = dir * (.8 + rand() * 1.2); vy0 = 3; }
+  else if (kind === 'serve') { tx = dir * (4.5 + rand() * 1.8); vy0 = 8; }
+  else { tx = dir * (3.8 + rand() * 2.6); vy0 = 7; }
+  if (kind === 'miss') { tx = dir * (BM_LEN + 1 + rand() * 2); vy0 = 8; }
+  if (kind === 'net') { const t = .55; sh.x = px + dir * .5; sh.y = py; sh.vx = (-sh.x) / t; sh.vy = .5; }
+  else { const s = bmShot(px + dir * .5, py, tx, vy0); sh.x = px + dir * .5; sh.y = py; sh.vx = s.vx; sh.vy = s.vy; }
+  sh.hold = -1; sh.last = side; sh.netDone = false; sfx(kind === 'smash' ? 'boom' : 'punch');
+  if (kind === 'smash') { C.shake = .2; particles.emit(_v.set(BM.C0.x + sh.x, BM.C0.y + sh.y, BM.C0.z), 14, '#ffffff', { speed: 5, size: .6, life: .3 }); }
+}
+function bmPoint(winSide) {
+  if (BM.over) return; BM.score[winSide]++; BM.sh.hold = winSide; BM.srv = winSide; BM.sh.vx = BM.sh.vy = 0;
+  const [a, b] = BM.score, done = (a >= BM_WIN || b >= BM_WIN) && Math.abs(a - b) >= 2 ? (a > b ? 0 : 1) : (a >= BM_WIN + 3 || b >= BM_WIN + 3 ? (a > b ? 0 : 1) : -1);
+  sfx(winSide === BM.side ? 'coin' : 'hit');
+  if (BM.mode === 'pvp') netSend({ t: 'bm', to: BM.opp, d: { k: 'pt', a, b, srv: winSide, win: done } });
+  if (BM.mode === 'bot' && done < 0 && rand() < .5) bmSay(winSide === 1 ? pick(['Haha! Zu langsam!', 'Bertholt ist unschlagbar!', 'Das war Technik!']) : pick(['Das zählt nicht!', 'Mein Schläger ist kaputt!', 'Glück gehabt…']));
+  if (done >= 0) bmFinish(done);
+  bmHud();
+}
+function bmSay(t) { if (!BM || !BM.bot) return; if (BM.bot.say) scene.remove(BM.bot.say); BM.bot.say = makeLabel('💬 ' + t, .45, { bg: 'rgba(255,255,255,.92)', color: '#17121c', stroke: null }); BM.bot.sayT = 2.6; scene.add(BM.bot.say); }
+function bmFinish(win) {
+  BM.over = { win, t: 0 }; const iWon = win === BM.side;
+  if (iWon) { const pr = BM.mode === 'bot' ? 400 : 600; S.yen += pr; addXp(150); save(); msg('🏆 Gewonnen! +¥' + pr + (BM.mode === 'bot' ? ' – Bertholt muss jetzt Liegestütze machen!' : ''), true); if (BM.bot) bmSay('Waaas?! Okay… Liegestütze…'); }
+  else { msg(BM.mode === 'bot' ? '😤 Bertholt hat gewonnen! Du musst Liegestütze machen!' : 'Verloren! Ab zu den Liegestützen!', true); if (BM.bot) bmSay('BERTHOLT GEWINNT! Und jetzt: Liegestütze, du!'); }
+  bmHud();
+  setTimeout(() => { if (!BM || !BM.over) return; $('bmT').textContent = iWon ? '🏆 Gewonnen!' : '😤 Verloren'; $('bmB').innerHTML = `<p style="font-size:18px">${BM.score[BM.side]} : ${BM.score[1 - BM.side]}</p><div class="opts">${BM.mode === 'bot' ? '<button class="opt on" id="bmAgain">Nochmal gegen Bertholt</button>' : ''}<button class="opt" id="bmLeave">Halle verlassen</button></div>`; openUI('bmm');
+    const ag = $('bmAgain'); if (ag) ag.onclick = () => { closeUI(); const sl = BM.slot; endBM(); startBM('bot', null, true, sl); };
+    $('bmLeave').onclick = () => { closeUI(); endBM(); }; }, 7000);
+}
+// Pose für Liegestütze (fail = Bertholt schafft es nicht hoch)
+function pushupPose(t, fail) {
+  let up;
+  if (!fail) up = (Math.cos(t * 4.2) + 1) / 2;
+  else { const c = t % 3.2; up = c < .6 ? 1 - c / .6 : c < 2.2 ? .25 + Math.sin(c * 40) * .04 : c < 2.5 ? 0 : (c - 2.5) / .7; if (c > 2.2 && c < 2.5) up = -.3; }
+  return up;
+}
+function bmPlace(h, x, y, z, face) { h.root.position.set(x, y, z); h.root.rotation.y = face; }
+function bmUpdate(dt) {
+  const b = BM, C0 = b.C0, sh = b.sh, me = b.side, dir = me ? -1 : 1;
+  b.sendT -= dt;
+  // --- eigener Spieler
+  if (!b.over) {
+    let px = P.pos.x - C0.x; px += inp.mx * 6.2 * dt; px = me ? clamp(px, .45, BM_LEN) : clamp(px, -BM_LEN, -.45);
+    if (inp.jump && b.py <= 0) b.vy = 6.5; b.vy -= 22 * dt; b.py = Math.max(0, b.py + b.vy * dt); if (b.py <= 0) b.vy = 0;
+    P.pos.set(C0.x + px, C0.y + b.py, C0.z); P.vel.set(inp.mx * 6.2, 0, 0); P.face = me ? -Math.PI / 2 : Math.PI / 2; P.onGround = b.py <= 0;
+    b.swingT = Math.max(0, b.swingT - dt);
+    if (pressed.has('attack') && b.swingT <= 0) {
+      b.swingT = .32; P.punch = 1; P.side = 1;
+      const rx = px + dir * .35, ry = b.py + 1.95;
+      if (sh.hold === me) { bmHitFrom(me, px, b.py + 1.5, 'serve'); b.myHitT = G.time; if (b.mode === 'pvp') netSend({ t: 'bm', to: b.opp, d: { k: 'hit', x: sh.x, y: sh.y, vx: sh.vx, vy: sh.vy, side: me } }); }
+      else if (sh.hold < 0 && Math.hypot(sh.x - rx, (sh.y - ry) * .8) < 1.7 && Math.sign(sh.x || dir) !== dir) {
+        const kind = b.py > .35 && sh.y > 2.2 ? 'smash' : inp.down ? 'drop' : 'clear';
+        bmHitFrom(me, px, Math.max(sh.y, .5), kind); b.myHitT = G.time;
+        if (b.mode === 'pvp') netSend({ t: 'bm', to: b.opp, d: { k: 'hit', x: sh.x, y: sh.y, vx: sh.vx, vy: sh.vy, side: me } });
+        if (kind === 'smash') msg('💥 Schmetterball!');
+      }
+    }
+  }
+  P.punch = Math.max(0, P.punch - dt * 3.2);
+  // --- Bertholt (Bot)
+  const bt = b.bot;
+  if (bt && !b.over) {
+    if (sh.hold < 0 && sh.vx > 0) { // vorhersagen, wo der Ball landet
+      let x = sh.x, y = sh.y, vx = sh.vx, vy = sh.vy; for (let i = 0; i < 200 && y > 1.6; i++) { vy -= BM_G * .02; x += vx * .02; y += vy * .02; } bt.wantX = clamp(x - .3, .6, BM_LEN);
+    } else bt.wantX = sh.hold === 1 ? 4 : 3.6;
+    bt.x += clamp(bt.wantX - bt.x, -5.2 * dt, 5.2 * dt);
+    bt.swingT = Math.max(0, bt.swingT - dt); bt.reactT -= dt;
+    if (sh.hold === 1) { if (bt.reactT < -1.3) { bt.swingT = .32; bt.h.punch = 1; bmHitFrom(1, bt.x, 1.5, 'serve'); bt.reactT = 0; } }
+    else if (sh.hold < 0 && sh.x > 0 && sh.vx > 0 && bt.swingT <= 0 && Math.hypot(sh.x - (bt.x - .35), sh.y - 1.95) < 1.5) {
+      bt.swingT = .32; bt.h.punch = 1; const r = rand();
+      const kind = r < .12 ? (rand() < .5 ? 'miss' : 'net') : sh.y > 2.3 && bt.x < 3 && rand() < .5 ? 'smash' : rand() < .25 ? 'drop' : 'clear';
+      bmHitFrom(1, bt.x, Math.max(sh.y, .5), kind);
+    }
+  }
+  // --- Federball fliegt
+  const authority = b.mode === 'bot' || b.host;
+  if (sh.hold >= 0) {
+    const hx = sh.hold === me ? P.pos.x - C0.x : bt ? bt.x : (others.get(b.opp) ? others.get(b.opp).pos.x - C0.x : (me ? -4 : 4));
+    sh.x = hx + (sh.hold ? -.4 : .4); sh.y = 1.3; sh.vx = sh.vy = 0;
+  } else if (!b.over) {
+    const ox = sh.x;
+    sh.vy -= BM_G * dt; sh.x += sh.vx * dt; sh.y += sh.vy * dt;
+    if (!sh.netDone && Math.sign(ox) !== Math.sign(sh.x) && sh.y < BM_NET) { sh.netDone = true; sh.x = ox; sh.vx = 0; sh.vy = Math.min(sh.vy, 0); sfx('hit'); }
+    if (sh.y <= 0) {
+      sh.y = 0; sh.vx = sh.vy = 0;
+      if (authority) {
+        const out = Math.abs(sh.x) > BM_LEN + .05, landSide = sh.x < 0 ? 0 : 1;
+        bmPoint(out ? 1 - sh.last : 1 - landSide);
+      } else sh.hold = -2; // wartet auf den Punkt vom Gastgeber
+    }
+  }
+  if (b.mode === 'pvp' && b.host && b.sendT <= 0) { b.sendT = .2; netSend({ t: 'bm', to: b.opp, d: { k: 'st', x: sh.x, y: sh.y, vx: sh.vx, vy: sh.vy, hold: sh.hold } }); }
+  // --- Federball zeichnen
+  if (!b.shMesh) { const g = new T.Group(); const cork = new T.Mesh(GEO.sphL, new T.MeshStandardMaterial({ color: '#ffffff' })); cork.scale.setScalar(.06); g.add(cork); const sk = new T.Mesh(new T.ConeGeometry(.08, .14, 10, 1, true), new T.MeshStandardMaterial({ color: '#f4f4f4', side: T.DoubleSide })); sk.rotation.z = Math.PI / 2; sk.position.x = -.09; g.add(sk); g.scale.setScalar(1.6); scene.add(g); b.shMesh = g; }
+  b.shMesh.position.set(C0.x + sh.x, C0.y + sh.y, C0.z); b.shMesh.rotation.z = Math.atan2(sh.vy, sh.vx || .001) + (sh.vx < 0 ? 0 : 0); if (Math.abs(sh.vx) > .1) b.shMesh.rotation.y = sh.vx > 0 ? 0 : Math.PI;
+  b.shMesh.visible = !b.over;
+  // --- Siegesanimation: Gewinner jubelt, Verlierer macht im Hintergrund Liegestütze
+  const ov = b.over;
+  if (ov) {
+    ov.t += dt; const iWon = ov.win === me, cheer = { speed: 0, gest: { g: 3, t: .55 + Math.sin(ov.t * 6) * .15 } };
+    const bgZ = C0.z - 3.2, fail = !!bt && iWon;
+    if (iWon) { bmPlace(P.model, P.pos.x, C0.y + Math.abs(Math.sin(ov.t * 5)) * .4, C0.z + 1.5, 0); animH(P.model, dt, cheer); }
+    else { const up = pushupPose(ov.t, false); bmPlace(P.model, C0.x - 2, C0.y, bgZ, Math.PI / 2); animH(P.model, dt, { pushup: up }); }
+    if (bt) {
+      if (!iWon) { bmPlace(bt.h, C0.x + 1, C0.y + Math.abs(Math.sin(ov.t * 5)) * .4, C0.z + 1.5, 0); animH(bt.h, dt, cheer); }
+      else { bmPlace(bt.h, C0.x + 2, C0.y, bgZ, -Math.PI / 2); animH(bt.h, dt, { pushup: pushupPose(ov.t, true) }); }
+    }
+  } else {
+    bmPlace(P.model, P.pos.x, P.pos.y, P.pos.z, P.face);
+    animH(P.model, dt, { speed: Math.abs(inp.mx) * 6, air: b.py > .05, punch: P.punch, side: 1 });
+    if (bt) { bt.h.punch = Math.max(0, (bt.h.punch || 0) - dt * 3.2); bmPlace(bt.h, C0.x + bt.x, C0.y, C0.z, -Math.PI / 2); animH(bt.h, dt, { speed: Math.abs(bt.wantX - bt.x) > .1 ? 5 : 0, punch: bt.h.punch, side: 1 }); }
+  }
+  if (P.model.racket) P.model.racket.rotation.x = P.punch > 0 ? -.35 + Math.sin(P.punch * Math.PI) * 1.6 : -.35;
+  if (bt) { if (bt.h.racket) bt.h.racket.rotation.x = bt.h.punch > 0 ? -.35 + Math.sin(bt.h.punch * Math.PI) * 1.6 : -.35; bt.lab.position.set(bt.h.root.position.x, bt.h.root.position.y + 2.3, bt.h.root.position.z);
+    if (bt.say) { bt.sayT -= dt; bt.say.position.set(bt.h.root.position.x, bt.h.root.position.y + 2.9, bt.h.root.position.z); if (bt.sayT <= 0) { scene.remove(bt.say); bt.say = null; } } }
+  b.msgT -= dt; if (b.msgT <= 0) { b.msgT = .25; bmHud(); }
+}
+function bmCamera() {
+  const C0 = BM.C0, ov = BM.over;
+  camera.position.set(C0.x + (ov ? .5 : 0), C0.y + (ov ? 2.4 : 4.2), C0.z + (ov ? 6.5 : 12.5)); camera.lookAt(C0.x + (ov ? .5 : 0), C0.y + (ov ? .8 : 1.8), C0.z - (ov ? 2 : 0));
 }
 /* ---------- Häfen mit Bootsladen ---------- */
 const harbors = [];
@@ -3354,7 +3688,7 @@ function updateHUD() {
   if (P.veh) { vh.classList.remove('hide'); const kmh = Math.round(Math.abs(P.veh.speed) * 3.6); const pv = P.veh, info = PLANE_INFO[pv.kind];
     if (pv.type === 'plane') {
       const alt = Math.round(pv.pos.y - surfaceBelow(pv.pos.x, pv.pos.z, pv.pos.y - info.gear) - info.gear), th = Math.round((pv.throttle || 0) * 100);
-      const state = info.heli ? (alt < 1 ? 'Am Boden – steigen zum Abheben' : 'In der Luft') : alt < 1 ? (pv.speed < info.stall ? `GAS + halten · ab ${Math.round(info.stall * 3.6)} km/h Nase hoch = abheben` : 'Jetzt Nase hoch!') : pv.speed < info.stall ? '⚠ Zu langsam!' : 'Im Flug';
+      const state = info.heli ? (alt < 1 ? 'Am Boden – steigen zum Abheben' : 'In der Luft') : alt < 1 ? (pv.speed < info.stall ? `GAS + halten · ab ${Math.round(info.stall * 3.6)} km/h Joystick hoch = abheben` : 'Jetzt Joystick hoch!') : pv.speed < info.stall ? '⚠ Zu langsam!' : 'Im Flug';
       vh.innerHTML = `${kmh} km/h<small>${info.name} · Höhe ${Math.max(0, alt)} m${info.heli ? '' : ` · Schub ${th}%${pv.boost ? ' · 🔥 BOOST' : ''}`}</small>${info.heli ? '' : `<div style="height:6px;width:160px;background:#0006;border-radius:3px;margin-top:4px"><div style="height:100%;width:${th}%;background:#f5c24c;border-radius:3px"></div></div>`}<small style="color:#ffe08a">${state}</small>`;
     } else vh.innerHTML = `${kmh} km/h<small>${VEH[pv.kind] ? VEH[pv.kind].name + (pv.own && S.tune[pv.kind] && S.tune[pv.kind].eng ? ' · Tuning ' + S.tune[pv.kind].eng : '') : 'Auto'}</small>`; }
   else vh.classList.add('hide');
@@ -3448,7 +3782,7 @@ function updateCamera(dt) {
       dist = v.type === 'car' ? (CAR_KINDS[v.kind] && CAR_KINDS[v.kind].len ? 6 + CAR_KINDS[v.kind].len * .9 : 9) : v.kind === 'heli' ? 16 : v.kind === 'jet' ? 24 : 18; sh = 0;
       target = v.pos.clone().setY(v.pos.y + (v.type === 'car' ? 1.8 : 3));
       if (v.type !== 'car' && aimFly) { /* Kamera folgt dem Blick, das Flugzeug folgt der Kamera */ }
-      else if (v.type !== 'car') { const want = v.yaw + Math.PI; let d = want - C.yaw - Math.PI; C.yaw += Math.atan2(Math.sin(d), Math.cos(d)) * Math.min(1, 3 * dt); C.pitch = lerp(C.pitch, .18 + v.pitch * .5 * -1, Math.min(1, 3 * dt)); }
+      else if (v.type !== 'car') { const want = v.yaw + Math.PI; let d = want - C.yaw - Math.PI; C.yaw += Math.atan2(Math.sin(d), Math.cos(d)) * Math.min(1, (v.kind === 'heli' ? 3 : 8) * dt); C.pitch = lerp(C.pitch, .18 + v.pitch * .5 * -1, Math.min(1, 4 * dt)); }
       else if (G.time - C.lastMouse > 1.2) { let d = v.yaw - C.yaw; C.yaw += Math.atan2(Math.sin(d), Math.cos(d)) * Math.min(1, 2.5 * dt); C.pitch = lerp(C.pitch, .18, Math.min(1, 2 * dt)); }
     }
     const back = _v.set(-Math.sin(C.yaw) * Math.cos(C.pitch), Math.sin(C.pitch), -Math.cos(C.yaw) * Math.cos(C.pitch));
@@ -3462,6 +3796,7 @@ function updateCamera(dt) {
     camLook.copy(target).addScaledVector(rt, sh).addScaledVector(back, -10);
     camera.lookAt(camLook);
   }
+  if (BM) bmCamera();
   if (C.shake > 0) { C.shake = Math.max(0, C.shake - dt * 1.8); camera.position.add(_v.set(rand() - .5, rand() - .5, rand() - .5).multiplyScalar(C.shake * .5)); }
   inp.lx = inp.ly = 0;
   P.model.root.visible = (!P.veh || (P.veh.type === 'car' && (CAR_KINDS[P.veh.kind].bike || isSeatCar(P.veh)))) && (C.mode !== 'fps' || !!P.board || !!P.alight);
@@ -3918,6 +4253,7 @@ function netMsg(m) {
   else if (m.t === 's') { const o = others.get(m.id); if (o) { if (!o.tgt) { o.pos.set(m.s[0], m.s[1], m.s[2]); } o.tgt = m.s; } }
   else if (m.t === 'cfg') { const o = others.get(m.id); if (o) { o.cfg = m.cfg; buildOther(o); } }
   else if (m.t === 'adm') admApply(m.a, m.arg, m.from);
+  else if (m.t === 'bm') bmNet(m);
   else if (m.t === 'e') { const o = others.get(m.id); if (o && EMOTES[m.e]) showEmote(o, EMOTES[m.e]); }
 }
 function addOther(id, name, cfg) {
@@ -4015,7 +4351,7 @@ function update(dt) {
     if (pressed.has('heroes')) openHeroes();
     if (pressed.has('phone')) openPhone();
     if (pressed.has('emotes')) openPhone('online');
-    if (pressed.has('flyaim')) { flyAim = !flyAim; try { localStorage.setItem('je.flyAim', flyAim ? '1' : '0'); } catch (e) { } msg(flyAim ? '✈ Blicksteuerung an: das Flugzeug fliegt, wohin du schaust' : '✈ Klassische Steuerung'); if (P.veh && P.veh.type === 'plane') setFlightButtons(P.veh); }
+    if (pressed.has('flyaim') && false) { flyAim = !flyAim; try { localStorage.setItem('je.flyAim', flyAim ? '1' : '0'); } catch (e) { } msg(flyAim ? '✈ Blicksteuerung an: das Flugzeug fliegt, wohin du schaust' : '✈ Klassische Steuerung'); if (P.veh && P.veh.type === 'plane') setFlightButtons(P.veh); }
     if ((G.time | 0) % 5 === 0) returnParkedPlanes();
     if (pressed.has('vehicle')) { if (P.veh) exitVehicle(); else { const v = findVehicle(); if (v && v.tower && !v.tower.owned) msg('Das gehört zum ' + v.tower.name + ' – kaufe den Turm, dann gehört es dir!'); else if (v) enterVehicle(v); } }
     curInteract = findInteract();
@@ -4167,7 +4503,7 @@ function startGame(s) {
   spawnPlayerModel();
   if (s && s.pos && Math.abs(s.pos[0]) < HALF && Math.abs(s.pos[2]) < HALF) { P.pos.set(s.pos[0], s.pos[1], s.pos[2]); P.hp = s.hp || 100; }
   else placeAtTemple(temples.find(t => t.place.name === 'Tokio'));
-  spawnParkedPlanes(); buildHarbors(); buildPortal(); buildBossArena();
+  spawnParkedPlanes(); buildHarbors(); buildBadmintonHalls(); buildPortal(); buildBossArena();
   if (!S.planes.includes('prop')) S.planes.unshift('prop');
   if (!S.skins.includes(S.char)) S.skins.push(S.char);
   P.maxHp = 100 + (charLevel() - 1) * 6;
@@ -4206,5 +4542,5 @@ async function boot(data) {
 const hot = window.claude?.hot;
 if (hot && hot.ready) hot.ready(d => boot(d)); else boot(null);
 // Test-Hook
-window.__JE = { hitEnemy, startBoss, usePortal, get boss() { return boss; }, get portal() { return portal; }, ARENA, etemples, hitTemple, harbors, makeShip, summonVehicle, attachKatana, updatePlane, inp, planes, PLANE_INFO, KATA, buildKatana, KAT, towersList, rideLift, buyTower, openLift, placeBy, towerAt, surfaceBelow, GESTURES, buildHumanoid, animH, playerCfg, scene, camera, NET, others, sendEmote, openPhone, doSpecial: () => doSpecial(stats()), summonVehicle, setWeather, get myRide() { return myRide; }, VEH, STYLES, doLogin, buySkin, buyKatana, KATANAS, get vm() { return vmKatana; }, openShop, usePower, POWERS, selectPower, enemyTarget: () => enemies.find(e => !e.dead), arenas, openDuel, startDuel, DUELS, onRoad, get duel() { return duel; }, S, P, C, G, places, etemples, temples, plots, airports, cars, planes, enemies, startGame, spawnPlane, enterVehicle, heightAt };
+window.__JE = { planeMesh, get BM() { return BM; }, startBM, endBM, bmHalls, openBadminton, bmFinish, hitEnemy, startBoss, usePortal, get boss() { return boss; }, get portal() { return portal; }, ARENA, etemples, hitTemple, harbors, makeShip, summonVehicle, attachKatana, updatePlane, inp, planes, PLANE_INFO, KATA, buildKatana, KAT, towersList, rideLift, buyTower, openLift, placeBy, towerAt, surfaceBelow, GESTURES, buildHumanoid, animH, playerCfg, scene, camera, NET, others, sendEmote, openPhone, doSpecial: () => doSpecial(stats()), summonVehicle, setWeather, get myRide() { return myRide; }, VEH, STYLES, doLogin, buySkin, buyKatana, KATANAS, get vm() { return vmKatana; }, openShop, usePower, POWERS, selectPower, enemyTarget: () => enemies.find(e => !e.dead), arenas, openDuel, startDuel, DUELS, onRoad, get duel() { return duel; }, S, P, C, G, places, etemples, temples, plots, airports, cars, planes, enemies, startGame, spawnPlane, enterVehicle, heightAt };
 })();

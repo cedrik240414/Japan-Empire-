@@ -167,6 +167,9 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .medalpop .medal{font-size:84px;animation:mspin 1.2s ease}.medalpop span{font-size:18px;color:#fff}
 @keyframes mpop{0%{opacity:0;transform:translate(-50%,-30%) scale(.4)}12%{opacity:1;transform:translate(-50%,-50%) scale(1.1)}80%{opacity:1}100%{opacity:0;transform:translate(-50%,-70%) scale(1)}}
 @keyframes mspin{from{transform:rotateY(0)}to{transform:rotateY(720deg)}}
+#bmhud{position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:12;background:rgba(20,14,26,.82);color:#fff;border-radius:14px;padding:8px 16px;font:700 22px system-ui;display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:center;max-width:92vw}
+#bmhud small{font-size:13px;color:#b6ffcb;font-weight:600}#bmhud button{font-size:13px;padding:6px 10px;min-height:0}
+.bmbig{display:block;width:100%;font-size:18px;padding:14px;margin:8px 0;background:#2fb35a}.bmbig small{display:block;font-size:12px;opacity:.85}
 </style>
 </head>
 <body>
@@ -235,6 +238,8 @@ button:disabled{opacity:.45;cursor:not-allowed}
   <div class="items" id="items"></div>
 </div></div>
 
+<div id="bmm" class="modal hide"><div class="panel liftp"><div class="mhead"><h2 id="bmT">Badminton</h2><button class="close" data-close>Schließen</button></div><div id="bmB"></div></div></div>
+<div id="bmhud" class="hide"></div>
 <div id="lift" class="modal hide"><div class="panel liftp"><div class="mhead"><h2 id="liftT">Aufzug</h2><button class="close" data-close>Schließen</button></div><div id="liftB"></div></div></div>
 <div id="mapm" class="modal hide"><button id="mapX" data-close aria-label="Karte schließen">✕</button><div style="display:grid;gap:8px;justify-items:center">
   <canvas id="bigmapc" width="900" height="900"></canvas>
