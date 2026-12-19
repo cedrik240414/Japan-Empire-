@@ -608,6 +608,7 @@ function buildTemples() {
     const yaw = rand() * TAU;
     const t = placeTempleAt(e.x, e.z, yaw, 'enemy', {});
     Object.assign(e, t, { hp: 900, max: 900, alive: true, spawnT: 0, enemies: [] });
+    if (FORTS.includes(e.name)) { e.fort = true; e.hp = e.max = 2600; buildFortWalls(e); }
     reserved.push({ x: e.x, z: e.z, r: 30 });
     // Aura + Orbs
     const aura = new T.Mesh(GEO.sph, new T.MeshBasicMaterial({ color: 0x9b1fff, transparent: true, opacity: .12, blending: T.AdditiveBlending, depthWrite: false }));
@@ -615,11 +616,33 @@ function buildTemples() {
     const orbs = new T.Group();
     for (let i = 0; i < 4; i++) { const o = new T.Mesh(GEO.sphL, new T.MeshBasicMaterial({ color: 0xff2040 })); o.scale.setScalar(.8); o.userData.a = i * TAU / 4; orbs.add(o); }
     orbs.position.set(e.x, e.y + 13, e.z); scene.add(orbs); e.orbs = orbs;
-    const lab = makeLabel('Dämonentempel ' + e.name, 5, { color: '#ff8b8b' }); lab.position.set(e.x, e.y + 17, e.z); scene.add(lab); e.label = lab;
+    const lab = makeLabel((e.fort ? '🏯 Festungstempel ' : 'Dämonentempel ') + e.name + (e.fort ? ' (stark bewacht)' : ''), 5, { color: e.fort ? '#ff4d4d' : '#ff8b8b' }); lab.position.set(e.x, e.y + 17, e.z); scene.add(lab); e.label = lab;
     e.bar = makeBar(10, 0xff3355); e.bar.position.set(e.x, e.y + 22, e.z); scene.add(e.bar);
   }
 }
 
+// Festungstempel: Mauer mit Tor und vier Wachtürmen, doppelt so viele und stärkere Wachen
+const FORTS = ['Osorezan', 'Aso', 'Hida-Alpen', 'Daisetsuzan', 'Kii-Berge'];
+function buildFortWalls(e) {
+  const b = new PB(), R0 = 27, gate = e.yaw, y0 = e.y;
+  for (let i = 0; i < 56; i++) {
+    const a = i / 56 * TAU; let da = a - gate; da = Math.atan2(Math.sin(da), Math.cos(da)); if (Math.abs(da) < .2) continue;
+    const x = Math.sin(a) * R0, z = Math.cos(a) * R0, gy = heightAt(e.x + x, e.z + z) - y0;
+    b.box('#5b5560', x, gy + 2.6, z, 3.3, 5.2 + Math.max(0, -gy), 1.4, a).box('#2a2630', x, gy + 5.5, z, 3.4, .5, 1.8, a);
+    if (i % 2) b.box('#5b5560', x, gy + 6.1, z, 1.2, .8, 1.4, a);
+    addCollider({ x: e.x + x, z: e.z + z, hw: 1.6, hd: 1.6, top: y0 + gy + 5.6 });
+  }
+  for (let k = 0; k < 4; k++) {
+    const a = gate + Math.PI / 4 + k * Math.PI / 2, x = Math.sin(a) * R0, z = Math.cos(a) * R0, gy = heightAt(e.x + x, e.z + z) - y0;
+    b.cyl('#4a4450', x, gy + 4.5, z, 2.6, 9).cyl('#2a2630', x, gy + 9.2, z, 3, .5).add(GEO.cone, '#8a1a1a', x, gy + 11, z, 3.2, 3.2, 3.2).sph('#ff3030', x, gy + 7.5, z, .6);
+    addCollider({ x: e.x + x, z: e.z + z, hw: 2.6, hd: 2.6, top: y0 + gy + 9.4 });
+  }
+  // Torbogen
+  const gx = Math.sin(gate) * R0, gz = Math.cos(gate) * R0;
+  for (const s2 of [-1, 1]) b.box('#3a3440', gx + Math.cos(gate) * 3.6 * s2, 4, gz - Math.sin(gate) * 3.6 * s2, 1.4, 8, 1.8, gate);
+  b.box('#8a1a1a', gx, 8.3, gz, 9, 1, 2, gate);
+  const m = b.mesh(); m.position.set(e.x, y0, e.z); scene.add(m); e.walls = m;
+}
 const arenas = [];
 function buildArena(x, z, yaw, p) {
   reserved.push({ x, z, r: 26 });
@@ -1971,6 +1994,8 @@ for (const [eid, en, col, cat, tier] of ELEMENTS) for (const [fid, fn, price, ma
   const id = eid + '-' + fid; if (id === 'ki-welle') continue;
   POWERS.push({ id, cat, name: en.endsWith('-') ? en + fn[0].toUpperCase() + fn.slice(1) : en + fn, price: Math.round(price * tier / 50) * 50, mana, cd, color: col, desc: desc.replace('ELEMENT', en.replace('-', '').replace(/^Erd$/, 'Erde').replace(/^Drachen$/, 'Drachenfeuer').replace(/^Sternen$/, 'Sternenlicht')), gen: { el: eid, form: fid, tier }, });
 }
+// Die stärkste Kraft – gibt es NUR nach dem Sieg über den Boss (nicht im Shop, nicht über Admin)
+POWERS.push({ id: 'sonnenkaiser', cat: 'legend', name: 'Sonnenkaiser-Sturm', price: 60000, mana: 60, cd: 6, color: '#ffd23f', desc: 'Die stärkste Kraft im Spiel: goldener Strahl, Sonnen-Schockwelle und Meteore aus Licht – auf einmal.' });
 const POW = Object.fromEntries(POWERS.map(p => [p.id, p]));
 const MAXLVL = 5, SLOTS = 6;
 /* ================= Katanas ================= */
@@ -2033,7 +2058,7 @@ const enemies = [], projectiles = [], effects = [], clones = [];
 let selChar = 0;
 
 function loadSave() { try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); return s && s.v === 1 ? s : null; } catch (e) { return null; } }
-function snapshot() { return { v: 1, towers: S.towers, skins: S.skins, look: S.look, style: S.style, sxp: S.sxp, xp: S.xp, vehicles: S.vehicles, tune: S.tune, clock: G.clock, katanas: S.katanas, katana: S.katana, yen: S.yen, powers: S.powers, equip: S.equip, lvl: S.lvl, planes: S.planes, owned: S.owned, destroyed: S.destroyed, char: S.char, sel: S.sel, kills: S.kills, pos: [P.pos.x, P.pos.y, P.pos.z], hp: P.hp, saved: Date.now() }; }
+function snapshot() { return { v: 1, towers: S.towers, skins: S.skins, look: S.look, style: S.style, sxp: S.sxp, xp: S.xp, vehicles: S.vehicles, tune: S.tune, clock: G.clock, katanas: S.katanas, katana: S.katana, yen: S.yen, powers: S.powers, equip: S.equip, lvl: S.lvl, planes: S.planes, owned: S.owned, destroyed: S.destroyed, char: S.char, sel: S.sel, kills: S.kills, pos: [P.pos.x, P.pos.y, P.pos.z], hp: P.hp, bossWon: !!S.bossWon, saved: Date.now() }; }
 function save() { if (G.state !== 'play') return; const d = JSON.stringify(snapshot()); try { localStorage.setItem(SAVE_KEY, d); } catch (e) { } cloudSave(d); }
 /* ---------- Cloud-Spielstand (Online-Datenbank) ---------- */
 let cloudT = 0;
@@ -2212,7 +2237,8 @@ function updatePlayer(dt) {
   }
   const nx = P.pos.x + P.vel.x * dt, nz = P.pos.z + P.vel.z * dt;
   P.pos.x = nx; P.pos.z = nz; P.pos.y += P.vel.y * dt;
-  P.pos.x = clamp(P.pos.x, -HALF + 20, HALF - 20); P.pos.z = clamp(P.pos.z, -HALF + 20, HALF - 20);
+  if (boss) { const ax = P.pos.x - ARENA.x, az = P.pos.z - ARENA.z, l = Math.hypot(ax, az); if (l > ARENA.r - 1.5) { P.pos.x = ARENA.x + ax / l * (ARENA.r - 1.5); P.pos.z = ARENA.z + az / l * (ARENA.r - 1.5); } if (P.pos.y < ARENA.y - 3) { P.pos.set(ARENA.x, ARENA.y + 1, ARENA.z + 20); P.vel.set(0, 0, 0); } }
+  else { P.pos.x = clamp(P.pos.x, -HALF + 20, HALF - 20); P.pos.z = clamp(P.pos.z, -HALF + 20, HALF - 20); }
   let ground = groundAt(P.pos.x, P.pos.z);
   ground = collide(P.pos, .42, ground);
   P.swim = false;
@@ -2357,7 +2383,7 @@ function usePower() {
 function gestureFor(id, pw) {
   const f = pw.gen ? pw.gen.form : id;
   if (['welle', 'fist'].includes(f)) return 0;
-  if (['bolt', 'kette', 'meteor', 'regen', 'zone', 'tele'].includes(f)) return 1;
+  if (['bolt', 'kette', 'meteor', 'regen', 'zone', 'tele', 'sonnenkaiser'].includes(f)) return 1;
   if (['fire', 'ice', 'kugel', 'strahl', 'ki'].includes(f)) return 2;
   if (['salve', 'shield', 'rage', 'heal', 'clone'].includes(f) || id === 'regen') return 3;
   return -1;
@@ -2369,6 +2395,10 @@ function powerEffect(id, pw, st) {
   if (id === 'shield') { P.shield = 8; msg('Schutzschild aktiv!'); sfx('heal'); return; }
   if (id === 'regen') { P.regen = 10; sfx('heal'); return; }
   if (id === 'rage') { P.rage = 10; msg('Kraftrausch!'); sfx('boom'); return; }
+  if (id === 'sonnenkaiser') {
+    P.cast = 1; const m = st.mag; kiBeam(o, aimDirFrom(o), 320 * m, '#ffd23f'); shockwave(P.pos.clone(), 180 * m, '#ffb000', 26);
+    castGen({ color: '#fff1a8', gen: { el: 'licht', form: 'regen', tier: 6 } }, o, st); C.shake = .8; sfx('boom'); return;
+  }
   if (id === 'fire') { P.cast = 1; spawnProj('fire', o, aimDirFrom(o), 'p', 34 * st.mag); sfx('fire'); }
   else if (id === 'ice') { P.cast = 1; spawnProj('ice', o, aimDirFrom(o), 'p', 30 * st.mag); sfx('zap'); }
   else if (id === 'heal') { P.hp = Math.min(P.maxHp, P.hp + 60 * L); particles.emit(_v.copy(P.pos).setY(P.pos.y + 1), 60, '#62f08b', { speed: 3, up: 3, size: 1, life: 1.1, spread: 1.4 }); sfx('heal'); }
@@ -2541,6 +2571,7 @@ function spawnEnemy(t) {
   const e = { h, ninja, pos: new T.Vector3(x, groundAt(x, z), z), vel: new T.Vector3(), face: a, hp: ninja ? 55 : 130, max: ninja ? 55 : 130, temple: t, atk: 1, throwT: 2 + rand() * 2, punch: 0, side: 0, dead: 0, slow: 0, scale: cfg.scale, wander: null, bar: makeBar(1.2, 0xff3355) };
   h.root.position.copy(e.pos); scene.add(h.root); scene.add(e.bar);
   particles.emit(_v.copy(e.pos).setY(e.pos.y + 1), 30, '#9b1fff', { speed: 4, size: 1.4, life: .7 });
+  if (t.fort) { e.hp = e.max = e.max * 2; e.fortG = true; h.root.scale.multiplyScalar(1.1); }
   enemies.push(e); t.enemies.push(e);
 }
 function hitEnemy(e, dmg, dir) {
@@ -2568,8 +2599,8 @@ function destroyTemple(t, reward) {
   for (const e of t.enemies) if (!e.dead) hitEnemy(e, 9999, null);
   if (reward) {
     for (let k = 0; k < 4; k++) setTimeout(() => explode(_v3.set(t.x + (rand() - .5) * 14, t.y + 4 + rand() * 6, t.z + (rand() - .5) * 14).clone(), 6, 0, pick(['#ff3344', '#9b1fff', '#ff8a2a'])), k * 220);
-    S.yen += 600; addXp(200); S.destroyed.push(t.id); msg('Dämonentempel ' + t.name + ' zerstört! +¥600', true); save();
-    if (S.destroyed.length === etemples.length) msg('Ganz Japan ist befreit! Du bist der Kaiser von Japan!', true);
+    S.yen += t.fort ? 2500 : 600; addXp(t.fort ? 600 : 200); S.destroyed.push(t.id); msg((t.fort ? 'Festungstempel ' : 'Dämonentempel ') + t.name + ' zerstört! +¥' + (t.fort ? 2500 : 600), true); medalPop(); updatePortalSlots(); save();
+    if (S.destroyed.length === etemples.length) msg('Alle ' + etemples.length + ' Medaillons! Bring sie zum Portal bei Sendai – dort wartet der Boss!', true);
   }
 }
 function updateEnemies(dt) {
@@ -2580,12 +2611,13 @@ function updateEnemies(dt) {
     t.bar.quaternion.copy(camera.quaternion);
     const d = Math.hypot(t.x - P.pos.x, t.z - P.pos.z);
     t.enemies = t.enemies.filter(e => enemies.includes(e));
-    if (d < 170) { t.spawnT -= dt; if (t.spawnT <= 0 && t.enemies.filter(e => !e.dead).length < 4) { spawnEnemy(t); t.spawnT = 6; } }
+    if (d < 170) { t.spawnT -= dt; if (t.spawnT <= 0 && t.enemies.filter(e => !e.dead).length < (t.fort ? 9 : 4)) { spawnEnemy(t); if (t.fort) spawnEnemy(t); t.spawnT = t.fort ? 4 : 6; } }
     else if (d > 400 && t.enemies.length) { for (const e of t.enemies) removeEnemy(e); t.enemies = []; }
   }
   for (let i = enemies.length - 1; i >= 0; i--) {
     const e = enemies[i];
-    if (e.dead) { e.dead -= dt; animH(e.h, dt, { dead: true }); if (e.dead <= 0) removeEnemy(e); continue; }
+    if (e.dead) { e.dead -= dt; animH(e.h, dt, { dead: true }); if (e.boss && boss && !boss.won) bossDefeated(); if (e.dead <= 0) removeEnemy(e); continue; }
+    if (e.boss) bossTick(e, dt);
     const tx = P.veh ? P.veh.pos : P.pos;
     const dx = tx.x - e.pos.x, dz = tx.z - e.pos.z, d = Math.hypot(dx, dz);
     const chase = d < (S.style === 'ninja' && !e.hurt && e.hp >= e.max ? 32 : 75) && P.dead <= 0;
@@ -2598,7 +2630,7 @@ function updateEnemies(dt) {
       if (e.duel && d > 5) { e.throwT -= dt; if (e.throwT <= 0) { e.throwT = e.duel.fire * (.7 + rand() * .6); e.punch = 1; const o = e.pos.clone().setY(e.pos.y + 1.3); spawnProj('fire', o, _v.copy(tx).setY(tx.y + 1).sub(o).normalize(), 'e', e.duel.dmg); } }
       else if (e.ninja && d > 10 && d < 38) { e.throwT -= dt; if (e.throwT <= 0) { e.throwT = 2.2 + rand() * 1.5; e.punch = 1; const o = e.pos.clone().setY(e.pos.y + 1.3); spawnProj('shuriken', o, _v.copy(tx).setY(tx.y + 1).sub(o).normalize(), 'e', 7); } }
       e.atk -= dt;
-      if (d <= reach + .3 && e.atk <= 0) { e.atk = e.duel ? .6 : e.ninja ? .8 : 1.3; e.punch = 1; e.side ^= 1; setTimeout(() => { if (!e.dead && e.pos.distanceTo(P.pos) < reach + 1.2) hurtPlayer(e.duel ? e.duel.dmg : e.ninja ? 8 : 16); }, 180); }
+      if (d <= reach + .3 && e.atk <= 0) { e.atk = e.duel ? .6 : e.ninja ? .8 : 1.3; e.punch = 1; e.side ^= 1; setTimeout(() => { if (!e.dead && e.pos.distanceTo(P.pos) < reach + 1.2) hurtPlayer(e.duel ? e.duel.dmg : (e.ninja ? 8 : 16) * (e.fortG ? 1.5 : 1)); }, 180); }
       if (e.duel && d > reach) sp = e.duel.spd * (e.slow ? .5 : 1);
       if (e.duel && e.onG && rand() < dt * .35) { e.vel.y = 11; }
     } else {
@@ -2611,7 +2643,7 @@ function updateEnemies(dt) {
     e.pos.addScaledVector(e.vel, dt);
     let g = groundAt(e.pos.x, e.pos.z); g = collide(e.pos, .5 * e.scale, g);
     e.onG = false; if (e.pos.y < g) { e.pos.y = g; e.vel.y = 0; e.onG = true; }
-    if (e.duel) { const ax = e.pos.x - e.temple.x, az = e.pos.z - e.temple.z, l = Math.hypot(ax, az); if (l > 16) { e.pos.x = e.temple.x + ax / l * 16; e.pos.z = e.temple.z + az / l * 16; } }
+    if (e.duel) { const ax = e.pos.x - e.temple.x, az = e.pos.z - e.temple.z, l = Math.hypot(ax, az); const lr = e.duel.r || 16; if (l > lr) { e.pos.x = e.temple.x + ax / l * lr; e.pos.z = e.temple.z + az / l * lr; } }
     if (g < -.8) { e.pos.y = Math.max(e.pos.y, -.9); }
     e.punch = Math.max(0, e.punch - dt * 2.8);
     e.h.root.position.copy(e.pos); e.h.root.rotation.y = e.face;
@@ -2918,6 +2950,7 @@ function findInteract() {
     for (const p of plots) if (!p.owned) consider(p, 13, 'Grundstück kaufen (¥' + p.price + ')', () => buyPlot(p));
     for (const a of airports) consider(a.front, 12, 'Flughafen-Schalter', () => openAirport(a));
     for (const hb of harbors) consider(hb.front, 7, '⚓ Bootsladen öffnen', () => openPhone('garage', 'boats'));
+    if (portal && !boss) consider(portal.pos, 7, S.destroyed.length >= etemples.length ? '🌀 Medaillons einlösen – Boss-Kampf!' : `🌀 Boss-Portal (${S.destroyed.length}/${etemples.length} Medaillons)`, usePortal);
     if (!duel) for (const a of arenas) consider(a.front, 10, 'Duell starten', () => openDuel(a));
     for (const t of towersList) {
       if (!t.owned && Math.abs(P.pos.y - t.y0) < 3) consider(t.front, 6, t.name + ' kaufen (¥' + t.price.toLocaleString('de-DE') + ')', () => buyTower(t));
@@ -2925,6 +2958,99 @@ function findInteract() {
     }
   }
   return best;
+}
+/* ---------- Medaillons, Boss-Portal & Boss-Arena (hinter der Weltgrenze) ---------- */
+let portal = null, boss = null;
+const ARENA = { x: HALF + 1700, z: -HALF - 1700, y: 60, r: 36 };
+function medalPop() {
+  const d = document.createElement('div'); d.className = 'medalpop'; d.innerHTML = `<div class="medal">🏅</div><b>Medaillon erhalten!</b><span>${S.destroyed.length} / ${etemples.length}</span>`;
+  document.body.appendChild(d); sfx('buy'); setTimeout(() => d.remove(), 2600);
+}
+function buildPortal() {
+  const t = temples.find(t => t.place && t.place.name === 'Sendai' && t.kind !== 'owned') || temples[0];
+  // neben dem Tempel in Sendai (rechts vom Eingang)
+  let best = null;
+  for (let k = 0; k < 16 && !best; k++) for (const sd of [1, -1]) {
+    const a = t.yaw + sd * (Math.PI / 2 - k * .06), r = 16 + k, x = t.x + Math.sin(t.yaw) * 14 + Math.sin(a) * r, z = t.z + Math.cos(t.yaw) * 14 + Math.cos(a) * r;
+    if (!onRoad(x, z) && !overlapsCollider(x, z, 4, 4, 1, heightAt(x, z)) && heightAt(x, z) > .5) { best = [x, z]; break; }
+  }
+  const [x, z] = best || [t.x + Math.sin(t.yaw) * 30, t.z + Math.cos(t.yaw) * 30], y = groundAt(x, z);
+  const g = new T.Group(); g.position.set(x, y, z); g.rotation.y = t.yaw; scene.add(g);
+  const b = new PB(); b.cyl('#6a6670', 0, .25, 0, 5.2, .5).cyl('#4a4650', 0, .55, 0, 4.4, .2);
+  for (const s2 of [-1, 1]) b.box('#3a3640', s2 * 3.6, 3.6, 0, 1.2, 7.2, 1.2).box('#c62f2f', s2 * 3.6, 7.4, 0, 1.4, .5, 1.4);
+  b.box('#2a2630', 0, 7.9, 0, 9.4, .7, 1.4).box('#c62f2f', 0, 7.2, 0, 8, .35, 1);
+  g.add(b.mesh());
+  const swirl = new T.Mesh(new T.CircleGeometry(3, 40), new T.MeshBasicMaterial({ color: 0x8a2be2, transparent: true, opacity: .75, side: T.DoubleSide, blending: T.AdditiveBlending, depthWrite: false }));
+  swirl.position.set(0, 3.7, 0); g.add(swirl);
+  const inner = new T.Mesh(new T.RingGeometry(1, 2.6, 40, 1, 0, 4.2), new T.MeshBasicMaterial({ color: 0xff4df0, transparent: true, opacity: .8, side: T.DoubleSide, blending: T.AdditiveBlending, depthWrite: false }));
+  inner.position.set(0, 3.7, .02); g.add(inner);
+  const slots = [];
+  for (let i = 0; i < etemples.length; i++) { const a = i / etemples.length * TAU, sm = new T.Mesh(GEO.sphL, new T.MeshStandardMaterial({ color: '#333', metalness: .8, roughness: .3, emissive: 0x000000 })); sm.scale.setScalar(.28); sm.position.set(Math.sin(a) * 3.35, 3.7 + Math.cos(a) * 3.35, .1); g.add(sm); slots.push(sm); }
+  const lab = makeLabel('🌀 Boss-Portal', 3, { color: '#e0a8ff' }); lab.position.set(x, y + 10, z); scene.add(lab);
+  portal = { pos: new T.Vector3(x, y, z), g, swirl, inner, slots };
+  updatePortalSlots();
+}
+function updatePortalSlots() {
+  if (!portal) return; const n = S.destroyed.length;
+  portal.slots.forEach((m, i) => { const on = i < n; m.material.color.set(on ? '#ffd23f' : '#333'); m.material.emissive.set(on ? '#7a5200' : '#000000'); });
+}
+function buildBossArena() {
+  const b = new PB(), { r } = ARENA;
+  b.cyl('#2a2228', 0, -3, 0, r + 2, 6).cyl('#4a3a40', 0, .02, 0, r, .1).cyl('#8a1a1a', 0, .06, 0, r * .55, .05).cyl('#4a3a40', 0, .08, 0, r * .5, .05).cyl('#ffb000', 0, .1, 0, 3, .05);
+  for (let i = 0; i < 14; i++) { const a = i / 14 * TAU, x = Math.sin(a) * (r + .5), z = Math.cos(a) * (r + .5); b.cyl('#1a1418', x, 4, z, 1, 8).sph('#ff4020', x, 8.6, z, .8).add(GEO.cone, '#1a1418', x, -8, z, 2, 10, 2, Math.PI); }
+  for (let i = 0; i < 4; i++) { const a = i / 4 * TAU + .4; b.add(GEO.cone, '#2a2228', Math.sin(a) * (r + 30), -20, Math.cos(a) * (r + 30), 12, 40, 12, Math.PI); }
+  const m = b.mesh(); m.position.set(ARENA.x, ARENA.y, ARENA.z); scene.add(m);
+  const lava = new T.Mesh(new T.CircleGeometry(r + 260, 40), new T.MeshBasicMaterial({ color: 0x5a0a00 })); lava.rotation.x = -Math.PI / 2; lava.position.set(ARENA.x, ARENA.y - 40, ARENA.z); scene.add(lava);
+  addCollider({ x: ARENA.x, z: ARENA.z, hw: r + 1, hd: r + 1, top: ARENA.y, bot: ARENA.y - 6 });
+}
+function usePortal() {
+  if (S.destroyed.length < etemples.length) { msg(`Du brauchst alle ${etemples.length} Medaillons! Du hast ${S.destroyed.length}. Zerstöre die Dämonentempel (rote Punkte auf der Karte).`, true); return; }
+  startBoss();
+}
+function startBoss() {
+  boss = { back: P.pos.clone(), won: false, t: 0 };
+  for (let i = enemies.length - 1; i >= 0; i--) if (!enemies[i].boss) removeEnemy(enemies[i]);
+  P.pos.set(ARENA.x, ARENA.y + .5, ARENA.z + 24); P.vel.set(0, 0, 0); P.face = Math.PI; C.yaw = Math.PI; P.fly = false;
+  P.hp = P.maxHp; P.mana = P.maxMana;
+  const cfg = { f: 0, skin: '#2a0a3a', hair: 'messy', hairC: '#ffffff', eye: '#ff2020', outfit: 'hakama', top: '#2a0a3a', bottom: '#8a1a1a', shoe: '#111', acc1: '#ffd23f', shirt: '#111', extras: [], horns: true, club: true, scale: 3.2 };
+  const h = buildHumanoid(cfg);
+  const e = { h, boss: true, ninja: false, pos: new T.Vector3(ARENA.x, ARENA.y, ARENA.z - 14), vel: new T.Vector3(), face: 0, hp: 9000, max: 9000, temple: { x: ARENA.x, z: ARENA.z, enemies: [] }, atk: 1.5, throwT: 2, punch: 0, side: 0, dead: 0, slow: 0, scale: cfg.scale, wander: null, bar: makeBar(4, 0xff2050), duel: { fire: 1.6, dmg: 20, spd: 6.5, r: ARENA.r - 3 }, slamT: 6, rainT: 10 };
+  h.root.position.copy(e.pos); scene.add(h.root); scene.add(e.bar); enemies.push(e); boss.e = e;
+  particles.emit(_v.copy(e.pos).setY(e.pos.y + 4), 120, '#9b1fff', { speed: 8, size: 2, life: 1.2 });
+  msg('👹 Der Dämonenkaiser erwacht! Besiege ihn!', true); sfx('boom'); C.shake = .6; save();
+}
+function bossTick(e, dt) {
+  boss.t += dt;
+  const rage = e.hp < e.max * .5; e.duel.fire = rage ? 1 : 1.6; e.duel.spd = rage ? 8.5 : 6.5;
+  e.slamT -= dt; e.rainT -= dt;
+  if (e.slamT <= 0) { // Stampfer: Schockwelle, man muss wegspringen
+    e.slamT = rage ? 4.5 : 6.5; e.punch = 1; C.shake = .7;
+    const p = e.pos.clone(); particles.emit(_v.copy(p).setY(p.y + .5), 80, '#ff3030', { speed: 18, size: 2, life: .6 }); sfx('boom');
+    if (P.pos.distanceTo(p) < 13 && P.pos.y < ARENA.y + 1.2) hurtPlayer(rage ? 30 : 22);
+  }
+  if (e.rainT <= 0) { // Feuerregen auf den Spieler
+    e.rainT = rage ? 7 : 11; msg('☄ Feuerregen! Lauf weg!');
+    for (let i = 0; i < (rage ? 10 : 6); i++) setTimeout(() => { if (!boss || boss.won) return; const q = P.pos.clone().add(_v.set((rand() - .5) * 14, 0, (rand() - .5) * 14)); q.y = ARENA.y; particles.emit(_v2.copy(q).setY(q.y + .3), 20, '#ff6a1a', { speed: 2, size: 1.5, life: .6 }); setTimeout(() => { if (boss && !boss.won) explode(q, 5, 24, '#ff4020', 'e'); }, 700); }, i * 250);
+  }
+}
+function bossDefeated() {
+  boss.won = true; S.bossWon = true;
+  for (let k = 0; k < 6; k++) setTimeout(() => explode(_v3.set(ARENA.x + (rand() - .5) * 20, ARENA.y + 3 + rand() * 8, ARENA.z + (rand() - .5) * 20).clone(), 6, 0, pick(['#ffd23f', '#ff8a2a', '#ffffff'])), k * 300);
+  const had = S.powers.includes('sonnenkaiser');
+  if (!had) { S.powers.push('sonnenkaiser'); const free = S.equip.findIndex(x => !x); if (free >= 0) S.equip[free] = 'sonnenkaiser'; else S.equip[S.sel] = 'sonnenkaiser'; }
+  S.yen += 25000; addXp(3000); renderHotbar(); save();
+  msg('👑 Du hast den Dämonenkaiser besiegt! +¥25.000', true);
+  setTimeout(() => msg(had ? 'Du hast den Sonnenkaiser-Sturm schon – noch stärker durch den Sieg!' : '☀ Neue Kraft: SONNENKAISER-STURM – die stärkste Kraft im Spiel!', true), 1500);
+  setTimeout(endBoss, 7000);
+}
+function endBoss() {
+  if (!boss) return; const back = boss.back;
+  if (boss.e && !boss.e.dead) removeEnemy(boss.e);
+  boss = null; P.pos.copy(back); P.pos.x += 3; P.vel.set(0, 0, 0); P.pos.y = groundAt(P.pos.x, P.pos.z) + .5; msg('Zurück in Japan beim Portal.');
+}
+function updateBossState(dt) {
+  if (portal) { portal.swirl.rotation.z += dt * 1.5; portal.inner.rotation.z -= dt * 3; const full = S.destroyed.length >= etemples.length; portal.swirl.material.opacity = full ? .85 + Math.sin(G.time * 4) * .1 : .35; }
+  if (boss && P.dead > 0 && !boss.won) { const e = boss.e; boss.won = true; if (e) removeEnemy(e); const back = boss.back; boss = null; setTimeout(() => msg('Der Dämonenkaiser war zu stark. Versuch es nochmal am Portal – deine Medaillons behältst du!', true), 3200); }
 }
 /* ---------- Häfen mit Bootsladen ---------- */
 const harbors = [];
@@ -3097,7 +3223,7 @@ function updateHUD() {
   let near = null, nd = 1e9; for (const p of places) { const d = Math.hypot(p.x - P.pos.x, p.z - P.pos.z) - p.size; if (d < nd) { nd = d; near = p; } }
   $('loc').textContent = duel ? `Duell: ${duel.e.duelName} ${Math.max(0, Math.ceil(duel.e.hp))}/${duel.e.max} LP` : nd < 40 ? near.name : 'bei ' + near.name;
   $('clock').textContent = `${clockText()} · ${weatherName()} · Lv ${charLevel()} · ${STYLES[S.style].icon} ${STYLES[S.style].name}${P.spCd > 0 ? ' (' + Math.ceil(P.spCd) + ')' : ' ✓'}`;
-  $('quest').textContent = `Dämonentempel zerstört: ${S.destroyed.length}/${etemples.length} · Eigene Tempel: ${S.owned.length}`;
+  $('quest').textContent = boss ? `⚔ BOSS-KAMPF: ${boss.e ? Math.max(0, Math.ceil(boss.e.hp / boss.e.max * 100)) : 0}%` : `🏅 Medaillons: ${S.destroyed.length}/${etemples.length} · Eigene Tempel: ${S.owned.length}${S.bossWon ? ' · 👑 Boss besiegt' : ''}`;
   const pr = $('prompt');
   const veh = !P.veh && findVehicle();
   let txt = '';
@@ -3410,7 +3536,7 @@ function admApply(a, arg, from) {
   else if (a === 'heal') { P.hp = P.maxHp; P.mana = P.maxMana; if (from) msg(by + 'Leben & Mana voll!', true); }
   else if (a === 'god') { P.god = !P.god; if (from) msg(by + (P.god ? 'du bist unverwundbar!' : 'Unverwundbar ist aus'), true); }
   else if (a === 'turbo') { P.turbo = !P.turbo; if (from) msg(by + (P.turbo ? 'Superschnell an!' : 'Superschnell aus'), true); }
-  else if (a === 'all') { for (const pw of POWERS) if (!S.powers.includes(pw.id)) S.powers.push(pw.id); for (const k of KATANAS) if (!S.katanas.includes(k.id)) S.katanas.push(k.id); renderHotbar(); if (from) msg(by + 'du hast alle Kräfte & Katanas!', true); }
+  else if (a === 'all') { for (const pw of POWERS) if (pw.cat !== 'legend' && !S.powers.includes(pw.id)) S.powers.push(pw.id); for (const k of KATANAS) if (!S.katanas.includes(k.id)) S.katanas.push(k.id); renderHotbar(); if (from) msg(by + 'du hast alle Kräfte & Katanas!', true); }
   else if (a === 'bring' && Array.isArray(arg)) { if (P.veh) exitVehicle(); const x = arg[0] + 3, z = arg[2] + 3; P.pos.set(x, groundAt(x, z) + .5, z); P.vel.set(0, 0, 0); if (from) msg(by + 'du wurdest geholt!', true); }
   else if (a === 'place' && typeof arg === 'string') { const pl = places.find(p => p.name === arg); if (pl) { if (P.veh) exitVehicle(); P.pos.set(pl.x + 6, groundAt(pl.x + 6, pl.z + 6) + 1, pl.z + 6); P.vel.set(0, 0, 0); msg((by || '') + 'Teleport nach ' + pl.name, !!from); } }
   else if (a === 'kick') { msg(by + 'du wurdest für 10 Minuten aus dem Online-Modus entfernt.', true); }
@@ -3459,7 +3585,7 @@ function wireAdmin(b) {
     else if (a[0] === 'w') setWeather(a.slice(1));
     else if (a === 'god') P.god = !P.god; else if (a === 'turbo') P.turbo = !P.turbo;
     else if (a === 'mana') { P.mana = P.maxMana; P.hp = P.maxHp; }
-    else if (a === 'all') { for (const pw of POWERS) if (!S.powers.includes(pw.id)) S.powers.push(pw.id); for (const k of KATANAS) if (!S.katanas.includes(k.id)) S.katanas.push(k.id); renderHotbar(); }
+    else if (a === 'all') { for (const pw of POWERS) if (pw.cat !== 'legend' && !S.powers.includes(pw.id)) S.powers.push(pw.id); for (const k of KATANAS) if (!S.katanas.includes(k.id)) S.katanas.push(k.id); renderHotbar(); }
     else if (a.startsWith('tp:')) { const pl = places.find(p => p.name === a.slice(3)); if (pl) { if (P.veh) exitVehicle(); P.pos.set(pl.x + 6, groundAt(pl.x + 6, pl.z + 6) + 1, pl.z + 6); P.vel.set(0, 0, 0); closeUI(); msg('Teleport nach ' + pl.name); return; } }
     sfx('buy'); save(); renderPhone();
   });
@@ -3801,7 +3927,7 @@ function update(dt) {
       }
     }
     for (const sp of spinners) sp.mesh.rotation.y += sp.speed * dt;
-    updateEnemies(dt); updateDuel(); updateProjectiles(dt); updateEffects(dt); updateClones(dt); updateNPCs(dt);
+    updateEnemies(dt); updateBossState(dt); updateDuel(); updateProjectiles(dt); updateEffects(dt); updateClones(dt); updateNPCs(dt);
     // Münzen
     let ci = 0; const spin = G.time * 3;
     for (const c of coins) {
@@ -3906,7 +4032,7 @@ function toMenu() {
 }
 function applySave(s) {
   Object.assign(S, { skins: (s.skins || []).concat(s.skins && s.skins.includes(s.char || 0) ? [] : [s.char || 0]), look: s.look || null, style: s.style || 'samurai', sxp: s.sxp || {}, xp: s.xp || 0, vehicles: s.vehicles || [], tune: s.tune || {}, katanas: s.katanas || [], katana: s.katana || null, equip: s.equip || (s.powers || []).slice(0, SLOTS), lvl: s.lvl || {}, yen: s.yen, powers: s.powers || [], planes: s.planes || [], owned: s.owned || [], destroyed: s.destroyed || [], char: s.char || 0, sel: s.sel || 0, kills: s.kills || 0 });
-  S.towers = s.towers || [];
+  S.towers = s.towers || []; S.bossWon = !!s.bossWon;
   for (const id of S.towers) { const t = towersList.find(t => t.id === id); if (t && !t.owned) ownTower(t, false); }
   for (const id of S.owned) { const p = plots.find(p => p.id === id); if (p && !p.owned) ownPlot(p, false); }
   for (const id of S.destroyed) { const t = etemples.find(t => t.id === id); if (t && t.alive) destroyTemple(t, false); }
@@ -3918,14 +4044,14 @@ function startGame(s) {
   if (s) applySave(s);
   else {
     let k = null; try { k = JSON.parse(sessionStorage.getItem('je.keep')); sessionStorage.removeItem('je.keep'); } catch (e) { }
-    k = k || {};
+    k = k || {}; S.bossWon = !!k.bossWon;
     Object.assign(S, { skins: k.skins || (k.char != null ? [k.char] : []), look: k.look || null, style: k.style || 'samurai', sxp: k.sxp || {}, xp: k.xp || 0, vehicles: k.vehicles || [], tune: k.tune || {}, katanas: k.katanas || [], katana: k.katana || null,
       equip: k.equip || (k.powers || []).slice(0, SLOTS), lvl: k.lvl || {}, yen: selChar === 0 ? 800 : 300, powers: k.powers || [], planes: k.planes || [], towers: [], owned: [], destroyed: [], char: selChar, sel: 0, kills: k.kills || 0 });
   }
   spawnPlayerModel();
-  if (s && s.pos) { P.pos.set(s.pos[0], s.pos[1], s.pos[2]); P.hp = s.hp || 100; }
+  if (s && s.pos && Math.abs(s.pos[0]) < HALF && Math.abs(s.pos[2]) < HALF) { P.pos.set(s.pos[0], s.pos[1], s.pos[2]); P.hp = s.hp || 100; }
   else placeAtTemple(temples.find(t => t.place.name === 'Tokio'));
-  spawnParkedPlanes(); buildHarbors();
+  spawnParkedPlanes(); buildHarbors(); buildPortal(); buildBossArena();
   if (!S.planes.includes('prop')) S.planes.unshift('prop');
   if (!S.skins.includes(S.char)) S.skins.push(S.char);
   P.maxHp = 100 + (charLevel() - 1) * 6;
@@ -3964,5 +4090,5 @@ async function boot(data) {
 const hot = window.claude?.hot;
 if (hot && hot.ready) hot.ready(d => boot(d)); else boot(null);
 // Test-Hook
-window.__JE = { harbors, makeShip, summonVehicle, attachKatana, updatePlane, inp, planes, PLANE_INFO, KATA, buildKatana, KAT, towersList, rideLift, buyTower, openLift, placeBy, towerAt, surfaceBelow, GESTURES, buildHumanoid, animH, playerCfg, scene, camera, NET, others, sendEmote, openPhone, doSpecial: () => doSpecial(stats()), summonVehicle, setWeather, get myRide() { return myRide; }, VEH, STYLES, doLogin, buySkin, buyKatana, KATANAS, get vm() { return vmKatana; }, openShop, usePower, POWERS, selectPower, enemyTarget: () => enemies.find(e => !e.dead), arenas, openDuel, startDuel, DUELS, onRoad, get duel() { return duel; }, S, P, C, G, places, etemples, temples, plots, airports, cars, planes, enemies, startGame, spawnPlane, enterVehicle, heightAt };
+window.__JE = { hitEnemy, startBoss, usePortal, get boss() { return boss; }, get portal() { return portal; }, ARENA, etemples, hitTemple, harbors, makeShip, summonVehicle, attachKatana, updatePlane, inp, planes, PLANE_INFO, KATA, buildKatana, KAT, towersList, rideLift, buyTower, openLift, placeBy, towerAt, surfaceBelow, GESTURES, buildHumanoid, animH, playerCfg, scene, camera, NET, others, sendEmote, openPhone, doSpecial: () => doSpecial(stats()), summonVehicle, setWeather, get myRide() { return myRide; }, VEH, STYLES, doLogin, buySkin, buyKatana, KATANAS, get vm() { return vmKatana; }, openShop, usePower, POWERS, selectPower, enemyTarget: () => enemies.find(e => !e.dead), arenas, openDuel, startDuel, DUELS, onRoad, get duel() { return duel; }, S, P, C, G, places, etemples, temples, plots, airports, cars, planes, enemies, startGame, spawnPlane, enterVehicle, heightAt };
 })();
