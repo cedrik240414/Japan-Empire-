@@ -28,6 +28,9 @@
 - **Doppel-Katana** (Nitōryū, Feuer & Eis): ein Schwert in jeder Hand, 5 Doppel-Kombos, Spezial: Klingensturm
 - 🏸 **Badmintonhallen** in 6 Städten: gegen den Bot **Bertholt** oder andere Online-Spieler; der Verlierer macht im Hintergrund Liegestütze (Bertholt schafft sie nicht)
 - 🏚 **Altes Hotel Kurayami** ganz im Norden von Hokkaido: Fahrstuhl in der Lobby spielt verrückt und bringt dich auf **Etage 666** – dunkel, verstaubt, nur mit Taschenlampe. Finde den anderen Aufzug, während dich eine Gestalt verfolgt, die sich nur bewegt, wenn du sie nicht anschaust
+- ✋ **Fundsachen** überall in Städten und Dörfern: auf Tischen (Geldbörse, Uhr, Handy, Onigiri, Manatrank, Schriftrolle, Zauberbuch) und am Boden (Münzbeutel, Edelstein, Schlüssel, Glücksmünze) – mit eigenen Aufheb-Animationen (Tisch, Einstecken, Hinknien)
+- 🚁 **Einsteige-Animationen** für Heli/Flugzeug (hochsteigen, ducken, hinsetzen) und Kampfjet (Leiter hoch, Bein rüber, zurücklehnen)
+- 🏊 **Kopfsprung ins Wasser**: am Ufer springen, wenn vorne Wasser ist
 - ✈ Flugsteuerung wie im Video: Kamera fest hinter dem Flugzeug, Joystick hoch/runter = steigen/sinken, GAS+/GAS− auf den Sprung-/Runter-Knöpfen; realistischere Flugzeugmodelle
 - **Bootsläden** an 10 Häfen: japanische Boote (Wasen, Yakatabune, Atakebune-Samurai-Kriegsschiff) und normale Boote (Fischerboot, Jetski, Speedboot, Luxusyacht) plus das eigene Piratenschiff „Kitsune-Maru“
 - Realistischeres Fliegen: GAS+/GAS−, Schub in %, BOOST, erst rollen und dann abheben, Landehilfe für sanftes Aufsetzen

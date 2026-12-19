@@ -1723,6 +1723,8 @@ function animH(h, dt, st) {
     if (gesturePose(st.gest.g, st.gest.t, pose)) ({ shL, shR, szL, szR, elL, elR, spX, spY, headX } = pose);
   } else if (st.cast > 0) { const pp = Math.sin(clamp(st.cast, 0, 1) * Math.PI); shL = lerp(shL, -1.5, pp); shR = lerp(shR, -1.5, pp); elL = lerp(elL, -.1, pp); elR = lerp(elR, -.1, pp); szL = lerp(szL, -.1, pp); szR = lerp(szR, .1, pp); }
   if (st.pushup !== undefined) { const u = clamp(st.pushup, -.4, 1), ua = Math.max(0, u); bodyX = 1.45; bodyY = .2 + u * .2; shL = shR = -1.5 - (1 - ua) * .35; szL = .22; szR = -.22; elL = elR = -(1 - ua) * 1.5; thL = thR = -.05; knL = knR = .02; headX = -.75; spX = 0; spY = 0; }
+  if (st.dive !== undefined) { const u = st.dive, c = u < .18 ? Math.sin(u / .18 * Math.PI) : 0; shL = shR = -2.95; szL = .12; szR = -.12; elL = elR = -.05; thL = thR = -.1 * c; knL = knR = .05 + c * .9; bodyX = Math.max(0, (u - .12) / .88) * 1.85; bodyY = .93 - c * .15; headX = -.15; spX = 0; spY = 0; }
+  if (st.pick) { const pose = { thL, thR, knL, knR, shL, shR, elL, elR, szL, szR, spX, spY, bodyY, bodyX, headX }; pickPose(st.pick.k, st.pick.u, pose); ({ thL, thR, knL, knR, shL, shR, elL, elR, szL, szR, spX, spY, bodyY, bodyX, headX } = pose); }
   if (st.dead) { bodyX = -1.45; bodyY = .25; }
   _lr(h.hL, 'x', thL, k); _lr(h.hR, 'x', thR, k); _lr(h.kL, 'x', knL, k); _lr(h.kR, 'x', knR, k);
   _lr(h.sL, 'x', shL, k); _lr(h.sR, 'x', shR, k); _lr(h.sL, 'z', szL, k); _lr(h.sR, 'z', szR, k);
@@ -2214,7 +2216,7 @@ const enemies = [], projectiles = [], effects = [], clones = [];
 let selChar = 0;
 
 function loadSave() { try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); return s && s.v === 1 ? s : null; } catch (e) { return null; } }
-function snapshot() { return { v: 1, towers: S.towers, skins: S.skins, look: S.look, style: S.style, sxp: S.sxp, xp: S.xp, vehicles: S.vehicles, tune: S.tune, clock: G.clock, katanas: S.katanas, katana: S.katana, yen: S.yen, powers: S.powers, equip: S.equip, lvl: S.lvl, planes: S.planes, owned: S.owned, destroyed: S.destroyed, char: S.char, sel: S.sel, kills: S.kills, pos: HT && hotel ? [hotel.out.x, hotel.out.y, hotel.out.z] : [P.pos.x, P.pos.y, P.pos.z], hp: P.hp, bossWon: !!S.bossWon, hotelWon: !!S.hotelWon, veh: vehSnap(), saved: Date.now() }; }
+function snapshot() { return { v: 1, towers: S.towers, skins: S.skins, look: S.look, style: S.style, sxp: S.sxp, xp: S.xp, vehicles: S.vehicles, tune: S.tune, clock: G.clock, katanas: S.katanas, katana: S.katana, yen: S.yen, powers: S.powers, equip: S.equip, lvl: S.lvl, planes: S.planes, owned: S.owned, destroyed: S.destroyed, char: S.char, sel: S.sel, kills: S.kills, pos: HT && hotel ? [hotel.out.x, hotel.out.y, hotel.out.z] : [P.pos.x, P.pos.y, P.pos.z], hp: P.hp, bossWon: !!S.bossWon, hotelWon: !!S.hotelWon, found: S.found || 0, veh: vehSnap(), saved: Date.now() }; }
 // Fahrzeug, in dem man sitzt, mitspeichern (damit es nach einem Update / Weiterspielen noch da ist)
 function vehSnap() {
   const v = P.veh; if (!v || BM) return null;
@@ -2417,6 +2419,8 @@ function updatePlayer(dt) {
     if (P.dead <= 0) { const t = respawnPoint(); placeAtTemple(t); P.hp = P.maxHp; P.mana = P.maxMana; P.model.body.rotation.x = 0; msg('Wiederbelebt bei ' + t.name); }
     return;
   }
+  if (P.pick && pickUpdate(dt)) return;
+  if (P.pboard && pboardUpdate(dt)) return;
   // Blickrichtung
   fwd.set(Math.sin(C.yaw), 0, Math.cos(C.yaw)); right.set(-Math.cos(C.yaw), 0, Math.sin(C.yaw));
   const dir = _v.set(0, 0, 0).addScaledVector(fwd, inp.my).addScaledVector(right, inp.mx);
@@ -2431,8 +2435,13 @@ function updatePlayer(dt) {
     P.vel.y += (vy * 14 * (P.dash > 0 ? 2 : 1) - P.vel.y) * Math.min(1, 6 * dt);
   } else {
     P.vel.y -= 32 * dt;
-    if (inp.jump && (P.onGround || P.swim)) { P.vel.y = P.swim ? 7 : 11.5; P.onGround = false; sfx('jump'); }
+    // Kopfsprung ins Wasser (wie im Video): am Ufer/Beckenrand springen, wenn vorne Wasser ist
+    const fdx = Math.sin(P.face), fdz = Math.cos(P.face);
+    if (inp.jump && P.onGround && !P.swim && !P.dive && !P.veh && groundAt(P.pos.x + fdx * 3.5, P.pos.z + fdz * 3.5) < -1.2 && groundAt(P.pos.x + fdx * 1.5, P.pos.z + fdz * 1.5) < P.pos.y + .3) {
+      P.dive = { t: 0, dx: fdx, dz: fdz }; P.vel.y = 8; P.onGround = false; sfx('jump');
+    } else if (inp.jump && (P.onGround || P.swim)) { P.vel.y = P.swim ? 7 : 11.5; P.onGround = false; sfx('jump'); }
   }
+  if (P.dive) { P.dive.t += dt; P.vel.x = P.dive.dx * 7.5; P.vel.z = P.dive.dz * 7.5; P.face = Math.atan2(P.dive.dx, P.dive.dz); }
   const nx = P.pos.x + P.vel.x * dt, nz = P.pos.z + P.vel.z * dt;
   P.pos.x = nx; P.pos.z = nz; P.pos.y += P.vel.y * dt;
   if (boss) { const ax = P.pos.x - ARENA.x, az = P.pos.z - ARENA.z, l = Math.hypot(ax, az); if (l > ARENA.r - 1.5) { P.pos.x = ARENA.x + ax / l * (ARENA.r - 1.5); P.pos.z = ARENA.z + az / l * (ARENA.r - 1.5); } if (P.pos.y < ARENA.y - 3) { P.pos.set(ARENA.x, ARENA.y + 1, ARENA.z + 20); P.vel.set(0, 0, 0); } }
@@ -2443,6 +2452,7 @@ function updatePlayer(dt) {
   if (ground < -0.9 && P.pos.y < -0.9 && !P.fly) { P.swim = true; P.pos.y = -0.9; P.vel.y = Math.max(P.vel.y, 0); }
   if (P.pos.y <= ground) { if (P.vel.y < -40 && !P.fly) { /* harte Landung */ particles.emit(P.pos, 20, '#d8c9a8', { speed: 8, size: 1.2, life: .6 }); C.shake = .4; } P.pos.y = ground; if (P.vel.y < 0) P.vel.y = 0; P.onGround = true; }
   else P.onGround = P.pos.y - ground < .05;
+  if (P.dive && (P.swim || (P.onGround && P.dive.t > .25) || P.dive.t > 4)) { if (P.swim) { particles.emit(_v.copy(P.pos).setY(-.8), 40, '#e8f6ff', { speed: 7, size: 1.1, life: .7 }); sfx('door'); C.shake = .15; P.vel.x *= .4; P.vel.z *= .4; } P.dive = null; }
   if (P.fly && P.onGround && !inp.jump) { /* landen */ }
   // Ausrichtung
   const hs = Math.hypot(P.vel.x, P.vel.z);
@@ -2458,7 +2468,7 @@ function updatePlayer(dt) {
   P.slash = Math.max(0, P.slash - dt * 2.6);
   if (P.kata) { P.kata.t += dt; const K0 = P.kata.mv || (P.kata.L || KATA)[P.kata.k]; if (P.kata.t >= K0.dur) P.kata = null; }
   P.wsCd = Math.max(0, (P.wsCd || 0) - dt);
-  animH(P.model, dt, { speed: hs, air: !P.onGround && !P.fly && !P.swim, fly: P.fly && !P.onGround, swim: P.swim, punch: P.punch, side: P.side, cast: P.cast, gest: P.gest, kata: P.kata, slash: P.slash, katana: S.katana && !P.sheathed });
+  animH(P.model, dt, { speed: hs, air: !P.onGround && !P.fly && !P.swim, fly: P.fly && !P.onGround, swim: P.swim, punch: P.punch, side: P.side, cast: P.cast, gest: P.gest, kata: P.kata, slash: P.slash, katana: S.katana && !P.sheathed, dive: P.dive ? clamp(P.dive.t / .75, 0, 1) : undefined });
   if (P.dash > 0 && hs > 3) particles.emit(_v2.copy(P.pos).setY(P.pos.y + 1), 2, '#bfe6ff', { speed: .5, size: 1.4, life: .35, spread: .6 });
   if (P.fly && !P.onGround) particles.emit(_v2.copy(P.pos).setY(P.pos.y + .2), 1, '#ffd23f', { speed: 1, size: .8, life: .4, spread: .3 });
   // Mana & Regeneration
@@ -3174,7 +3184,7 @@ function findInteract() {
   let best = null, bd = 1e9;
   const consider = (pos, r, label, act) => { const d = Math.hypot(pos.x - P.pos.x, pos.z - P.pos.z); if (d < r && d < bd) { bd = d; best = { label, act }; } };
   if (!P.veh) {
-    hotelInteract(consider); if (HT) return best;
+    findInteractAll(consider); hotelInteract(consider); if (HT) return best;
     for (const t of temples) consider(t.front, 9, (t.kind === 'owned' ? 'Dein Tempel – Shop öffnen' : 'Tempel-Shop öffnen'), () => openShop(t));
     for (const p of plots) if (!p.owned) consider(p, 13, 'Grundstück kaufen (¥' + p.price + ')', () => buyPlot(p));
     for (const a of airports) consider(a.front, 12, 'Flughafen-Schalter', () => openAirport(a));
@@ -3586,6 +3596,181 @@ function hotelInteract(consider) {
     if (hInside(c)) consider(hCenter(c), 3, c.name === 'start' ? '🛗 Knöpfe drücken' : '🛗 Etage wählen', () => hPanel(c));
     else if (c.tgt === 0 && c.name !== 'start') consider(hFront(c), 2.8, '🛗 Aufzug rufen', () => hCall(c));
   }
+}
+/* ---------- Fundsachen: auf Tischen & am Boden, mit Aufheb-Animationen ---------- */
+const FIND = {
+  geld: { name: 'Geldbörse', how: 'pocket', yen: [180, 650], c: '#6a3a1a' },
+  handy: { name: 'Altes Handy', how: 'pocket', yen: [250, 500], c: '#222' },
+  uhr: { name: 'Goldene Uhr', how: 'pocket', yen: [900, 1600], c: '#e0b030' },
+  onigiri: { name: 'Onigiri', how: 'table', hp: 45, c: '#f4f4f0' },
+  trank: { name: 'Manatrank', how: 'table', mana: 1, c: '#3d7bff' },
+  rolle: { name: 'Alte Schriftrolle', how: 'table', xp: 180, c: '#e8d8a8' },
+  buch: { name: 'Zauberbuch', how: 'table', xp: 260, c: '#6a1a5a' },
+  beutel: { name: 'Münzbeutel', how: 'floor', yen: [300, 900], c: '#8a6a30' },
+  stein: { name: 'Edelstein', how: 'floor', yen: [800, 1800], c: '#36e0c0' },
+  schluessel: { name: 'Alter Schlüssel', how: 'floor', xp: 120, yen: [100, 200], c: '#b08a3a' },
+  muenze: { name: 'Glücksmünze', how: 'floor', yen: [400, 700], c: '#ffd23f' },
+  zimmer666: { name: 'Zimmerschlüssel 666', how: 'pocket', xp: 300, yen: [666, 666], c: '#9a7030' },
+  staub: { name: 'Verstaubte Münzen', how: 'floor', yen: [250, 666], c: '#a89060' },
+};
+const finds = [];
+function findMesh(kind) {
+  const b = new PB(), c = FIND[kind].c;
+  if (kind === 'geld') b.box(c, 0, .03, 0, .18, .05, .12).box('#c8a050', .06, .03, .061, .03, .03, .01);
+  else if (kind === 'handy') b.box(c, 0, .01, 0, .09, .015, .17).box('#3a5a8a', 0, .019, 0, .08, .004, .15);
+  else if (kind === 'uhr') b.cyl(c, 0, .015, 0, .045, .03).box('#5a3a1a', 0, .006, .09, .035, .012, .12).box('#5a3a1a', 0, .006, -.09, .035, .012, .12);
+  else if (kind === 'onigiri') b.add(GEO.prism || GEO.box, c, 0, .07, 0, .16, .14, .07).box('#1a2a1a', 0, .035, 0, .1, .07, .075);
+  else if (kind === 'trank') b.sph(c, 0, .08, 0, .08).cyl('#c8e8ff', 0, .18, 0, .025, .07).cyl('#7a5030', 0, .225, 0, .028, .025);
+  else if (kind === 'rolle') b.cyl(c, 0, .04, 0, .04, .3, 0, 0, Math.PI / 2).cyl('#8a1a1a', 0, .04, 0, .042, .04, 0, 0, Math.PI / 2);
+  else if (kind === 'buch') b.box(c, 0, .03, 0, .2, .06, .26).box('#f0e8d0', .005, .03, 0, .19, .045, .245).box('#ffd23f', 0, .062, 0, .06, .004, .06);
+  else if (kind === 'beutel') b.sph(c, 0, .09, 0, .1, .09, .1).cyl('#5a3a10', 0, .19, 0, .03, .05).sph('#ffd23f', .05, .2, .02, .025);
+  else if (kind === 'stein') b.add(GEO.oct || GEO.sphL, c, 0, .1, 0, .07, .1, .07);
+  else if (kind === 'schluessel' || kind === 'zimmer666') b.cyl(c, -.06, .01, 0, .035, .02).box(c, .04, .01, 0, .14, .015, .02).box(c, .1, .01, .02, .015, .015, .03).box(kind === 'zimmer666' ? '#5a1a1a' : c, -.13, .01, 0, .06, .01, .04);
+  else if (kind === 'muenze') b.cyl(c, 0, .01, 0, .05, .02);
+  else b.cyl(c, -.04, .01, .02, .04, .02).cyl(c, .05, .01, -.01, .04, .02).cyl(c, 0, .03, 0, .04, .02);
+  const m = b.mesh(new T.MeshStandardMaterial({ vertexColors: true, roughness: .5, metalness: kind === 'uhr' || kind === 'muenze' ? .6 : .1 }), false);
+  return m;
+}
+function addFind(kind, x, y, z, opt = {}) {
+  const f = { kind, pos: new T.Vector3(x, y, z), mesh: findMesh(kind), on: false, t: 0, hotel: !!opt.hotel, table: !!opt.table, fixed: !!opt.fixed };
+  f.mesh.position.copy(f.pos); f.mesh.rotation.y = rand() * TAU; scene.add(f.mesh);
+  const glow = new T.Mesh(new T.RingGeometry(.22, .3, 24), new T.MeshBasicMaterial({ color: 0xfff0a0, transparent: true, opacity: .55, depthWrite: false, side: T.DoubleSide }));
+  glow.rotation.x = -Math.PI / 2; glow.position.set(x, y + .01, z); scene.add(glow); f.glow = glow;
+  findSet(f, opt.fixed || rand() < .55); finds.push(f); return f;
+}
+function findSet(f, on) { f.on = on; f.mesh.visible = f.glow.visible = on; if (!on) f.t = 180 + rand() * 300; }
+function buildFinds() {
+  const tableKinds = ['geld', 'handy', 'uhr', 'onigiri', 'trank', 'rolle', 'buch'], floorKinds = ['beutel', 'stein', 'schluessel', 'muenze'];
+  const tb = new PB();
+  for (const pl of places) {
+    if (!pl.type || pl.size === undefined || pl.type === 'airport' || pl.type === 'military') continue;
+    const n = pl.type === 'city' || pl.type === 'metro' ? 3 : 2, rr = mulberry(strHash(pl.name) + 99);
+    for (let k = 0, made = 0; k < 40 && made < n; k++) {
+      const a = rr() * TAU, r = pl.size * (.25 + rr() * .7), x = pl.x + Math.sin(a) * r, z = pl.z + Math.cos(a) * r, h = heightAt(x, z);
+      if (h < .5 || onRoad(x, z) || overlapsCollider(x, z, 1.2, 1.2, .5, h) || Math.abs(heightAt(x + 1, z) - h) > .5) continue;
+      made++;
+      if (rr() < .55) { // kleiner Holztisch mit einer Sache drauf
+        tb.box('#7a5030', x, h + .78, z, 1.1, .06, .7).box('#5a3a20', x - .48, h + .38, z - .28, .06, .76, .06).box('#5a3a20', x + .48, h + .38, z - .28, .06, .76, .06).box('#5a3a20', x - .48, h + .38, z + .28, .06, .76, .06).box('#5a3a20', x + .48, h + .38, z + .28, .06, .76, .06);
+        addCollider({ x, z, hw: .55, hd: .35, top: h + .81 });
+        addFind(tableKinds[rr() * tableKinds.length | 0], x + (rr() - .5) * .4, h + .81, z, { table: true });
+      } else addFind(floorKinds[rr() * floorKinds.length | 0], x, h + .02, z);
+    }
+  }
+  const tm = tb.mesh(); scene.add(tm);
+  // im alten Hotel
+  addFind('zimmer666', HOTEL_L.x - 5.6, HOTEL_L.y + 1.3, HOTEL_L.z - 3, { hotel: true, table: true, fixed: true });
+  if (hMaze) { const r = mulberry(6), F = F666; for (let i = 0; i < 5; i++) { const [x, z] = hMaze.cc(1 + (r() * (F.n - 2) | 0), 1 + (r() * (F.n - 2) | 0)); addFind('staub', x + (r() - .5) * 2, F.y + .02, z + (r() - .5) * 2, { hotel: true, fixed: true }); } }
+}
+function updateFinds(dt) {
+  for (const f of finds) {
+    if (!f.on) { if (f.fixed) continue; f.t -= dt; if (f.t <= 0) findSet(f, rand() < .6); continue; }
+    if (f.pos.distanceToSquared(P.pos) < 900) { f.mesh.rotation.y += dt * .8; f.glow.material.opacity = .35 + Math.sin(G.time * 3) * .2; }
+  }
+}
+function findInteractAll(consider) {
+  if (P.pick) return;
+  for (const f of finds) if (f.on && Math.abs(f.pos.y - P.pos.y) < 2.2 && (!f.hotel === !HT)) consider(f.pos, 1.9, '✋ ' + FIND[f.kind].name + ' aufheben', () => startPick(f));
+}
+/* Posen aus den Videos: Tisch (Hand nach vorne, anschauen, festhalten), Tasche (anschauen, einstecken), Boden (hinknien, greifen, aufstehen) */
+const PICK_K = {
+  table: { dur: 2.3, grab: .38, keys: [[0, {}], [.3, { shR: -1.05, elR: -.25, szR: .05, bodyX: .32, spX: .12, headX: .45 }], [.42, { shR: -1.0, elR: -.3, bodyX: .3, spX: .1, headX: .45 }], [.62, { shR: -1.35, elR: -1.25, szR: .28, headX: .05 }], [.8, { shR: -1.3, elR: -1.2, szR: .3, headX: .1, spY: -.15 }], [1, { shR: -.25, elR: -.9, szR: .05 }]] },
+  pocket: { dur: 2.2, grab: .36, keys: [[0, {}], [.28, { shR: -.95, elR: -.3, bodyX: .28, spX: .1, headX: .5 }], [.4, { shR: -.9, elR: -.35, bodyX: .25, headX: .5 }], [.6, { shR: -.7, elR: -1.85, szR: .35, headX: .15 }], [.78, { shR: -.6, elR: -1.8, szR: .32, headX: .2 }], [.92, { shR: .18, elR: -.3, szR: -.18, headX: .3 }], [1, {}]] },
+  floor: { dur: 2.8, grab: .45, keys: [[0, {}], [.3, { bodyY: .5, thL: -1.45, knL: 1.5, thR: .05, knR: 1.55, bodyX: .45, spX: .15, shR: -.55, elR: -.1, szR: .05, headX: .55 }], [.45, { bodyY: .48, thL: -1.45, knL: 1.5, thR: .05, knR: 1.55, bodyX: .5, spX: .2, shR: -.45, elR: -.05, headX: .6 }], [.66, { bodyY: .5, thL: -1.45, knL: 1.5, thR: .05, knR: 1.55, bodyX: .15, shR: -1.0, elR: -1.5, szR: .3, headX: .1 }], [.86, { bodyY: .9, thL: -.2, knL: .25, shR: -.4, elR: -.9, headX: 0 }], [1, {}]] },
+};
+function pickPose(kind, u, pose) {
+  const K = PICK_K[kind].keys; let i = 0; while (i < K.length - 2 && u > K[i + 1][0]) i++;
+  const [u0, a] = K[i], [u1, b] = K[i + 1], t = clamp((u - u0) / (u1 - u0), 0, 1), e = t * t * (3 - 2 * t);
+  for (const k in pose) { const va = k in a ? a[k] : pose[k], vb = k in b ? b[k] : pose[k]; pose[k] = va + (vb - va) * e; }
+}
+function startPick(f) {
+  if (P.pick || P.veh) return; const how = FIND[f.kind].how;
+  if (S.katana && !P.sheathed) { P.sheathed = true; attachKatana(); }
+  P.pick = { f, how, t: 0, held: null };
+  P.face = Math.atan2(f.pos.x - P.pos.x, f.pos.z - P.pos.z); P.vel.set(0, 0, 0);
+  if (C.mode === 'fps') { P.pick.fps = true; C.mode = 'tps'; }
+}
+function pickUpdate(dt) {
+  const pk = P.pick, K = PICK_K[pk.how]; pk.t += dt; const u = Math.min(1, pk.t / K.dur);
+  P.vel.set(0, 0, 0);
+  if (!pk.held && u >= K.grab) { // Gegenstand in die Hand nehmen
+    findSet(pk.f, false); const m = findMesh(pk.f.kind); m.position.set(0, -.27, .05); m.rotation.set(.3, 0, 0); P.model.eR.add(m); pk.held = m; sfx('coin2');
+  }
+  if (pk.held && pk.how === 'pocket' && u > .9) pk.held.visible = false;
+  animH(P.model, dt, { speed: 0, pick: { k: pk.how, u } });
+  P.model.root.position.copy(P.pos); P.model.root.rotation.y = P.face;
+  if (u >= 1) finishPick();
+  return true;
+}
+function finishPick() {
+  const pk = P.pick; P.pick = null; if (pk.held) pk.held.parent.remove(pk.held); if (pk.fps) C.mode = 'fps';
+  const d = FIND[pk.f.kind]; let out = [];
+  if (d.yen) { const y = Math.round(d.yen[0] + rand() * (d.yen[1] - d.yen[0])); S.yen += y; out.push('+¥' + y.toLocaleString('de-DE')); }
+  if (d.hp) { P.hp = Math.min(P.maxHp, P.hp + d.hp); out.push('+' + d.hp + ' Leben'); }
+  if (d.mana) { P.mana = P.maxMana; out.push('Mana voll'); }
+  if (d.xp) { addXp(d.xp); out.push('+' + d.xp + ' XP'); }
+  S.found = (S.found || 0) + 1; sfx('coin'); save();
+  msg(`✋ ${d.name} gefunden! ${out.join(' · ')}  (Fundstücke: ${S.found})`, true);
+}
+/* ---------- Einsteigen in Heli/Flugzeug (hochsteigen, ducken, hinsetzen) & Kampfjet (Leiter hoch, Bein rüber, zurücklehnen) ---------- */
+const PB_SEAT = { heli: [-1.25, .35, .6], prop: [-1.3, .55, .5], stunt: [-1.25, .6, -.2], jet: [-1.4, .5, 3.4], airliner: [-2.6, 1.7, 9], fighter: [-1.5, 1.0, 3.2] };
+function planeLocal(v, lx, ly, lz, out) { const c = Math.cos(v.yaw), s = Math.sin(v.yaw); return out.set(v.pos.x + c * lx + s * lz, v.pos.y + ly, v.pos.z - s * lx + c * lz); }
+function boardPlane(v) {
+  if (P.pboard) return;
+  const onGround = v.pos.y - groundAt(v.pos.x, v.pos.z) < PLANE_INFO[v.kind].gear + .6 && Math.abs(v.speed || 0) < 2;
+  if (!onGround || !PB_SEAT[v.kind]) { enterVehicle(v); return; }
+  if (S.katana && !P.sheathed) { P.sheathed = true; attachKatana(); }
+  const [lx, ly, lz] = PB_SEAT[v.kind], gnd = v.pos.y - PLANE_INFO[v.kind].gear;
+  const door = planeLocal(v, lx - 1.1, 0, lz, new T.Vector3()); door.y = Math.max(groundAt(door.x, door.z), gnd);
+  const step = planeLocal(v, lx, 0, lz, new T.Vector3()); step.y = v.pos.y + ly - (v.kind === 'fighter' ? .1 : .55);
+  const seat = planeLocal(v, lx + 1.05, ly - .45, lz, new T.Vector3());
+  const jet = v.kind === 'fighter', walk = Math.min(1.4, P.pos.distanceTo(door) / 3.4);
+  P.pboard = { v, t: 0, from: P.pos.clone(), door, step, seat, jet, walk, climb: jet ? 2.4 : 1.6 };
+  P.vel.set(0, 0, 0); v.speed = 0;
+  if (C.mode === 'fps') { P.pboard.fps = true; C.mode = 'tps'; }
+}
+function pboardUpdate(dt) {
+  const b = P.pboard, h = P.model, v = b.v, sm = u => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); };
+  b.t += dt; const side = v.yaw - Math.PI / 2 + Math.PI, fwdF = v.yaw; // Blick zur Maschine bzw. nach vorne
+  let pos, face = Math.atan2(b.door.x - b.from.x, b.door.z - b.from.z), speed = 0;
+  if (b.t < b.walk) { const u = sm(b.t / b.walk); pos = b.from.clone().lerp(b.door, u); pos.y = Math.max(groundAt(pos.x, pos.z), b.door.y); speed = u < .95 ? 3.4 : 0; animH(h, dt, { speed }); }
+  else {
+    const u = clamp((b.t - b.walk) / b.climb, 0, 1); face = side + Math.PI; // zum Flugzeug gedreht
+    face = Math.atan2(b.step.x - b.door.x, b.step.z - b.door.z);
+    animH(h, dt, { speed: 0 });
+    if (!b.jet) { // Heli / Flugzeug: Bein hoch auf die Stufe, hochziehen, umdrehen, ducken, hinsetzen
+      if (u < .45) {
+        const a = sm(u / .45); pos = b.door.clone().lerp(b.step, a); pos.y = lerp(b.door.y, b.step.y, sm((u - .12) / .33));
+        const lift = Math.sin(clamp(u / .3, 0, 1) * Math.PI * .5) * (1 - sm((u - .3) / .15));
+        h.hL.rotation.x = -1.35 * lift; h.kL.rotation.x = 1.7 * lift; h.hR.rotation.x = .15 * lift;
+        h.sL.rotation.x = h.sR.rotation.x = -1.3 + a * .3; h.eL.rotation.x = h.eR.rotation.x = -.5; h.body.rotation.x = .25 * (1 - a);
+      } else {
+        const a = sm((u - .45) / .55), duck = Math.sin(clamp((u - .45) / .4, 0, 1) * Math.PI), sit = sm((u - .7) / .3);
+        pos = b.step.clone().lerp(b.seat, a); face = lerp(face, fwdF, sm((u - .45) / .3));
+        h.body.rotation.x = duck * .7 - sit * .05; h.body.position.y = lerp(.93 - duck * .25, .5, sit); h.head.rotation.x = duck * .3;
+        h.hL.rotation.x = h.hR.rotation.x = lerp(-duck * .6, -1.45, sit); h.kL.rotation.x = h.kR.rotation.x = lerp(duck * 1.0, 1.4, sit);
+        h.sL.rotation.x = h.sR.rotation.x = lerp(-.6, -.25, sit); h.eL.rotation.x = h.eR.rotation.x = -.7;
+      }
+    } else { // Kampfjet: Leiter hochklettern, Bein über die Kante schwingen, ins Cockpit rutschen und zurücklehnen
+      if (u < .55) {
+        const a = u / .55, rung = Math.sin(a * Math.PI * 4); pos = b.door.clone().lerp(b.step, sm(a)); pos.y = lerp(b.door.y, b.step.y, a);
+        h.hL.rotation.x = -.9 * Math.max(0, rung); h.kL.rotation.x = 1.4 * Math.max(0, rung); h.hR.rotation.x = -.9 * Math.max(0, -rung); h.kR.rotation.x = 1.4 * Math.max(0, -rung);
+        h.sL.rotation.x = -2.3 - .4 * Math.max(0, -rung); h.sR.rotation.x = -2.3 - .4 * Math.max(0, rung); h.eL.rotation.x = h.eR.rotation.x = -.4; h.body.rotation.x = .12;
+      } else if (u < .75) {
+        const a = sm((u - .55) / .2); pos = b.step.clone().lerp(b.seat, a * .5); face = lerp(face, fwdF, a);
+        h.hR.rotation.x = -1.4 * Math.sin(a * Math.PI) - .3 * a; h.hR.rotation.z = -.9 * Math.sin(a * Math.PI); h.kR.rotation.x = .6;
+        h.sL.rotation.x = h.sR.rotation.x = -.6; h.sL.rotation.z = .5; h.sR.rotation.z = -.5; h.eL.rotation.x = h.eR.rotation.x = -.2; h.body.rotation.x = .2;
+      } else {
+        const a = sm((u - .75) / .25); pos = b.step.clone().lerp(b.seat, .5 + a * .5); face = fwdF;
+        h.body.rotation.x = lerp(.2, -.55, a); h.body.position.y = lerp(.85, .42, a); h.head.rotation.x = lerp(0, .4, a);
+        h.hL.rotation.x = h.hR.rotation.x = lerp(-.8, -1.25, a); h.kL.rotation.x = h.kR.rotation.x = lerp(.8, .35, a);
+        h.sL.rotation.x = h.sR.rotation.x = lerp(-.6, -.9, a); h.eL.rotation.x = h.eR.rotation.x = lerp(-.2, -.9, a); h.sL.rotation.z = h.sR.rotation.z = 0;
+      }
+    }
+    if (u >= 1) { P.pboard = null; h.hR.rotation.z = 0; h.body.position.y = .93; h.body.rotation.x = 0; if (b.fps) C.mode = 'fps'; P.pos.copy(v.pos); enterVehicle(v); return true; }
+  }
+  P.pos.copy(pos); P.face = face; P.vel.set(0, 0, 0);
+  h.root.position.copy(pos); h.root.rotation.set(0, face, 0);
+  return true;
 }
 /* ---------- Badminton-Hallen: gegen Bertholt (Bot) oder andere Spieler ---------- */
 const bmHalls = [];
@@ -4690,7 +4875,7 @@ function update(dt) {
     if (pressed.has('emotes')) openPhone('online');
     if (pressed.has('flyaim') && false) { flyAim = !flyAim; try { localStorage.setItem('je.flyAim', flyAim ? '1' : '0'); } catch (e) { } msg(flyAim ? '✈ Blicksteuerung an: das Flugzeug fliegt, wohin du schaust' : '✈ Klassische Steuerung'); if (P.veh && P.veh.type === 'plane') setFlightButtons(P.veh); }
     if ((G.time | 0) % 5 === 0) returnParkedPlanes();
-    if (pressed.has('vehicle')) { if (P.veh) exitVehicle(); else { const v = findVehicle(); if (v && v.tower && !v.tower.owned) msg('Das gehört zum ' + v.tower.name + ' – kaufe den Turm, dann gehört es dir!'); else if (v) enterVehicle(v); } }
+    if (pressed.has('vehicle')) { if (P.veh) exitVehicle(); else { const v = findVehicle(); if (v && v.tower && !v.tower.owned) msg('Das gehört zum ' + v.tower.name + ' – kaufe den Turm, dann gehört es dir!'); else if (v) { if (v.type === 'plane') boardPlane(v); else enterVehicle(v); } } }
     curInteract = findInteract();
     if (pressed.has('interact') && curInteract) curInteract.act();
     for (const id in P.cds) P.cds[id] = Math.max(0, P.cds[id] - dt);
@@ -4716,7 +4901,7 @@ function update(dt) {
       }
     }
     for (const sp of spinners) sp.mesh.rotation.y += sp.speed * dt;
-    updateEnemies(dt); updateBossState(dt); hotelTick(dt); updateDuel(); updateProjectiles(dt); updateEffects(dt); updateClones(dt); updateNPCs(dt);
+    updateEnemies(dt); updateBossState(dt); hotelTick(dt); updateFinds(dt); updateDuel(); updateProjectiles(dt); updateEffects(dt); updateClones(dt); updateNPCs(dt);
     // Münzen
     let ci = 0; const spin = G.time * 3;
     for (const c of coins) {
@@ -4821,7 +5006,7 @@ function toMenu() {
 }
 function applySave(s) {
   Object.assign(S, { skins: (s.skins || []).concat(s.skins && s.skins.includes(s.char || 0) ? [] : [s.char || 0]), look: s.look || null, style: s.style || 'samurai', sxp: s.sxp || {}, xp: s.xp || 0, vehicles: s.vehicles || [], tune: s.tune || {}, katanas: s.katanas || [], katana: s.katana || null, equip: s.equip || (s.powers || []).slice(0, SLOTS), lvl: s.lvl || {}, yen: s.yen, powers: s.powers || [], planes: s.planes || [], owned: s.owned || [], destroyed: s.destroyed || [], char: s.char || 0, sel: s.sel || 0, kills: s.kills || 0 });
-  S.towers = s.towers || []; S.bossWon = !!s.bossWon; S.hotelWon = !!s.hotelWon;
+  S.towers = s.towers || []; S.bossWon = !!s.bossWon; S.hotelWon = !!s.hotelWon; S.found = s.found || 0;
   for (const id of S.towers) { const t = towersList.find(t => t.id === id); if (t && !t.owned) ownTower(t, false); }
   for (const id of S.owned) { const p = plots.find(p => p.id === id); if (p && !p.owned) ownPlot(p, false); }
   for (const id of S.destroyed) { const t = etemples.find(t => t.id === id); if (t && t.alive) destroyTemple(t, false); }
@@ -4833,14 +5018,14 @@ function startGame(s) {
   if (s) applySave(s);
   else {
     let k = null; try { k = JSON.parse(sessionStorage.getItem('je.keep')); sessionStorage.removeItem('je.keep'); } catch (e) { }
-    k = k || {}; S.bossWon = !!k.bossWon; S.hotelWon = !!k.hotelWon;
+    k = k || {}; S.bossWon = !!k.bossWon; S.hotelWon = !!k.hotelWon; S.found = k.found || 0;
     Object.assign(S, { skins: k.skins || (k.char != null ? [k.char] : []), look: k.look || null, style: k.style || 'samurai', sxp: k.sxp || {}, xp: k.xp || 0, vehicles: k.vehicles || [], tune: k.tune || {}, katanas: k.katanas || [], katana: k.katana || null,
       equip: k.equip || (k.powers || []).slice(0, SLOTS), lvl: k.lvl || {}, yen: selChar === 0 ? 800 : 300, powers: k.powers || [], planes: k.planes || [], towers: [], owned: [], destroyed: [], char: selChar, sel: 0, kills: k.kills || 0 });
   }
   spawnPlayerModel();
   if (s && s.pos && Math.abs(s.pos[0]) < HALF && Math.abs(s.pos[2]) < HALF) { P.pos.set(s.pos[0], s.pos[1], s.pos[2]); P.hp = s.hp || 100; if (s.veh) G.pendingVeh = s.veh; }
   else placeAtTemple(temples.find(t => t.place.name === 'Tokio'));
-  spawnParkedPlanes(); buildHarbors(); buildBadmintonHalls(); buildPortal(); buildBossArena(); if (!hotel) buildHotel();
+  spawnParkedPlanes(); buildHarbors(); buildBadmintonHalls(); buildPortal(); buildBossArena(); if (!hotel) buildHotel(); if (!finds.length) buildFinds();
   if (!S.planes.includes('prop')) S.planes.unshift('prop');
   if (!S.skins.includes(S.char)) S.skins.push(S.char);
   P.maxHp = 100 + (charLevel() - 1) * 6;
@@ -4880,5 +5065,5 @@ async function boot(data) {
 const hot = window.claude?.hot;
 if (hot && hot.ready) hot.ready(d => boot(d)); else boot(null);
 // Test-Hook
-window.__JE = { enterHotel, leaveHotel, get HT() { return HT; }, hcabs, hChoose, hPanel, hCall, get hotel() { return hotel; }, get figMesh() { return figMesh; }, hInside, hCenter, hFront, get hMaze() { return hMaze; }, F666, snapshot, restoreVeh, planeMesh, get BM() { return BM; }, startBM, endBM, bmHalls, openBadminton, bmFinish, hitEnemy, startBoss, usePortal, get boss() { return boss; }, get portal() { return portal; }, ARENA, etemples, hitTemple, harbors, makeShip, summonVehicle, attachKatana, updatePlane, inp, planes, PLANE_INFO, KATA, buildKatana, KAT, towersList, rideLift, buyTower, openLift, placeBy, towerAt, surfaceBelow, GESTURES, buildHumanoid, animH, playerCfg, scene, camera, NET, others, sendEmote, openPhone, doSpecial: () => doSpecial(stats()), summonVehicle, setWeather, get myRide() { return myRide; }, VEH, STYLES, doLogin, buySkin, buyKatana, KATANAS, get vm() { return vmKatana; }, openShop, usePower, POWERS, selectPower, enemyTarget: () => enemies.find(e => !e.dead), arenas, openDuel, startDuel, DUELS, onRoad, get duel() { return duel; }, S, P, C, G, places, etemples, temples, plots, airports, cars, planes, enemies, startGame, spawnPlane, enterVehicle, heightAt };
+window.__JE = { boardPlane, get pboard() { return P.pboard; }, finds, startPick, FIND, enterHotel, leaveHotel, get HT() { return HT; }, hcabs, hChoose, hPanel, hCall, get hotel() { return hotel; }, get figMesh() { return figMesh; }, hInside, hCenter, hFront, get hMaze() { return hMaze; }, F666, snapshot, restoreVeh, planeMesh, get BM() { return BM; }, startBM, endBM, bmHalls, openBadminton, bmFinish, hitEnemy, startBoss, usePortal, get boss() { return boss; }, get portal() { return portal; }, ARENA, etemples, hitTemple, harbors, makeShip, summonVehicle, attachKatana, updatePlane, inp, planes, PLANE_INFO, KATA, buildKatana, KAT, towersList, rideLift, buyTower, openLift, placeBy, towerAt, surfaceBelow, GESTURES, buildHumanoid, animH, playerCfg, scene, camera, NET, others, sendEmote, openPhone, doSpecial: () => doSpecial(stats()), summonVehicle, setWeather, get myRide() { return myRide; }, VEH, STYLES, doLogin, buySkin, buyKatana, KATANAS, get vm() { return vmKatana; }, openShop, usePower, POWERS, selectPower, enemyTarget: () => enemies.find(e => !e.dead), arenas, openDuel, startDuel, DUELS, onRoad, get duel() { return duel; }, S, P, C, G, places, etemples, temples, plots, airports, cars, planes, enemies, startGame, spawnPlane, enterVehicle, heightAt };
 })();
