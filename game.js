@@ -1741,6 +1741,8 @@ const CAR_KINDS = {
   kei: { w: 1.6, wheelZ: 1.12, r: .3, body: [[-1.7, .3], [1.7, .3], [1.76, .66], [1.62, .98], [1.25, 1.08], [.95, 1.78], [-1.6, 1.84], [-1.76, 1.0], [-1.78, .6]], glass: [[1.2, 1.07], [.93, 1.74], [-1.52, 1.78], [-1.68, 1.12]] },
   sport: { w: 1.96, wheelZ: 1.45, r: .36, body: [[-2.2, .3], [2.25, .3], [2.4, .52], [2.2, .72], [1.3, .84], [.25, 1.2], [-.85, 1.22], [-1.95, .96], [-2.3, .86], [-2.32, .55]], glass: [[1.22, .84], [.24, 1.16], [-.82, 1.18], [-1.8, .95]] },
   super: { w: 2.05, wheelZ: 1.5, r: .37, body: [[-2.35, .28], [2.4, .28], [2.55, .45], [2.3, .62], [1.1, .78], [.1, 1.08], [-1.0, 1.1], [-2.0, .9], [-2.45, .8], [-2.45, .45]], glass: [[1.05, .78], [.1, 1.04], [-.95, 1.06], [-1.85, .88]], spoiler: true },
+  maybach: { w: 1.96, wheelZ: 1.68, r: .4, body: [[-2.65, .36], [2.62, .36], [2.74, .6], [2.7, .92], [1.4, 1.0], [.78, 1.47], [-.98, 1.52], [-1.9, 1.12], [-2.62, 1.04], [-2.73, .62]], glass: [[1.34, .99], [.75, 1.43], [-.95, 1.47], [-1.82, 1.1]], lower: [[-2.65, .36], [2.62, .36], [2.74, .6], [2.72, .76], [-2.72, .76], [-2.73, .62]] },
+  gt3rs: { w: 2.0, wheelZ: 1.24, r: .36, body: [[-2.22, .3], [2.2, .3], [2.3, .48], [2.2, .7], [1.2, .82], [.35, 1.2], [-.45, 1.27], [-1.45, 1.06], [-2.18, .9], [-2.3, .55]], glass: [[1.15, .83], [.33, 1.16], [-.45, 1.22], [-1.32, 1.03]] },
   suv: { w: 2.0, wheelZ: 1.55, r: .44, body: [[-2.4, .42], [2.4, .42], [2.5, .8], [2.35, 1.1], [1.4, 1.25], [.9, 1.95], [-2.2, 2.0], [-2.45, 1.5], [-2.5, .8]], glass: [[1.35, 1.25], [.88, 1.9], [-2.1, 1.94], [-2.3, 1.3]] },
   offroad: { w: 1.95, wheelZ: 1.45, r: .52, body: [[-2.1, .55], [2.2, .55], [2.3, 1.0], [2.2, 1.3], [1.0, 1.35], [.85, 2.1], [-2.0, 2.1], [-2.15, 1.4], [-2.2, 1.0]], glass: [[.98, 1.36], [.83, 2.05], [-1.9, 2.05], [-2.05, 1.4]], spare: true },
   moto: { w: .5, wheelZ: .78, r: .34, bike: true },
@@ -1775,6 +1777,21 @@ function carParts0(kind) {
   if (K2.sign) d.box('#f5c24c', 0, 1.62, -.3, .5, .2, .22);
   if (K2.spoiler) { d.box('#111', 0, 1.12, B + .25, K2.w - .2, .05, .35); for (const s2 of [1, -1]) d.box('#111', s2 * .6, .98, B + .3, .06, .26, .1); }
   if (K2.spare) d.cyl('#141416', 0, 1.3, B - .2, .45, .25, Math.PI / 2);
+  if (kind === 'maybach') { // großer Chrom-Kühlergrill mit senkrechten Streben, Chromleisten, Kühlerfigur
+    d.box('#d8dbe0', 0, .74, L + .04, .78, .42, .06); for (let i = -4; i <= 4; i++) d.box('#9aa0a8', i * .08, .74, L + .075, .025, .36, .02);
+    d.box('#e8eaee', 0, .97, L + .02, .82, .04, .08).cyl('#e8eaee', 0, 1.07, L - .2, .025, .12);
+    for (const s2 of [1, -1]) { d.box('#e8eaee', s2 * (K2.w / 2 + .005), 1.0, -.25, .02, .03, 3.4).box('#e8eaee', s2 * (K2.w / 2 + .005), .42, 0, .02, .04, 4.4).box('#fffbe6', s2 * (K2.w / 2 - .32), .78, L - .02, .4, .1, .1); }
+  }
+  if (kind === 'gt3rs') { // runde Scheinwerfer, Haubenschlitze, Seitenlufteinlässe, großer Schwanenhals-Heckflügel
+    for (const s2 of [1, -1]) {
+      d.cyl('#fffbe6', s2 * (K2.w / 2 - .36), .72, L - .42, .13, .1, Math.PI / 2 - .35).cyl('#222', s2 * (K2.w / 2 - .36), .7, L - .42, .15, .06, Math.PI / 2 - .35);
+      d.box('#151515', s2 * (K2.w / 2 + .01), .72, -.95, .03, .22, .5).box('#151515', s2 * .35, .83, L - .75, .3, .02, .35);
+      d.box('#1a1a1a', s2 * .42, 1.12, B + .3, .05, .34, .12, 0, -.25).box('#1a1a1a', s2 * .42, 1.3, B + .2, .05, .06, .3);
+    }
+    d.box('#1a1a1a', 0, 1.36, B + .2, K2.w - .15, .05, .48).box('#1a1a1a', 0, 1.42, B + .02, K2.w - .15, .14, .04);
+    for (const s2 of [1, -1]) d.box('#1a1a1a', s2 * (K2.w / 2 - .06), 1.37, B + .2, .03, .22, .5);
+    d.box('#151515', 0, .38, L + .1, K2.w - .2, .04, .25);
+  }
   if (K2.cargo) d.box('#e6e6e6', 0, 1.65, -.9, K2.w + .1, 2.5, 3.6).box('#9aa3ad', 0, .5, -.9, K2.w - .2, .2, 3.6);
   const wheel = new PB().cyl('#141416', 0, 0, 0, K2.r, .26, 0, 0, Math.PI / 2).cyl('#c9ccd1', .02, 0, 0, K2.r * .58, .27, 0, 0, Math.PI / 2).cyl('#6d7076', .03, 0, 0, K2.r * .2, .28, 0, 0, Math.PI / 2);
   for (let k = 0; k < 5; k++) wheel.box('#9aa0a8', .14, 0, 0, .02, K2.r * 1.05, .06, 0, k * TAU / 5);
@@ -1852,7 +1869,8 @@ function makeCar(kind, color) {
   if (CAR_KINDS[kind].tank) return makeTank(color);
   const P2 = carParts0(kind), K2 = CAR_KINDS[kind], g = new T.Group(); g.rotation.order = 'YXZ';
   const b = new T.Mesh(P2.body, carMat(kind === 'taxi' ? '#121214' : color)); b.castShadow = true; g.add(b);
-  const gl = new T.Mesh(P2.glass, GLASS); g.add(gl);
+  const gl = new T.Mesh(P2.glass, GLASS); g.add(gl); g.userData.glass = gl;
+  if (K2.lower) { if (!P2.lower) P2.lower = extrudeProfile(K2.lower, K2.w + .012, .1); const lo = new T.Mesh(P2.lower, carMat(kind === 'maybach' ? '#b9bec6' : color)); lo.castShadow = true; g.add(lo); g.userData.lower = lo; }
   g.add(new T.Mesh(P2.det, LIGHTMAT));
   const wheels = [];
   for (const s2 of [1, -1]) for (const z of [K2.wheelZ, -K2.wheelZ + (K2.cargo ? -.9 : 0)]) {
@@ -1881,7 +1899,7 @@ function buildCars() {
     for (let a = 0; a < 20; a++) {
       const ang = rand() * TAU, d = 12 + rand() * (p.size - 10), x = p.x + Math.sin(ang) * d, z = p.z + Math.cos(ang) * d;
       if (overlapsCollider(x, z, 2.6, 2.6, .5) || inReserved(x, z, 3) || onRoad(x, z)) continue;
-      const kind = pick(['sedan', 'kei', 'sport', 'taxi', 'suv', 'offroad', 'super', 'moto', 'roller']), m = makeCar(kind, pick(colors));
+      const kind = pick(['sedan', 'kei', 'sport', 'taxi', 'suv', 'offroad', 'super', 'moto', 'roller', 'maybach', 'gt3rs']), m = makeCar(kind, pick(colors));
       const c = { kind, mesh: m, ai: false, parked: true, pos: new T.Vector3(x, groundAt(x, z), z), yaw: rand() * TAU, pitch: 0, roll: 0, type: 'car', speed: 0 };
       m.position.copy(c.pos); m.rotation.set(0, c.yaw, 0); cars.push(c); break;
     }
@@ -2231,7 +2249,7 @@ function restoreVeh(d) {
       v = { type: 'plane', kind: d.kind, mesh: m, prop: m.userData.prop, pos: new T.Vector3(d.p[0], d.p[1], d.p[2]), yaw: d.yaw, pitch: d.pitch, roll: 0, speed: d.speed, throttle: d.thr };
       planes.push(v);
     } else if (d.type === 'car' && CAR_KINDS[d.kind]) {
-      const tn = S.tune[d.kind] || {}, m = makeCar(d.kind, (d.own && tn.color) || d.col || (VEH[d.kind] && VEH[d.kind].col) || '#c62f2f');
+      const tn = S.tune[d.kind] || {}, m = makeCar(d.kind, (d.own && tn.color) || d.col || (VEH[d.kind] && VEH[d.kind].col) || '#c62f2f'); if (d.own) applyTune(m, d.kind, tn);
       v = { kind: d.kind, mesh: m, ai: false, parked: false, own: d.own, pos: new T.Vector3(d.p[0], d.p[1], d.p[2]), yaw: d.yaw, pitch: 0, roll: 0, type: 'car', speed: d.speed };
       cars.push(v); if (d.own) myRide = v;
     } else return;
@@ -3017,6 +3035,8 @@ const VEH = {
   moto: { name: 'Motorrad', price: 2200, max: 74, acc: 34, desc: 'Schnell und mit Schräglage in den Kurven.', icon: '🏍' },
   sport: { name: 'Sportwagen', price: 3000, max: 66, acc: 28, desc: 'Flach, schnell und laut.', icon: '🏎' },
   super: { name: 'Supersportwagen', price: 9000, max: 90, acc: 40, desc: 'Der schnellste Wagen Japans – mit Heckflügel.', icon: '🏁' },
+  maybach: { name: 'Mercedes-Maybach S-Klasse', price: 45000, max: 70, acc: 26, desc: 'Lange Luxuslimousine mit Zweifarben-Lack und großem Chromgrill.', col: '#17171b', icon: '🚘' },
+  gt3rs: { name: 'Porsche 911 GT3 RS', price: 28000, max: 88, acc: 44, desc: 'Rennwagen für die Straße mit riesigem Heckflügel.', col: '#9ad12a', icon: '🏎' },
   suv: { name: 'SUV', price: 2500, max: 50, acc: 22, desc: 'Groß, bequem und robust.', icon: '🚙' },
   offroad: { name: 'Geländewagen', price: 3500, max: 52, acc: 24, desc: 'Fährt auch steile Berge hoch.', icon: '🛻', off: true },
   boat: { name: 'Speedboot', price: 4000, max: 56, acc: 22, desc: 'Über das Meer und rund um die Inseln.', icon: '🚤', boat: true },
@@ -4712,6 +4732,27 @@ function updateWorldTime(dt) {
 
 
 /* ================= Garage & Tuning ================= */
+const rimMats = {}, TINT = new T.MeshStandardMaterial({ color: 0x020304, roughness: .08, metalness: .6 });
+const carWingGeo = {};
+function applyTune(m, kind, tn) {
+  const K2 = CAR_KINDS[kind]; if (!K2 || K2.boat || K2.tank) return;
+  if (tn.neon) { const n = new T.Mesh(new T.PlaneGeometry(K2.bike ? .9 : 2.6, K2.bike ? 2 : 5), new T.MeshBasicMaterial({ color: tn.neon, transparent: true, opacity: .55, blending: T.AdditiveBlending, depthWrite: false })); n.rotation.x = -Math.PI / 2; n.position.y = .08; m.add(n); }
+  if (tn.rim) { const mt = rimMats[tn.rim] || (rimMats[tn.rim] = new T.MeshStandardMaterial({ vertexColors: true, color: tn.rim, roughness: .3, metalness: .6 })); for (const w of m.userData.wheels || []) w.w.material = mt; }
+  if (K2.bike) return;
+  if (tn.color2 && m.userData.lower) m.userData.lower.material = carMat(tn.color2);
+  if (tn.tint && m.userData.glass) m.userData.glass.material = TINT;
+  if (tn.wing && !K2.spoiler && kind !== 'gt3rs' && !K2.cargo) {
+    const B = Math.min(...K2.body.map(p => p[0])), top = K2.body.reduce((a, p) => p[0] < B + .5 ? Math.max(a, p[1]) : a, 0);
+    const g = carWingGeo[kind] || (carWingGeo[kind] = new PB().box('#111', 0, top + .28, B + .25, K2.w - .15, .05, .4).box('#111', .5, top + .12, B + .3, .05, .26, .1).box('#111', -.5, top + .12, B + .3, .05, .26, .1).box('#111', K2.w / 2 - .1, top + .28, B + .25, .03, .16, .42).box('#111', -K2.w / 2 + .1, top + .28, B + .25, .03, .16, .42).geo());
+    const w = new T.Mesh(g, LIGHTMAT); w.castShadow = true; m.add(w);
+  }
+  if (tn.low) { const piv = new Set((m.userData.wheels || []).map(w => w.piv)); for (const c of m.children) if (!piv.has(c)) c.position.y -= .08; }
+}
+function refreshRide(kind) { // Änderungen sofort am herbeigerufenen Auto zeigen
+  const v = myRide; if (!v || v.kind !== kind) return;
+  const old = v.mesh, m = makeCar(kind, (S.tune[kind] || {}).color || VEH[kind].col || '#c62f2f'); applyTune(m, kind, S.tune[kind] || {});
+  m.position.copy(old.position); m.rotation.copy(old.rotation); m.visible = old.visible; scene.remove(old); v.mesh = m;
+}
 let myRide = null;
 function summonVehicle(kind) {
   if (P.veh) { msg('Steig zuerst aus.'); return; }
@@ -4724,8 +4765,7 @@ function summonVehicle(kind) {
     const rx = -Math.cos(C.yaw) * 4, rz = Math.sin(C.yaw) * 4; pos = new T.Vector3(P.pos.x + rx, 0, P.pos.z + rz); pos.y = groundAt(pos.x, pos.z);
   }
   if (myRide) { scene.remove(myRide.mesh); const i = cars.indexOf(myRide); if (i >= 0) cars.splice(i, 1); }
-  const m = makeCar(kind, col);
-  if (tn.neon) { const n = new T.Mesh(new T.PlaneGeometry(CAR_KINDS[kind].bike ? .9 : 2.6, CAR_KINDS[kind].bike ? 2 : 5), new T.MeshBasicMaterial({ color: tn.neon, transparent: true, opacity: .55, blending: T.AdditiveBlending, depthWrite: false })); n.rotation.x = -Math.PI / 2; n.position.y = .08; m.add(n); }
+  const m = makeCar(kind, col); applyTune(m, kind, tn);
   m.position.copy(pos); m.rotation.y = yaw;
   myRide = { kind, mesh: m, ai: false, parked: true, own: true, pos, yaw, pitch: 0, roll: 0, type: 'car', speed: 0 };
   cars.push(myRide); particles.emit(_v.copy(pos).setY(pos.y + 1), 30, '#ffffff', { speed: 4, size: 1.2, life: .5 }); sfx('buy');
@@ -4739,17 +4779,25 @@ function renderGarage() {
     return `<div class="scard"><div class="t"><b style="background:${tn.color || '#33293b'}">${v.icon}</b>${v.name}${v.jp ? ' 🇯🇵' : ''}</div><p>${v.desc} · max. ${Math.round(v.max * (1 + eng * .12) * 3.6)} km/h</p>` +
       (own ? `<div class="opts"><button class="opt on" data-call="${k}">Herbeirufen</button>${eng < 3 ? `<button class="opt" data-eng="${k}" ${S.yen < ec ? 'disabled' : ''}>Motor Stufe ${eng + 1}: ¥${ec}</button>` : '<button class="opt" disabled>Motor max.</button>'}</div>` +
         `<div class="sub2">Lackierung</div>${swatches(['#c62f2f', '#f2f2f2', '#111111', '#1f4e9c', '#e0a020', '#2f7a43', '#7a3fb0', '#e86aa0', '#ff7a1a', '#9aa3ad'], tn.color, 'data-col-' + k)}` +
-        `<div class="sub2">Neon-Unterbodenlicht ${tn.neon ? '' : '(¥800)'}</div>${swatches(['#4ff6ff', '#3dff6b', '#ff3df0', '#ffd23f'], tn.neon, 'data-neon-' + k)}`
+        `<div class="sub2">Neon-Unterbodenlicht ${tn.neon ? '' : '(¥800)'}</div>${swatches(['#4ff6ff', '#3dff6b', '#ff3df0', '#ffd23f'], tn.neon, 'data-neon-' + k)}` +
+        (CAR_KINDS[k] && !CAR_KINDS[k].boat && !CAR_KINDS[k].tank ? `<div class="sub2">Felgen ${tn.rimB ? '' : '(¥600)'}</div>${swatches(['#c9ccd1', '#2a2a2e', '#ffd23f', '#c62f2f', '#3d8bff', '#3dff6b', '#e86aa0'], tn.rim, 'data-rim-' + k)}` : '') +
+        (CAR_KINDS[k] && CAR_KINDS[k].lower ? `<div class="sub2">Zweifarben-Lack unten</div>${swatches(['#b9bec6', '#17171b', '#f2f2f2', '#6a1a2a', '#1f2f4e', '#c8a060'], tn.color2 || '#b9bec6', 'data-col2-' + k)}` : '') +
+        (CAR_KINDS[k] && !CAR_KINDS[k].boat && !CAR_KINDS[k].tank && !CAR_KINDS[k].bike ? `<div class="opts">${[['low', 'Tieferlegen', 1000], ['tint', 'Scheiben tönen', 400]].concat(CAR_KINDS[k].spoiler || k === 'gt3rs' || CAR_KINDS[k].cargo ? [] : [['wing', 'Heckflügel', 1500]]).map(([o, t, pr]) => `<button class="opt ${tn[o] ? 'on' : ''}" data-tog="${k}|${o}|${pr}">${t}${tn[o + 'B'] ? (tn[o] ? ' ✓' : '') : ' ¥' + pr}</button>`).join('')}</div>` : '')
         : `<button data-vbuy="${k}" ${S.yen < v.price ? 'disabled' : ''}>Kaufen ¥ ${v.price.toLocaleString('de-DE')}</button>`) + '</div>';
   }).join('');
 }
 function wireGarage(b) {
   b.querySelectorAll('[data-vbuy]').forEach(x => x.onclick = () => { const k = x.dataset.vbuy; if (S.yen < VEH[k].price) return; S.yen -= VEH[k].price; S.vehicles.push(k); sfx('buy'); msg(VEH[k].name + ' gekauft!', true); save(); renderPhone(); });
   b.querySelectorAll('[data-call]').forEach(x => x.onclick = () => summonVehicle(x.dataset.call));
+  b.querySelectorAll('[data-tog]').forEach(x => x.onclick = () => { const [k, o, pr] = x.dataset.tog.split('|'), tn = S.tune[k] = S.tune[k] || {};
+    if (!tn[o + 'B']) { if (S.yen < +pr) { msg('Nicht genug Yen!'); return; } S.yen -= +pr; tn[o + 'B'] = true; tn[o] = true; sfx('buy'); } else tn[o] = !tn[o];
+    save(); refreshRide(k); renderPhone(); });
   b.querySelectorAll('[data-eng]').forEach(x => x.onclick = () => { const k = x.dataset.eng, tn = S.tune[k] = S.tune[k] || {}, eng = tn.eng || 0, c = Math.round(VEH[k].price * .35 * (eng + 1) / 10) * 10; if (S.yen < c) return; S.yen -= c; tn.eng = eng + 1; sfx('buy'); msg('Motor getunt: Stufe ' + tn.eng); save(); renderPhone(); });
   for (const k of Object.keys(VEH)) {
-    b.querySelectorAll(`[data-col-${k}]`).forEach(x => x.onclick = () => { (S.tune[k] = S.tune[k] || {}).color = x.getAttribute('data-col-' + k); save(); renderPhone(); });
-    b.querySelectorAll(`[data-neon-${k}]`).forEach(x => x.onclick = () => { const tn = S.tune[k] = S.tune[k] || {}; if (!tn.neon) { if (S.yen < 800) return; S.yen -= 800; } tn.neon = x.getAttribute('data-neon-' + k); sfx('buy'); save(); renderPhone(); });
+    b.querySelectorAll(`[data-col-${k}]`).forEach(x => x.onclick = () => { (S.tune[k] = S.tune[k] || {}).color = x.getAttribute('data-col-' + k); save(); refreshRide(k); renderPhone(); });
+    b.querySelectorAll(`[data-neon-${k}]`).forEach(x => x.onclick = () => { const tn = S.tune[k] = S.tune[k] || {}; if (!tn.neon) { if (S.yen < 800) return; S.yen -= 800; } tn.neon = x.getAttribute('data-neon-' + k); sfx('buy'); save(); refreshRide(k); renderPhone(); });
+    b.querySelectorAll(`[data-rim-${k}]`).forEach(x => x.onclick = () => { const tn = S.tune[k] = S.tune[k] || {}; if (!tn.rimB) { if (S.yen < 600) { msg('Nicht genug Yen!'); return; } S.yen -= 600; tn.rimB = true; } tn.rim = x.getAttribute('data-rim-' + k); sfx('buy'); save(); refreshRide(k); renderPhone(); });
+    b.querySelectorAll(`[data-col2-${k}]`).forEach(x => x.onclick = () => { (S.tune[k] = S.tune[k] || {}).color2 = x.getAttribute('data-col2-' + k); save(); refreshRide(k); renderPhone(); });
   }
 }
 
@@ -5078,5 +5126,5 @@ async function boot(data) {
 const hot = window.claude?.hot;
 if (hot && hot.ready) hot.ready(d => boot(d)); else boot(null);
 // Test-Hook
-window.__JE = { boardPlane, get pboard() { return P.pboard; }, finds, startPick, FIND, enterHotel, leaveHotel, get HT() { return HT; }, hcabs, hChoose, hPanel, hCall, get hotel() { return hotel; }, get figMesh() { return figMesh; }, hInside, hCenter, hFront, get hMaze() { return hMaze; }, F666, snapshot, restoreVeh, planeMesh, get BM() { return BM; }, startBM, endBM, bmHalls, openBadminton, bmFinish, hitEnemy, startBoss, usePortal, get boss() { return boss; }, get portal() { return portal; }, ARENA, etemples, hitTemple, harbors, makeShip, summonVehicle, attachKatana, updatePlane, inp, planes, PLANE_INFO, KATA, buildKatana, KAT, towersList, rideLift, buyTower, openLift, placeBy, towerAt, surfaceBelow, GESTURES, buildHumanoid, animH, playerCfg, scene, camera, NET, others, sendEmote, openPhone, doSpecial: () => doSpecial(stats()), summonVehicle, setWeather, get myRide() { return myRide; }, VEH, STYLES, doLogin, buySkin, buyKatana, KATANAS, get vm() { return vmKatana; }, openShop, usePower, POWERS, selectPower, enemyTarget: () => enemies.find(e => !e.dead), arenas, openDuel, startDuel, DUELS, onRoad, get duel() { return duel; }, S, P, C, G, places, etemples, temples, plots, airports, cars, planes, enemies, startGame, spawnPlane, enterVehicle, heightAt };
+window.__JE = { applyTune, renderGarage, openPhone, boardPlane, get pboard() { return P.pboard; }, finds, startPick, FIND, enterHotel, leaveHotel, get HT() { return HT; }, hcabs, hChoose, hPanel, hCall, get hotel() { return hotel; }, get figMesh() { return figMesh; }, hInside, hCenter, hFront, get hMaze() { return hMaze; }, F666, snapshot, restoreVeh, planeMesh, get BM() { return BM; }, startBM, endBM, bmHalls, openBadminton, bmFinish, hitEnemy, startBoss, usePortal, get boss() { return boss; }, get portal() { return portal; }, ARENA, etemples, hitTemple, harbors, makeShip, summonVehicle, attachKatana, updatePlane, inp, planes, PLANE_INFO, KATA, buildKatana, KAT, towersList, rideLift, buyTower, openLift, placeBy, towerAt, surfaceBelow, GESTURES, buildHumanoid, animH, playerCfg, scene, camera, NET, others, sendEmote, openPhone, doSpecial: () => doSpecial(stats()), summonVehicle, setWeather, get myRide() { return myRide; }, VEH, STYLES, doLogin, buySkin, buyKatana, KATANAS, get vm() { return vmKatana; }, openShop, usePower, POWERS, selectPower, enemyTarget: () => enemies.find(e => !e.dead), arenas, openDuel, startDuel, DUELS, onRoad, get duel() { return duel; }, S, P, C, G, places, etemples, temples, plots, airports, cars, planes, enemies, startGame, spawnPlane, enterVehicle, heightAt };
 })();

@@ -31,6 +31,8 @@
 - ✋ **Fundsachen** überall in Städten und Dörfern: auf Tischen (Geldbörse, Uhr, Handy, Onigiri, Manatrank, Schriftrolle, Zauberbuch) und am Boden (Münzbeutel, Edelstein, Schlüssel, Glücksmünze) – mit eigenen Aufheb-Animationen (Tisch, Einstecken, Hinknien)
 - 🚁 **Einsteige-Animationen** für Heli/Flugzeug (hochsteigen, ducken, hinsetzen) und Kampfjet (Leiter hoch, Bein rüber, zurücklehnen)
 - 🏊 **Kopfsprung ins Wasser**: am Ufer springen, wenn vorne Wasser ist
+- 🚘 **Mercedes-Maybach S-Klasse** (Zweifarben-Lack, Chromgrill) und 🏎 **Porsche 911 GT3 RS** (riesiger Heckflügel) in der Garage
+- 🔧 **Autos anpassen**: Lackierung, Zweifarben-Lack, Felgenfarbe, Neonlicht, Tieferlegen, getönte Scheiben, Heckflügel, Motor-Tuning – Änderungen sieht man sofort am Auto
 - ✈ Flugsteuerung wie im Video: Kamera fest hinter dem Flugzeug, Joystick hoch/runter = steigen/sinken, GAS+/GAS− auf den Sprung-/Runter-Knöpfen; realistischere Flugzeugmodelle
 - **Bootsläden** an 10 Häfen: japanische Boote (Wasen, Yakatabune, Atakebune-Samurai-Kriegsschiff) und normale Boote (Fischerboot, Jetski, Speedboot, Luxusyacht) plus das eigene Piratenschiff „Kitsune-Maru“
 - Realistischeres Fliegen: GAS+/GAS−, Schub in %, BOOST, erst rollen und dann abheben, Landehilfe für sanftes Aufsetzen
