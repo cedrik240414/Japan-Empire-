@@ -2129,14 +2129,23 @@ const joy = $('joy'), knob = $('knob');
 let joyId = null, lookId = null, lookLast = null;
 joy.addEventListener('pointerdown', e => { joyId = e.pointerId; joy.setPointerCapture(e.pointerId); moveJoy(e); audio(); });
 joy.addEventListener('pointermove', e => { if (e.pointerId === joyId) moveJoy(e); });
-const endJoy = e => { if (e.pointerId === joyId) { joyId = null; touchState.jx = touchState.jy = 0; knob.style.transform = ''; } };
+const endJoy = e => { if (e.pointerId === joyId) { joyId = null; touchState.jx = touchState.jy = 0; knob.style.transform = ''; joy.classList.remove('on'); } };
 joy.addEventListener('pointerup', endJoy); joy.addEventListener('pointercancel', endJoy);
 function moveJoy(e) {
   const r = joy.getBoundingClientRect(); let dx = e.clientX - r.left - r.width / 2, dy = e.clientY - r.top - r.height / 2;
   const l = Math.hypot(dx, dy), m = r.width / 2 - 10; if (l > m) { dx *= m / l; dy *= m / l; }
   touchState.jx = dx / m; touchState.jy = -dy / m; knob.style.transform = `translate(${dx}px,${dy}px)`;
 }
-canvas.addEventListener('pointerdown', e => { if (e.pointerType !== 'touch' || G.state !== 'play') return; if (lookId === null) { lookId = e.pointerId; lookLast = [e.clientX, e.clientY]; } audio(); });
+// Steuer-Joystick erscheint erst, wenn man links auf den Bildschirm tippt – genau dort, wo der Finger ist
+canvas.addEventListener('pointerdown', e => {
+  if (e.pointerType !== 'touch' || G.state !== 'play' || joyId !== null || e.clientX > innerWidth * .42) return;
+  e.stopImmediatePropagation(); joyId = e.pointerId; try { canvas.setPointerCapture(e.pointerId); } catch (er) { }
+  const R0 = 70, x = clamp(e.clientX, R0 + 6, innerWidth - R0 - 6), y = clamp(e.clientY, R0 + 6, innerHeight - R0 - 6);
+  joy.style.left = (x - R0) + 'px'; joy.style.top = (y - R0) + 'px'; joy.style.bottom = 'auto'; joy.classList.add('on'); moveJoy(e); audio();
+});
+canvas.addEventListener('pointermove', e => { if (e.pointerId === joyId) moveJoy(e); });
+canvas.addEventListener('pointerup', endJoy); canvas.addEventListener('pointercancel', endJoy);
+canvas.addEventListener('pointerdown', e => { if (e.pointerType !== 'touch' || G.state !== 'play' || e.pointerId === joyId) return; if (lookId === null) { lookId = e.pointerId; lookLast = [e.clientX, e.clientY]; } audio(); });
 canvas.addEventListener('pointermove', e => { if (e.pointerId !== lookId) return; inp.lx += (e.clientX - lookLast[0]) * 1.6; inp.ly += (e.clientY - lookLast[1]) * 1.6; lookLast = [e.clientX, e.clientY]; C.lastMouse = G.time; });
 const endLook = e => { if (e.pointerId === lookId) lookId = null; };
 canvas.addEventListener('pointerup', endLook); canvas.addEventListener('pointercancel', endLook);

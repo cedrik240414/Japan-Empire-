@@ -112,7 +112,8 @@ h2{margin:0 0 8px;font-size:24px}
 
 /* touch */
 #touch{position:fixed;inset:0;z-index:11;pointer-events:none}
-#joy{position:absolute;left:22px;bottom:110px;width:140px;height:140px;border-radius:50%;background:rgba(255,255,255,.12);border:2px solid rgba(255,255,255,.35);pointer-events:auto;touch-action:none}
+#joy{position:absolute;left:22px;bottom:110px;width:140px;height:140px;border-radius:50%;background:rgba(255,255,255,.12);border:2px solid rgba(255,255,255,.35);pointer-events:none;touch-action:none;opacity:0}
+#joy.on{opacity:1}
 #knob{position:absolute;left:45px;top:45px;width:50px;height:50px;border-radius:50%;background:rgba(255,255,255,.55)}
 #tbtns{position:absolute;right:12px;bottom:100px;display:grid;grid-template-columns:repeat(3,64px);gap:8px;pointer-events:auto}
 #tbtns button{min-height:56px;padding:0 4px;font-size:12px;background:rgba(23,18,28,.75);border:2px solid rgba(255,255,255,.3)}
