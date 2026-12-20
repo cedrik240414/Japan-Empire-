@@ -998,8 +998,8 @@ function finishTower(t) {
   const kinds = t.sky ? ['super', 'sport', 'suv'] : [pick(['sedan', 'sport', 'suv'], rand), pick(['super', 'offroad', 'kei'], rand), pick(['taxi', 'sport', 'sedan'], rand)];
   kinds.forEach((kind, i) => {
     const p = towerLocal(t, (i - 1) * 4.6, 0);
-    const m = makeCar(kind, pick(['#c0392b', '#f1c40f', '#ecf0f1', '#2c3e50', '#16a085', '#8e44ad', '#e67e22'], rand));
-    const c = { kind, mesh: m, ai: false, parked: true, pos: new T.Vector3(p.x, t.y0 + .02, p.z), yaw: t.yaw, pitch: 0, roll: 0, type: 'car', speed: 0, tower: t };
+    const col = pick(['#c0392b', '#f1c40f', '#ecf0f1', '#2c3e50', '#16a085', '#8e44ad', '#e67e22'], rand), m = makeCar(kind, col);
+    const c = { kind, mesh: m, ai: false, parked: true, pos: new T.Vector3(p.x, t.y0 + .02, p.z), yaw: t.yaw, pitch: 0, roll: 0, type: 'car', speed: 0, tower: t, def: kind, defCol: col, slot: i };
     m.position.copy(c.pos); m.rotation.set(0, c.yaw, 0); cars.push(c); t.cars.push(c);
   });
   // Hubschrauber oben
@@ -1064,9 +1064,11 @@ function openLift(t) {
   G.liftT = t; const cur = towerFloorOf(t, P.pos.y);
   $('liftT').textContent = t.name + (t.owned ? ' – dein Turm' : '');
   $('liftB').innerHTML = (t.owned ? '' : `<p class="pnote">Der Turm gehört dir noch nicht. Du kannst ihn anschauen, aber Autos und Hubschrauber gibt es erst nach dem Kauf.</p><button class="opt buy" data-lbuy="1" ${S.yen < t.price ? 'disabled' : ''}>Kaufen für ¥${t.price.toLocaleString('de-DE')}</button>`) +
+    (t.owned ? towerSetupHTML(t) : '') +
     `<div class="lfloors">${t.levels.map((y, k) => k).reverse().map(k => `<button class="opt ${k === cur ? 'on' : ''}" data-lift="${k}">${levelName(t, k)}</button>`).join('')}</div>`;
   $('liftB').querySelectorAll('[data-lift]').forEach(x => x.onclick = () => rideLift(t, +x.dataset.lift));
   const bb = $('liftB').querySelector('[data-lbuy]'); if (bb) bb.onclick = () => { buyTower(t); openLift(t); };
+  wireTowerSetup(t, $('liftB'), () => openLift(t));
   openUI('lift');
 }
 function rideLift(t, k) {
@@ -1082,7 +1084,46 @@ function ownTower(t, fx) {
   t.owned = true; if (!S.towers.includes(t.id)) S.towers.push(t.id);
   scene.remove(t.label); t.label.userData.off = true;
   t.label = makeLabel('Dein Turm: ' + t.name, 2.2, { color: '#ffd23f', bg: 'rgba(20,14,26,.85)', stroke: null }); t.label.position.copy(t.front).setY(t.y0 + 7.4); scene.add(t.label);
+  applyTowerSetup(t);
   if (fx) { particles.emit(_v.copy(t.front).setY(t.y0 + 4), 140, '#ffd23f', { speed: 12, size: 2, life: 1.2, up: 4 }); msg(t.name + ' gehört jetzt dir! Autos unten, Hubschrauber oben – und er bringt dir Miete.', true); }
+}
+
+/* ---------- Turm einrichten: eigene Autos in der Garage, Hubschrauber auf dem Dach ---------- */
+const HELI_SKINS = { std: ['Standard Orange', '#f2a516'], police: ['Polizei Blau', '#1d4fa0'], rescue: ['Rettung Rot', '#d62828'], vip: ['VIP Schwarz', '#15171b'], army: ['Militär Grün', '#4b5a2a'], white: ['Schnee Weiß', '#eef1f4'], gold: ['Gold', '#d4af37'], pink: ['Sakura Rosa', '#e88aa8'] };
+function towerSetup(t) { const a = S.twSetup || (S.twSetup = {}); return a[t.id] || (a[t.id] = { cars: [null, null, null], heli: 'std' }); }
+function garageKinds() { return S.vehicles.filter(k => CAR_KINDS[k] && VEH[k] && !CAR_KINDS[k].boat && !CAR_KINDS[k].tank); }
+function applyTowerSetup(t) {
+  if (!t.owned || !t.cars) return;
+  const su = towerSetup(t), mine = garageKinds();
+  t.cars.forEach((c, i) => {
+    if (P.veh === c) return;
+    const sel = su.cars[i] && mine.includes(su.cars[i]) ? su.cars[i] : null, kind = sel || c.def, tn = sel ? (S.tune[kind] || {}) : {};
+    const key = kind + '|' + (sel ? JSON.stringify(tn) : 'def');
+    const p = towerLocal(t, (i - 1) * 4.6, 0);
+    c.pos.set(p.x, t.y0 + .02, p.z); c.yaw = t.yaw; c.pitch = c.roll = 0; c.speed = 0; c.parked = true;
+    if (c.setKey !== key) {
+      const m = makeCar(kind, sel ? (tn.color || VEH[kind].col || '#c62f2f') : (c.defCol || '#c0392b'));
+      if (sel) applyTune(m, kind, tn);
+      m.visible = c.mesh.visible; scene.remove(c.mesh); scene.add(m); c.mesh = m; c.kind = kind; c.tuned = !!sel; c.setKey = key;
+    }
+    c.mesh.position.copy(c.pos); c.mesh.rotation.set(0, c.yaw, 0);
+  });
+  const h = t.heli; if (!h || P.veh === h) return;
+  const col = (HELI_SKINS[su.heli] || HELI_SKINS.std)[1], from = h.skinMat || pmat(PLANE_INFO.heli.color), to = pmat(col);
+  if (from !== to) { h.mesh.traverse(o => { if (o.material === from) o.material = to; }); h.skinMat = to; }
+  h.pos.copy(h.home.pos); h.yaw = h.home.yaw; h.pitch = h.roll = 0; h.speed = h.throttle = 0;
+  h.mesh.position.copy(h.pos); h.mesh.rotation.set(0, h.yaw, 0);
+}
+function towerSetupHTML(t) {
+  const su = towerSetup(t), mine = garageKinds();
+  const slot = i => `<div class="tslot"><b>Platz ${i + 1}</b><div class="tchips"><button class="opt ${!su.cars[i] ? 'on' : ''}" data-tcar="${i}|">Standard</button>${mine.map(k => `<button class="opt ${su.cars[i] === k ? 'on' : ''}" data-tcar="${i}|${k}"><i style="background:${(S.tune[k] || {}).color || VEH[k].col || '#888'}"></i>${VEH[k].name}</button>`).join('')}</div></div>`;
+  return `<div class="tset"><h4>🚗 Garage unten</h4>${mine.length ? '' : '<p class="pnote">Du hast noch keine eigenen Autos. Kauf welche im Handy unter „Garage“ – dann kannst du sie hier hinstellen.</p>'}${[0, 1, 2].map(slot).join('')}
+    <h4>🚁 Hubschrauber oben</h4><div class="tchips">${Object.entries(HELI_SKINS).map(([k, [n, c]]) => `<button class="opt ${su.heli === k ? 'on' : ''}" data-theli="${k}"><i style="background:${c}"></i>${n}</button>`).join('')}</div></div>`;
+}
+function wireTowerSetup(t, root, rerender) {
+  const busy = () => { if (P.veh && P.veh.tower === t) { msg('Steig zuerst aus – dann kannst du umparken.'); return true; } return false; };
+  root.querySelectorAll('[data-tcar]').forEach(x => x.onclick = () => { if (busy()) return; const [i, k] = x.dataset.tcar.split('|'); towerSetup(t).cars[+i] = k || null; applyTowerSetup(t); save(); sfx('buy'); rerender(); });
+  root.querySelectorAll('[data-theli]').forEach(x => x.onclick = () => { if (busy()) return; towerSetup(t).heli = x.dataset.theli; applyTowerSetup(t); save(); sfx('buy'); rerender(); });
 }
 
 /* ================= Militärbasis ================= */
@@ -2220,7 +2261,7 @@ const manaOf = id => Math.round(POW[id].mana * (1 - (lvlOf(id) - 1) * .06));
 /* ================= Spielzustand ================= */
 let SAVE_KEY = 'japanEmpire.save.v1';
 const BASE_SAVE = 'japanEmpire.save.v1', USERS_KEY = 'japanEmpire.users';
-const S = { towers: [], yen: 300, skins: [], look: null, style: 'samurai', sxp: {}, xp: 0, vehicles: [], tune: {}, katanas: [], katana: null, powers: [], equip: [], lvl: {}, planes: [], owned: [], destroyed: [], char: 0, sel: 0, kills: 0 };
+const S = { twSetup: {}, towers: [], yen: 300, skins: [], look: null, style: 'samurai', sxp: {}, xp: 0, vehicles: [], tune: {}, katanas: [], katana: null, powers: [], equip: [], lvl: {}, planes: [], owned: [], destroyed: [], char: 0, sel: 0, kills: 0 };
 const P = { slash: 0, sheathed: true, shield: 0, regen: 0, rage: 0, pos: new T.Vector3(), vel: new T.Vector3(), face: 0, onGround: false, hp: 100, maxHp: 100, mana: 100, maxMana: 100, fly: false, dash: 0, punch: 0, side: 0, cast: 0, atkCd: 0, cds: {}, model: null, veh: null, dead: 0, swim: false, inv: 0, cfg: null };
 const C = { yaw: Math.PI, pitch: .22, mode: 'tps', shake: 0, lastMouse: 0 };
 const G = { clock: 9, state: 'loading', ui: null, time: 0 };
@@ -2228,7 +2269,7 @@ const enemies = [], projectiles = [], effects = [], clones = [];
 let selChar = 0;
 
 function loadSave() { try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); return s && s.v === 1 ? s : null; } catch (e) { return null; } }
-function snapshot() { return { v: 1, towers: S.towers, skins: S.skins, look: S.look, style: S.style, sxp: S.sxp, xp: S.xp, vehicles: S.vehicles, tune: S.tune, clock: G.clock, katanas: S.katanas, katana: S.katana, yen: S.yen, powers: S.powers, equip: S.equip, lvl: S.lvl, planes: S.planes, owned: S.owned, destroyed: S.destroyed, char: S.char, sel: S.sel, kills: S.kills, pos: HT && hotel ? [hotel.out.x, hotel.out.y, hotel.out.z] : [P.pos.x, P.pos.y, P.pos.z], hp: P.hp, bossWon: !!S.bossWon, hotelWon: !!S.hotelWon, found: S.found || 0, veh: vehSnap(), saved: Date.now() }; }
+function snapshot() { return { v: 1, twSetup: S.twSetup, towers: S.towers, skins: S.skins, look: S.look, style: S.style, sxp: S.sxp, xp: S.xp, vehicles: S.vehicles, tune: S.tune, clock: G.clock, katanas: S.katanas, katana: S.katana, yen: S.yen, powers: S.powers, equip: S.equip, lvl: S.lvl, planes: S.planes, owned: S.owned, destroyed: S.destroyed, char: S.char, sel: S.sel, kills: S.kills, pos: HT && hotel ? [hotel.out.x, hotel.out.y, hotel.out.z] : [P.pos.x, P.pos.y, P.pos.z], hp: P.hp, bossWon: !!S.bossWon, hotelWon: !!S.hotelWon, found: S.found || 0, veh: vehSnap(), saved: Date.now() }; }
 // Fahrzeug, in dem man sitzt, mitspeichern (damit es nach einem Update / Weiterspielen noch da ist)
 function vehSnap() {
   const v = P.veh; if (!v || BM) return null;
@@ -3052,7 +3093,7 @@ function riderPose(dt) {
   h.sL.rotation.x = h.sR.rotation.x = -1.15; h.eL.rotation.x = h.eR.rotation.x = -.35; h.body.rotation.x = K2.scooter ? 0 : .35;
 }
 function updateCar(v, dt) {
-  const thr = inp.my, st = inp.mx, K2 = CAR_KINDS[v.kind], info = VEH[v.kind] || TRAFFIC, tn = (v.own && S.tune[v.kind]) || {}, eng = 1 + (tn.eng || 0) * .12;
+  const thr = inp.my, st = inp.mx, K2 = CAR_KINDS[v.kind], info = VEH[v.kind] || TRAFFIC, tn = ((v.own || v.tuned) && S.tune[v.kind]) || {}, eng = 1 + (tn.eng || 0) * .12;
   const vmax = info.max * eng * (inp.sprint ? 1.15 : 1) * (P.turbo ? 1.6 : 1), acc = info.acc * (1 + (tn.eng || 0) * .15);
   if (thr > 0) v.speed += thr * (v.speed < 0 ? 40 : acc) * dt;
   else if (thr < 0) v.speed += thr * (v.speed > 0 ? 40 : 14) * dt;
@@ -4510,6 +4551,7 @@ function renderHouse() {
   let h = phoneHead('🏠 Mein Haus');
   const own = myProps();
   if (own.length) h += `<div class="sub2">Dein Besitz</div>` + own.map((p, i) => `<div class="scard"><div class="t">${p.kind === 'tower' ? '🏙' : '⛩'} ${esc(p.name)}</div><p>Gekauft für ¥${p.price.toLocaleString('de-DE')}. Du kannst nur ein Grundstück oder einen Turm gleichzeitig haben.</p><button class="opt" data-hsell="${i}">🏷 Verkaufen für ¥${(Math.round(p.price * .75 / 10) * 10).toLocaleString('de-DE')}</button></div>`).join('');
+  const ot = own.find(p => p.kind === 'tower'); if (ot) h += `<div class="sub2">Turm einrichten</div>` + towerSetupHTML(ot.ref);
   if (!props.length) return h + `<p class="pnote">Du hast noch kein Haus. Kaufe ein Grundstück (weiße Punkte auf der Karte) oder einen Wolkenkratzer in Neo-Tokio – dann kannst du hier einen Antrag für ein Custom-Haus stellen.</p>`;
   h += `<p class="pnote">Wünsch dir ein eigenes Haus! Beschreibe es einfach mit Text – und wenn du willst, lade noch ein Bild dazu hoch (z. B. ein gemaltes Haus, ein Lego-Haus oder ein Haus aus dem Internet). Der Antrag geht direkt an die Admins.</p>` +
     `<p class="pnote hwarn">⚠ Bitte <b>keine Fotos von dir oder anderen Personen</b> und keine Adresse, Telefonnummer oder Namen von echten Orten, wo du wohnst.</p>` +
@@ -4524,6 +4566,7 @@ function renderHouse() {
 }
 function wireHouse(b) {
   if (phoneApp !== 'house') return;
+  const ot = myProps().find(p => p.kind === 'tower'); if (ot) wireTowerSetup(ot.ref, b, renderPhone);
   b.querySelectorAll('[data-hsell]').forEach(x => x.onclick = () => { const pr = myProps()[+x.dataset.hsell]; if (!pr) return; if (!confirm(pr.name + ' wirklich verkaufen? Du bekommst ¥' + (Math.round(pr.price * .75 / 10) * 10).toLocaleString('de-DE') + ' zurück.')) return; sellProp(pr); renderPhone(); });
   b.querySelectorAll('[data-hprop]').forEach(x => x.onclick = () => { hForm.prop = x.dataset.hprop; renderPhone(); });
   const ta = $('htext'); if (ta) ta.oninput = () => { hForm.text = ta.value; };
@@ -5172,7 +5215,7 @@ function toMenu() {
 }
 function applySave(s) {
   Object.assign(S, { skins: (s.skins || []).concat(s.skins && s.skins.includes(s.char || 0) ? [] : [s.char || 0]), look: s.look || null, style: s.style || 'samurai', sxp: s.sxp || {}, xp: s.xp || 0, vehicles: s.vehicles || [], tune: s.tune || {}, katanas: s.katanas || [], katana: s.katana || null, equip: s.equip || (s.powers || []).slice(0, SLOTS), lvl: s.lvl || {}, yen: s.yen, powers: s.powers || [], planes: s.planes || [], owned: s.owned || [], destroyed: s.destroyed || [], char: s.char || 0, sel: s.sel || 0, kills: s.kills || 0 });
-  S.towers = s.towers || []; S.bossWon = !!s.bossWon; S.hotelWon = !!s.hotelWon; S.found = s.found || 0;
+  S.towers = s.towers || []; S.bossWon = !!s.bossWon; S.hotelWon = !!s.hotelWon; S.found = s.found || 0; S.twSetup = s.twSetup || {};
   for (const id of S.towers) { const t = towersList.find(t => t.id === id); if (t && !t.owned) ownTower(t, false); }
   for (const id of S.owned) { const p = plots.find(p => p.id === id); if (p && !p.owned) ownPlot(p, false); }
   for (const id of S.destroyed) { const t = etemples.find(t => t.id === id); if (t && t.alive) destroyTemple(t, false); }
@@ -5184,7 +5227,7 @@ function startGame(s) {
   if (s) applySave(s);
   else {
     let k = null; try { k = JSON.parse(sessionStorage.getItem('je.keep')); sessionStorage.removeItem('je.keep'); } catch (e) { }
-    k = k || {}; S.bossWon = !!k.bossWon; S.hotelWon = !!k.hotelWon; S.found = k.found || 0;
+    k = k || {}; S.bossWon = !!k.bossWon; S.hotelWon = !!k.hotelWon; S.found = k.found || 0; S.twSetup = k.twSetup || {};
     Object.assign(S, { skins: k.skins || (k.char != null ? [k.char] : []), look: k.look || null, style: k.style || 'samurai', sxp: k.sxp || {}, xp: k.xp || 0, vehicles: k.vehicles || [], tune: k.tune || {}, katanas: k.katanas || [], katana: k.katana || null,
       equip: k.equip || (k.powers || []).slice(0, SLOTS), lvl: k.lvl || {}, yen: selChar === 0 ? 800 : 300, powers: k.powers || [], planes: k.planes || [], towers: [], owned: [], destroyed: [], char: selChar, sel: 0, kills: k.kills || 0 });
   }
@@ -5231,5 +5274,5 @@ async function boot(data) {
 const hot = window.claude?.hot;
 if (hot && hot.ready) hot.ready(d => boot(d)); else boot(null);
 // Test-Hook
-window.__JE = { myProps, sellProp, buyPlot, temples, plots, hForm, hAdm, hapi, applyTune, renderGarage, openPhone, boardPlane, get pboard() { return P.pboard; }, finds, startPick, FIND, enterHotel, leaveHotel, get HT() { return HT; }, hcabs, hChoose, hPanel, hCall, get hotel() { return hotel; }, get figMesh() { return figMesh; }, hInside, hCenter, hFront, get hMaze() { return hMaze; }, F666, snapshot, restoreVeh, planeMesh, get BM() { return BM; }, startBM, endBM, bmHalls, openBadminton, bmFinish, hitEnemy, startBoss, usePortal, get boss() { return boss; }, get portal() { return portal; }, ARENA, etemples, hitTemple, harbors, makeShip, summonVehicle, attachKatana, updatePlane, inp, planes, PLANE_INFO, KATA, buildKatana, KAT, towersList, rideLift, buyTower, openLift, placeBy, towerAt, surfaceBelow, GESTURES, buildHumanoid, animH, playerCfg, scene, camera, NET, others, sendEmote, openPhone, doSpecial: () => doSpecial(stats()), summonVehicle, setWeather, get myRide() { return myRide; }, VEH, STYLES, doLogin, buySkin, buyKatana, KATANAS, get vm() { return vmKatana; }, openShop, usePower, POWERS, selectPower, enemyTarget: () => enemies.find(e => !e.dead), arenas, openDuel, startDuel, DUELS, onRoad, get duel() { return duel; }, S, P, C, G, places, etemples, temples, plots, airports, cars, planes, enemies, startGame, spawnPlane, enterVehicle, heightAt };
+window.__JE = { get renderer() { return renderer; }, towerLocal, applyTowerSetup, HELI_SKINS, myProps, sellProp, buyPlot, temples, plots, hForm, hAdm, hapi, applyTune, renderGarage, openPhone, boardPlane, get pboard() { return P.pboard; }, finds, startPick, FIND, enterHotel, leaveHotel, get HT() { return HT; }, hcabs, hChoose, hPanel, hCall, get hotel() { return hotel; }, get figMesh() { return figMesh; }, hInside, hCenter, hFront, get hMaze() { return hMaze; }, F666, snapshot, restoreVeh, planeMesh, get BM() { return BM; }, startBM, endBM, bmHalls, openBadminton, bmFinish, hitEnemy, startBoss, usePortal, get boss() { return boss; }, get portal() { return portal; }, ARENA, etemples, hitTemple, harbors, makeShip, summonVehicle, attachKatana, updatePlane, inp, planes, PLANE_INFO, KATA, buildKatana, KAT, towersList, rideLift, buyTower, openLift, placeBy, towerAt, surfaceBelow, GESTURES, buildHumanoid, animH, playerCfg, scene, camera, NET, others, sendEmote, openPhone, doSpecial: () => doSpecial(stats()), summonVehicle, setWeather, get myRide() { return myRide; }, VEH, STYLES, doLogin, buySkin, buyKatana, KATANAS, get vm() { return vmKatana; }, openShop, usePower, POWERS, selectPower, enemyTarget: () => enemies.find(e => !e.dead), arenas, openDuel, startDuel, DUELS, onRoad, get duel() { return duel; }, S, P, C, G, places, etemples, temples, plots, airports, cars, planes, enemies, startGame, spawnPlane, enterVehicle, heightAt };
 })();
