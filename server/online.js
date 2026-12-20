@@ -112,14 +112,16 @@ export class Room {
         if (mine.length >= 3) return json({ ok: false, err: 'Du hast schon 3 offene Anträge.' }, 429);
         const last = idx.filter(r => r.from === lname).reduce((m, r) => Math.max(m, r.t), 0);
         if (now - last < 120000) return json({ ok: false, err: 'Warte kurz, bevor du noch einen Antrag schickst.' }, 429);
-        if (typeof d.img !== 'string' || !/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(d.img) || d.img.length > 110000) return json({ ok: false, err: 'Bild ungültig oder zu groß' }, 400);
+        const hasImg = typeof d.img === 'string' && d.img.length > 0;
+        if (hasImg && (!/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(d.img) || d.img.length > 110000)) return json({ ok: false, err: 'Bild ungültig oder zu groß' }, 400);
         let txt = typeof d.text === 'string' ? d.text : '';
         txt = txt.replace(/[<>]/g, '').replace(/https?:\/\/\S+|www\.\S+|\S+\.(de|com|net|org|io|gg|tv)\b\S*/gi, '[Link entfernt]').replace(/\S+@\S+/g, '[entfernt]').replace(/(\+?\d[\d\s\/-]{6,}\d)/g, '[Nummer entfernt]').slice(0, 300);
         for (const b of BAD) txt = txt.replace(new RegExp(b, 'gi'), '***');
+        if (!hasImg && txt.trim().length < 3) return json({ ok: false, err: 'Schreib etwas oder wähle ein Bild.' }, 400);
         const place = typeof d.place === 'string' ? d.place.replace(/[<>]/g, '').slice(0, 60) : '';
         const id = now.toString(36) + Math.random().toString(36).slice(2, 6);
-        await this.ctx.storage.put('himg:' + id, d.img);
-        idx.push({ id, from: lname, fromN: d.name, place, text: txt, t: now, st: 'neu' }); if (idx.length > 300) { const old = idx.shift(); await this.ctx.storage.delete('himg:' + old.id); }
+        if (hasImg) await this.ctx.storage.put('himg:' + id, d.img);
+        idx.push({ id, from: lname, fromN: d.name, place, text: txt, t: now, st: 'neu', img: hasImg }); if (idx.length > 300) { const old = idx.shift(); await this.ctx.storage.delete('himg:' + old.id); }
         await this.ctx.storage.put('hreq', idx);
         for (const p of this.socks.values()) if (p.admin) try { p.ws.send(JSON.stringify({ t: 'hreq' })); } catch (e) { }
         return json({ ok: true, id });

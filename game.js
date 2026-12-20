@@ -4496,14 +4496,14 @@ function renderHouse() {
   if (hForm.mine === null) { hForm.mine = []; hapi('mine').then(d => { if (d.ok) { hForm.mine = d.list; if (phoneApp === 'house') renderPhone(); } }); }
   let h = phoneHead('🏠 Mein Haus');
   if (!props.length) return h + `<p class="pnote">Du hast noch kein Haus. Kaufe ein Grundstück (weiße Punkte auf der Karte) oder einen Wolkenkratzer in Neo-Tokio – dann kannst du hier einen Antrag für ein Custom-Haus stellen.</p>`;
-  h += `<p class="pnote">Wünsch dir ein eigenes Haus! Lade ein Bild hoch (z. B. ein gemaltes Haus, ein Lego-Haus oder ein Haus aus dem Internet) und beschreibe es. Der Antrag geht direkt an die Admins.</p>` +
+  h += `<p class="pnote">Wünsch dir ein eigenes Haus! Beschreibe es einfach mit Text – und wenn du willst, lade noch ein Bild dazu hoch (z. B. ein gemaltes Haus, ein Lego-Haus oder ein Haus aus dem Internet). Der Antrag geht direkt an die Admins.</p>` +
     `<p class="pnote hwarn">⚠ Bitte <b>keine Fotos von dir oder anderen Personen</b> und keine Adresse, Telefonnummer oder Namen von echten Orten, wo du wohnst.</p>` +
     `<div class="sub2">Für welches Haus?</div>${chips(props.map(p => [p, p]), hForm.prop, 'data-hprop')}` +
-    `<div class="sub2">Bild</div><label class="hpick">📷 ${hForm.img ? 'Anderes Bild wählen' : 'Bild aus Fotos wählen'}<input type="file" accept="image/*" id="hfile" hidden></label>` +
+    `<div class="sub2">Bild (freiwillig)</div><label class="hpick">📷 ${hForm.img ? 'Anderes Bild wählen' : 'Bild aus Fotos wählen'}<input type="file" accept="image/*" id="hfile" hidden></label>` +
     (hForm.img ? `<img class="hprev" alt="Vorschau" src="${hForm.img}"><button class="opt" id="hdel">🗑 Foto wieder entfernen</button>` : '') +
     `<div class="sub2">Beschreibung</div><textarea id="htext" maxlength="300" rows="4" placeholder="Wie soll dein Haus aussehen? (max. 300 Zeichen)">${esc(hForm.text)}</textarea>` +
     (hForm.err ? `<p class="pnote" style="color:#ff8a7a">${esc(hForm.err)}</p>` : '') +
-    `<button class="opt on" id="hsend" ${hForm.busy || !hForm.img ? 'disabled' : ''}>${hForm.busy ? 'Wird gesendet…' : '📨 Antrag an die Admins schicken'}</button>`;
+    `<button class="opt on" id="hsend" ${hForm.busy ? 'disabled' : ''}>${hForm.busy ? 'Wird gesendet…' : '📨 Antrag an die Admins schicken'}</button>`;
   if (hForm.mine.length) h += `<div class="sub2">Meine Anträge</div>` + hForm.mine.slice().reverse().map(r => `<div class="scard"><div class="t">${esc(r.place)}</div><p>${esc(r.text) || '–'}</p><p style="color:${HST[r.st][1]}">${HST[r.st][0]} · ${new Date(r.t).toLocaleDateString('de-DE')}</p></div>`).join('');
   return h;
 }
@@ -4514,8 +4514,8 @@ function wireHouse(b) {
   const f = $('hfile'); if (f) f.onchange = async () => { const file = f.files && f.files[0]; if (!file) return; hForm.err = ''; try { hForm.img = await shrinkImage(file); } catch (e) { hForm.err = 'Das Bild konnte nicht geladen werden.'; } renderPhone(); };
   const dl = $('hdel'); if (dl) dl.onclick = () => { hForm.img = null; const ff = $('hfile'); if (ff) ff.value = ''; renderPhone(); };
   const s = $('hsend'); if (s) s.onclick = async () => {
-    if (!hForm.img || hForm.busy) return; hForm.busy = true; hForm.err = ''; renderPhone();
-    const d = await hapi('send', { place: hForm.prop, text: hForm.text, img: hForm.img }); hForm.busy = false;
+    if (hForm.busy) return; if (!hForm.img && hForm.text.trim().length < 3) { hForm.err = 'Schreib etwas oder wähle ein Bild.'; renderPhone(); return; } hForm.busy = true; hForm.err = ''; renderPhone();
+    const d = await hapi('send', { place: hForm.prop, text: hForm.text, img: hForm.img || '' }); hForm.busy = false;
     if (d.ok) { hForm.img = null; hForm.text = ''; hForm.mine = null; msg('📨 Dein Antrag wurde an die Admins geschickt!', true); sfx('buy'); }
     else hForm.err = d.err || 'Senden hat nicht geklappt.';
     if (phoneApp === 'house') renderPhone();
@@ -4529,7 +4529,7 @@ function renderHouseAdmin() {
   h += `<p class="pnote">Alle Anträge für Custom-Häuser. Unpassende Bilder bitte sofort löschen. ${hAdm.list.filter(r => r.st === 'neu').length} neu.</p><button class="opt" data-hreload>🔄 Neu laden</button>`;
   if (!hAdm.list.length) h += `<p class="pnote">Noch keine Anträge.</p>`;
   return h + hAdm.list.map(r => `<div class="scard"><div class="t">🏠 ${esc(r.place)}</div><p><b>${esc(r.fromN)}</b> · ${new Date(r.t).toLocaleString('de-DE')}</p>` +
-    (hAdm.imgs[r.id] ? `<img class="hprev" alt="Bild vom Antrag" src="${hAdm.imgs[r.id]}">` : `<button class="opt" data-himg="${r.id}">🖼 Bild anzeigen</button>`) +
+    (r.img === false ? '<p class="pnote">📝 Nur Text, kein Bild</p>' : hAdm.imgs[r.id] ? `<img class="hprev" alt="Bild vom Antrag" src="${hAdm.imgs[r.id]}">` : `<button class="opt" data-himg="${r.id}">🖼 Bild anzeigen</button>`) +
     `<p>${esc(r.text) || '–'}</p><p style="color:${HST[r.st][1]}">${HST[r.st][0]}</p><div class="opts">` +
     [['arbeit', '🔨 In Arbeit'], ['ok', '✅ Annehmen'], ['nein', '❌ Ablehnen'], ['del', '🗑 Löschen']].map(([st, l]) => `<button class="opt ${r.st === st ? 'on' : ''}" data-hset="${r.id}|${st}">${l}</button>`).join('') + '</div></div>').join('');
 }
