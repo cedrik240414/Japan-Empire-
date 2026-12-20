@@ -4499,8 +4499,8 @@ function renderHouse() {
   h += `<p class="pnote">Wünsch dir ein eigenes Haus! Lade ein Bild hoch (z. B. ein gemaltes Haus, ein Lego-Haus oder ein Haus aus dem Internet) und beschreibe es. Der Antrag geht direkt an die Admins.</p>` +
     `<p class="pnote hwarn">⚠ Bitte <b>keine Fotos von dir oder anderen Personen</b> und keine Adresse, Telefonnummer oder Namen von echten Orten, wo du wohnst.</p>` +
     `<div class="sub2">Für welches Haus?</div>${chips(props.map(p => [p, p]), hForm.prop, 'data-hprop')}` +
-    `<div class="sub2">Bild</div><label class="hpick">📷 Bild aus Fotos wählen<input type="file" accept="image/*" id="hfile" hidden></label>` +
-    (hForm.img ? `<img class="hprev" alt="Vorschau" src="${hForm.img}">` : '') +
+    `<div class="sub2">Bild</div><label class="hpick">📷 ${hForm.img ? 'Anderes Bild wählen' : 'Bild aus Fotos wählen'}<input type="file" accept="image/*" id="hfile" hidden></label>` +
+    (hForm.img ? `<img class="hprev" alt="Vorschau" src="${hForm.img}"><button class="opt" id="hdel">🗑 Foto wieder entfernen</button>` : '') +
     `<div class="sub2">Beschreibung</div><textarea id="htext" maxlength="300" rows="4" placeholder="Wie soll dein Haus aussehen? (max. 300 Zeichen)">${esc(hForm.text)}</textarea>` +
     (hForm.err ? `<p class="pnote" style="color:#ff8a7a">${esc(hForm.err)}</p>` : '') +
     `<button class="opt on" id="hsend" ${hForm.busy || !hForm.img ? 'disabled' : ''}>${hForm.busy ? 'Wird gesendet…' : '📨 Antrag an die Admins schicken'}</button>`;
@@ -4512,6 +4512,7 @@ function wireHouse(b) {
   b.querySelectorAll('[data-hprop]').forEach(x => x.onclick = () => { hForm.prop = x.dataset.hprop; renderPhone(); });
   const ta = $('htext'); if (ta) ta.oninput = () => { hForm.text = ta.value; };
   const f = $('hfile'); if (f) f.onchange = async () => { const file = f.files && f.files[0]; if (!file) return; hForm.err = ''; try { hForm.img = await shrinkImage(file); } catch (e) { hForm.err = 'Das Bild konnte nicht geladen werden.'; } renderPhone(); };
+  const dl = $('hdel'); if (dl) dl.onclick = () => { hForm.img = null; const ff = $('hfile'); if (ff) ff.value = ''; renderPhone(); };
   const s = $('hsend'); if (s) s.onclick = async () => {
     if (!hForm.img || hForm.busy) return; hForm.busy = true; hForm.err = ''; renderPhone();
     const d = await hapi('send', { place: hForm.prop, text: hForm.text, img: hForm.img }); hForm.busy = false;
