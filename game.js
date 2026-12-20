@@ -1075,7 +1075,7 @@ function rideLift(t, k) {
   sfx('buy'); msg('🛗 ' + levelName(t, k));
 }
 function buyTower(t) {
-  if (t.owned) return; if (S.yen < t.price) { msg('Dir fehlen noch ¥' + (t.price - S.yen).toLocaleString('de-DE')); return; }
+  if (t.owned) return; if (propBlock()) return; if (S.yen < t.price) { msg('Dir fehlen noch ¥' + (t.price - S.yen).toLocaleString('de-DE')); return; }
   S.yen -= t.price; ownTower(t, true); save();
 }
 function ownTower(t, fx) {
@@ -4092,16 +4092,35 @@ function findVehicle() {
   for (const p of planes) { const d = p.pos.distanceTo(P.pos); if (d < 8 && d < bd) { bd = d; best = p; } }
   return best;
 }
+function propCount() { return S.owned.length + S.towers.length; }
+function propBlock() { const pr = myProps(); if (!pr.length) return false; msg('Du kannst nur ein Grundstück oder einen Turm haben – du hast schon: ' + pr[0].name + '. Verkaufe es zuerst (Handy → 🏠 Mein Haus).', true); return true; }
+function removeCollider(c) {
+  const i = colliders.indexOf(c); if (i >= 0) colliders.splice(i, 1);
+  for (let x = Math.floor((c.x - c.hw) / CG); x <= Math.floor((c.x + c.hw) / CG); x++) for (let z = Math.floor((c.z - c.hd) / CG); z <= Math.floor((c.z + c.hd) / CG); z++) { const l = colGrid.get(x * 100000 + z); if (l) { const j = l.indexOf(c); if (j >= 0) l.splice(j, 1); } }
+}
+function sellProp(pr) {
+  const back = Math.round(pr.price * .75 / 10) * 10;
+  if (pr.kind === 'plot') {
+    const p = pr.ref, t = temples.find(q => q.plotId === p.id);
+    if (t) { scene.remove(t.mesh); if (t.lab) scene.remove(t.lab); for (const c of t.cols || []) removeCollider(c); temples.splice(temples.indexOf(t), 1); }
+    p.owned = false; S.owned = S.owned.filter(id => id !== p.id); scene.add(p.mesh); p.label.visible = true; p.label.userData.off = false;
+  } else {
+    const t = pr.ref; t.owned = false; S.towers = S.towers.filter(id => id !== t.id);
+    scene.remove(t.label); t.label = makeLabel(t.name + '  ¥' + t.price.toLocaleString('de-DE'), 2.2, { color: '#fff', bg: 'rgba(31,111,208,.9)', stroke: null }); t.label.position.copy(t.front).setY(t.y0 + 7.4); scene.add(t.label);
+  }
+  S.yen += back; sfx('coin'); save(); msg('🏷 ' + pr.name + ' verkauft! +¥' + back.toLocaleString('de-DE') + ' – jetzt kannst du etwas Neues kaufen.', true);
+}
 function buyPlot(p) {
+  if (propBlock()) return;
   if (S.yen < p.price) { msg('Dir fehlen noch ¥' + (p.price - S.yen)); return; }
   S.yen -= p.price; sfx('buy'); ownPlot(p, true); save();
 }
 function ownPlot(p, fx) {
   p.owned = true; if (!S.owned.includes(p.id)) S.owned.push(p.id);
   scene.remove(p.mesh); p.label.visible = false; p.label.userData.off = true;
-  const t = placeTempleAt(p.x, p.z, p.yaw, 'owned', { name: 'Dein Tempel in ' + p.place.name, place: p.place, kind: 'owned' });
-  temples.push(t);
-  const lab = makeLabel('Dein Tempel', 3.4, { color: '#ffd23f' }); lab.position.set(t.front.x, t.y + 14, t.front.z); scene.add(lab);
+  const c0 = colliders.length, t = placeTempleAt(p.x, p.z, p.yaw, 'owned', { name: 'Dein Tempel in ' + p.place.name, place: p.place, kind: 'owned', plotId: p.id });
+  t.cols = colliders.slice(c0); temples.push(t);
+  const lab = makeLabel('Dein Tempel', 3.4, { color: '#ffd23f' }); lab.position.set(t.front.x, t.y + 14, t.front.z); scene.add(lab); t.lab = lab;
   if (fx) { particles.emit(_v.set(p.x, p.y + 6, p.z), 120, '#ffd23f', { speed: 12, size: 2, life: 1.2, up: 4 }); msg('Du besitzt jetzt einen eigenen Tempel in ' + p.place.name + '! Er bringt dir Yen.', true); }
 }
 
@@ -4457,8 +4476,8 @@ function swatches(list, cur, attr) { return `<div class="opts">${list.map(c => `
 let hForm = { prop: null, img: null, text: '', busy: false, mine: null, err: '' }, hAdm = { list: null, imgs: {}, busy: false, err: '' };
 function myProps() {
   const l = [];
-  for (const id of S.owned) { const p = plots.find(q => q.id === id); if (p) l.push('Grundstück in ' + p.place.name); }
-  for (const t of towersList) if (t.owned) l.push(t.name);
+  for (const id of S.owned) { const p = plots.find(q => q.id === id); if (p) l.push({ kind: 'plot', ref: p, name: 'Grundstück in ' + p.place.name, price: p.price }); }
+  for (const t of towersList) if (t.owned) l.push({ kind: 'tower', ref: t, name: t.name, price: t.price });
   return l;
 }
 async function hapi(op, body, retry) {
@@ -4486,9 +4505,11 @@ function shrinkImage(file) {
 }
 const HST = { neu: ['📨 Neu', '#3d8bff'], arbeit: ['🔨 In Arbeit', '#e0a020'], ok: ['✅ Angenommen', '#2f8f5b'], nein: ['❌ Abgelehnt', '#c62f2f'] };
 function renderHouse() {
-  const props = myProps(); if (!hForm.prop || !props.includes(hForm.prop)) hForm.prop = props[0] || null;
+  const props = myProps().map(p => p.name); if (!hForm.prop || !props.includes(hForm.prop)) hForm.prop = props[0] || null;
   if (hForm.mine === null) { hForm.mine = []; hapi('mine').then(d => { if (d.ok) { hForm.mine = d.list; if (phoneApp === 'house') renderPhone(); } }); }
   let h = phoneHead('🏠 Mein Haus');
+  const own = myProps();
+  if (own.length) h += `<div class="sub2">Dein Besitz</div>` + own.map((p, i) => `<div class="scard"><div class="t">${p.kind === 'tower' ? '🏙' : '⛩'} ${esc(p.name)}</div><p>Gekauft für ¥${p.price.toLocaleString('de-DE')}. Du kannst nur ein Grundstück oder einen Turm gleichzeitig haben.</p><button class="opt" data-hsell="${i}">🏷 Verkaufen für ¥${(Math.round(p.price * .75 / 10) * 10).toLocaleString('de-DE')}</button></div>`).join('');
   if (!props.length) return h + `<p class="pnote">Du hast noch kein Haus. Kaufe ein Grundstück (weiße Punkte auf der Karte) oder einen Wolkenkratzer in Neo-Tokio – dann kannst du hier einen Antrag für ein Custom-Haus stellen.</p>`;
   h += `<p class="pnote">Wünsch dir ein eigenes Haus! Beschreibe es einfach mit Text – und wenn du willst, lade noch ein Bild dazu hoch (z. B. ein gemaltes Haus, ein Lego-Haus oder ein Haus aus dem Internet). Der Antrag geht direkt an die Admins.</p>` +
     `<p class="pnote hwarn">⚠ Bitte <b>keine Fotos von dir oder anderen Personen</b> und keine Adresse, Telefonnummer oder Namen von echten Orten, wo du wohnst.</p>` +
@@ -4503,6 +4524,7 @@ function renderHouse() {
 }
 function wireHouse(b) {
   if (phoneApp !== 'house') return;
+  b.querySelectorAll('[data-hsell]').forEach(x => x.onclick = () => { const pr = myProps()[+x.dataset.hsell]; if (!pr) return; if (!confirm(pr.name + ' wirklich verkaufen? Du bekommst ¥' + (Math.round(pr.price * .75 / 10) * 10).toLocaleString('de-DE') + ' zurück.')) return; sellProp(pr); renderPhone(); });
   b.querySelectorAll('[data-hprop]').forEach(x => x.onclick = () => { hForm.prop = x.dataset.hprop; renderPhone(); });
   const ta = $('htext'); if (ta) ta.oninput = () => { hForm.text = ta.value; };
   const f = $('hfile'); if (f) f.onchange = async () => { const file = f.files && f.files[0]; if (!file) return; hForm.err = ''; try { hForm.img = await shrinkImage(file); } catch (e) { hForm.err = 'Das Bild konnte nicht geladen werden.'; } renderPhone(); };
@@ -5209,5 +5231,5 @@ async function boot(data) {
 const hot = window.claude?.hot;
 if (hot && hot.ready) hot.ready(d => boot(d)); else boot(null);
 // Test-Hook
-window.__JE = { plots, hForm, hAdm, hapi, applyTune, renderGarage, openPhone, boardPlane, get pboard() { return P.pboard; }, finds, startPick, FIND, enterHotel, leaveHotel, get HT() { return HT; }, hcabs, hChoose, hPanel, hCall, get hotel() { return hotel; }, get figMesh() { return figMesh; }, hInside, hCenter, hFront, get hMaze() { return hMaze; }, F666, snapshot, restoreVeh, planeMesh, get BM() { return BM; }, startBM, endBM, bmHalls, openBadminton, bmFinish, hitEnemy, startBoss, usePortal, get boss() { return boss; }, get portal() { return portal; }, ARENA, etemples, hitTemple, harbors, makeShip, summonVehicle, attachKatana, updatePlane, inp, planes, PLANE_INFO, KATA, buildKatana, KAT, towersList, rideLift, buyTower, openLift, placeBy, towerAt, surfaceBelow, GESTURES, buildHumanoid, animH, playerCfg, scene, camera, NET, others, sendEmote, openPhone, doSpecial: () => doSpecial(stats()), summonVehicle, setWeather, get myRide() { return myRide; }, VEH, STYLES, doLogin, buySkin, buyKatana, KATANAS, get vm() { return vmKatana; }, openShop, usePower, POWERS, selectPower, enemyTarget: () => enemies.find(e => !e.dead), arenas, openDuel, startDuel, DUELS, onRoad, get duel() { return duel; }, S, P, C, G, places, etemples, temples, plots, airports, cars, planes, enemies, startGame, spawnPlane, enterVehicle, heightAt };
+window.__JE = { myProps, sellProp, buyPlot, temples, plots, hForm, hAdm, hapi, applyTune, renderGarage, openPhone, boardPlane, get pboard() { return P.pboard; }, finds, startPick, FIND, enterHotel, leaveHotel, get HT() { return HT; }, hcabs, hChoose, hPanel, hCall, get hotel() { return hotel; }, get figMesh() { return figMesh; }, hInside, hCenter, hFront, get hMaze() { return hMaze; }, F666, snapshot, restoreVeh, planeMesh, get BM() { return BM; }, startBM, endBM, bmHalls, openBadminton, bmFinish, hitEnemy, startBoss, usePortal, get boss() { return boss; }, get portal() { return portal; }, ARENA, etemples, hitTemple, harbors, makeShip, summonVehicle, attachKatana, updatePlane, inp, planes, PLANE_INFO, KATA, buildKatana, KAT, towersList, rideLift, buyTower, openLift, placeBy, towerAt, surfaceBelow, GESTURES, buildHumanoid, animH, playerCfg, scene, camera, NET, others, sendEmote, openPhone, doSpecial: () => doSpecial(stats()), summonVehicle, setWeather, get myRide() { return myRide; }, VEH, STYLES, doLogin, buySkin, buyKatana, KATANAS, get vm() { return vmKatana; }, openShop, usePower, POWERS, selectPower, enemyTarget: () => enemies.find(e => !e.dead), arenas, openDuel, startDuel, DUELS, onRoad, get duel() { return duel; }, S, P, C, G, places, etemples, temples, plots, airports, cars, planes, enemies, startGame, spawnPlane, enterVehicle, heightAt };
 })();
