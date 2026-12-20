@@ -34,6 +34,7 @@
 - 🚘 **Mercedes-Maybach S-Klasse** (Zweifarben-Lack, Chromgrill) und 🏎 **Porsche 911 GT3 RS** (riesiger Heckflügel) in der Garage
 - 🔧 **Autos anpassen**: Lackierung, Zweifarben-Lack, Felgenfarbe, Neonlicht, Tieferlegen, getönte Scheiben, Heckflügel, Motor-Tuning – Änderungen sieht man sofort am Auto
 - 🏠 **Mein Haus**: Antrag für ein Custom-Haus mit Bild aus der Fotomediathek und Beschreibung – geht direkt an die Admins (📨 Haus-Anträge: Bild ansehen, In Arbeit / Annehmen / Ablehnen / Löschen). Links, E-Mails und Telefonnummern werden automatisch entfernt
+- 🏙 **Neo-Tokio** jetzt mit 24 kaufbaren Wolkenkratzern + Sky Garden, äußerer Straßenring; die nicht kaufbaren Türme wurden entfernt
 - ✈ Flugsteuerung wie im Video: Kamera fest hinter dem Flugzeug, Joystick hoch/runter = steigen/sinken, GAS+/GAS− auf den Sprung-/Runter-Knöpfen; realistischere Flugzeugmodelle
 - **Bootsläden** an 10 Häfen: japanische Boote (Wasen, Yakatabune, Atakebune-Samurai-Kriegsschiff) und normale Boote (Fischerboot, Jetski, Speedboot, Luxusyacht) plus das eigene Piratenschiff „Kitsune-Maru“
 - Realistischeres Fliegen: GAS+/GAS−, Schub in %, BOOST, erst rollen und dann abheben, Landehilfe für sanftes Aufsetzen

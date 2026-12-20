@@ -282,7 +282,7 @@ async function buildWorld() {
     const [x, z] = snap(gx(lon), gz(lat), type === 'airport' ? 3 : 2);
     const p = { name, x, z, type, size: type === 'airport' ? 115 : size, npcs: [], npcOn: false };
     places.push(p); placeBy[name] = p;
-    if (type === 'metro') { placeBy[name + ' Nord'] = { name: name + ' Nord', x: x + 22, z: z - 80 }; placeBy[name + ' Süd'] = { name: name + ' Süd', x: x - 22, z: z + 80 }; }
+    if (type === 'metro') { placeBy[name + ' Nord'] = { name: name + ' Nord', x: x + 22, z: z - 114 }; placeBy[name + ' Süd'] = { name: name + ' Süd', x: x - 22, z: z + 114 }; }
     if (type === 'military') placeBy[name + ' Tor'] = { name: name + ' Tor', x, z: z - 66 };
   }
   const flatten = (x, z, R, fall, minH = 2.2, maxH = 70) => {
@@ -440,9 +440,9 @@ function buildRoads() {
   const mat = new T.MeshLambertMaterial({ map: roadTexture(), polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   const HW = 3.6;
   const list = ROADS_DEF.map(([a, b]) => [placeBy[a], placeBy[b], a, b, false]);
-  for (const p of places) if (p.type === 'metro') for (const o of [-66, -22, 22, 66]) {
-    list.push([{ x: p.x + o, z: p.z - 80 }, { x: p.x + o, z: p.z + 80 }, p.name + o + 'a', p.name + o + 'b', true]);
-    list.push([{ x: p.x - 80, z: p.z + o }, { x: p.x + 80, z: p.z + o }, p.name + o + 'c', p.name + o + 'd', true]);
+  for (const p of places) if (p.type === 'metro') for (const o of [-110, -66, -22, 22, 66, 110]) {
+    list.push([{ x: p.x + o, z: p.z - 114 }, { x: p.x + o, z: p.z + 114 }, p.name + o + 'a', p.name + o + 'b', true]);
+    list.push([{ x: p.x - 114, z: p.z + o }, { x: p.x + 114, z: p.z + o }, p.name + o + 'c', p.name + o + 'd', true]);
   }
   for (const p of places) if (p.type === 'military') list.push([{ x: p.x, z: p.z - 66 }, { x: p.x, z: p.z - 26 }, 'mil1', 'mil2', true]);
   for (const [A, B, a, b, straight] of list) {
@@ -566,7 +566,7 @@ function placeTempleAt(x, z, yaw, style, extra) {
 
 function buildTemples() {
   for (const p of places) {
-    reserved.push({ x: p.x, z: p.z, r: p.type === 'airport' ? 125 : p.type === 'metro' ? 122 : p.type === 'military' ? 92 : 11 });
+    reserved.push({ x: p.x, z: p.z, r: p.type === 'airport' ? 125 : p.type === 'metro' ? 130 : p.type === 'military' ? 92 : 11 });
     const facing = (x, z) => Math.atan2(p.x - x, p.z - z);
     const at = (ang, d) => [p.x + Math.sin(ang) * d, p.z + Math.cos(ang) * d];
     const rr = mulberry(strHash(p.name));
@@ -1018,7 +1018,7 @@ function surfaceBelow(x, z, y) {
 function buildMetro(p) {
   const base = heightAt(p.x, p.z) + .05, rr = mulberry(strHash(p.name) + 3);
   const lights = new PB();
-  for (const o of [-66, -22, 22, 66]) for (let s = -78; s <= 78; s += 13) for (const side of [-1, 1]) {
+  for (const o of [-110, -66, -22, 22, 66, 110]) for (let s = -112; s <= 112; s += 13) for (const side of [-1, 1]) {
     for (const [x, z, yaw] of [[p.x + o + side * 5.2, p.z + s, 0], [p.x + s, p.z + o + side * 5.2, 1]]) {
       if (Math.abs(((yaw ? x - p.x : z - p.z) + 22) % 44) < 6) continue;
       const h = heightAt(x, z); lights.cyl('#3a3d42', x, h + 3, z, .1, 6).box('#3a3d42', x - (yaw ? 0 : side) * .7, h + 6, z - (yaw ? side : 0) * .7, yaw ? .15 : 1.4, .12, yaw ? 1.4 : .15).box('#fff4cf', x - (yaw ? 0 : side) * 1.2, h + 5.9, z - (yaw ? side : 0) * 1.2, .5, .1, .5);
@@ -1034,24 +1034,18 @@ function buildMetro(p) {
     const y0 = Math.max(heightAt(x - 10, z - 10), heightAt(x + 10, z - 10), heightAt(x - 10, z + 10), heightAt(x + 10, z + 10)) + .08;
     buildTower({ id: 'tw' + i, name: names[i], x, z, y0, W: 20, D: 20, NF, FH: 5, yaw: bz > 0 || (bz === 0 && rr() < .5) ? 0 : Math.PI, price: 30000 + NF * 6000, color: cols[i], owned: false });
   });
+  // äußerer Ring: noch mehr kaufbare Wolkenkratzer (nur wo Land ist)
+  const ring = [], names2 = ['Akari Tower', 'Hoshi Heights', 'Yuki Spire', 'Kaze Plaza', 'Tsuki Tower', 'Hana Center', 'Umi View', 'Kin Tower', 'Ginza Peak', 'Midori Tower', 'Taiyo Heights', 'Kumo Spire', 'Raijin Tower', 'Kitsune Plaza', 'Sakura Peak', 'Shinobi Tower'];
+  for (const bx of [-88, -44, 0, 44, 88]) for (const bz of [-88, -44, 0, 44, 88]) if (Math.max(Math.abs(bx), Math.abs(bz)) === 88) ring.push([bx, bz]);
+  const cols2 = ['#d9dde2', '#2c3e50', '#b7c3cf', '#8e6f4e', '#1f2a36', '#c4ccd6', '#5d6d7e', '#e8e2d6', '#6b2737', '#1d3b2a', '#a3a7ad', '#3b3355'];
+  ring.forEach(([bx, bz], i) => {
+    const x = p.x + bx, z = p.z + bz, hs = [heightAt(x - 12, z - 12), heightAt(x + 12, z - 12), heightAt(x - 12, z + 12), heightAt(x + 12, z + 12)];
+    if (Math.min(...hs) < 1) return;
+    const NF = 7 + ((i * 7) % 12), y0 = Math.max(...hs) + .08;
+    buildTower({ id: 'tw' + (8 + i), name: names2[i % names2.length], x, z, y0, W: 20, D: 20, NF, FH: 5, yaw: bz > 0 || (bz === 0 && bx > 0) ? 0 : Math.PI, price: 30000 + NF * 6000, color: cols2[i % cols2.length], owned: false });
+  });
   const y0 = Math.max(heightAt(p.x - 12, p.z - 9), heightAt(p.x + 12, p.z - 9), heightAt(p.x - 12, p.z + 9), heightAt(p.x + 12, p.z + 9)) + .08;
   buildSkyGarden({ id: 'skygarden', name: 'Sky Garden', sky: true, x: p.x, z: p.z - 4, y0, W: 24, D: 16, D0: 16, NF: 14, FH: 5, yaw: 0, price: 500000, color: '#eef1f4', owned: false });
-  // Skyline außen herum (nicht betretbar)
-  winTex = winTex || windowTexture();
-  const sky = new PB();
-  for (let i = 0; i < 26; i++) {
-    const a = i / 26 * TAU + rr() * .1, d = 96 + rr() * 14, x = p.x + Math.sin(a) * d, z = p.z + Math.cos(a) * d;
-    const w = 12 + rr() * 8, dd = 12 + rr() * 8;
-    if (!clearOfRoads(x, z, Math.max(w, dd) * .75) || overlapsCollider(x, z, w / 2, dd / 2, 3)) continue;
-    const hs = [heightAt(x - w / 2, z - dd / 2), heightAt(x + w / 2, z - dd / 2), heightAt(x - w / 2, z + dd / 2), heightAt(x + w / 2, z + dd / 2)];
-    const lo = Math.min(...hs), h = 40 + rr() * 80;
-    const g = new T.BoxGeometry(w, h, dd), uv = g.attributes.uv;
-    for (let f = 0; f < 6; f++) for (let v = 0; v < 4; v++) { const j = f * 4 + v; let u = uv.getX(j), vv = uv.getY(j); if (f === 2 || f === 3) { u = .02; vv = .98; } else { u *= (f < 2 ? dd : w) / 4; vv *= h / 4; } uv.setXY(j, u, vv); }
-    sky.add(g, pick(['#d9dde2', '#9fb0c2', '#6d7f92', '#c4ccd6', '#2f3e4e', '#b7c3cf'], rr), x, lo - .5 + h / 2, z);
-    if (rr() < .4) sky.cyl('#cfd3d8', x, lo + h + 6, z, .3, 12);
-    addCollider({ x, z, hw: w / 2, hd: dd / 2, top: lo + h });
-  }
-  const m = new T.Mesh(sky.geo(), new T.MeshStandardMaterial({ map: winTex, vertexColors: true, roughness: .5, metalness: .2 })); m.castShadow = true; m.receiveShadow = true; scene.add(m);
 }
 function towerAt(pos) {
   for (const t of towersList) {
