@@ -3200,11 +3200,13 @@ function spawnPlane(kind, ap) {
 
 /* ================= Interaktion ================= */
 let curInteract = null;
+const _v4h = new T.Vector3();
 function findInteract() {
   let best = null, bd = 1e9;
   const consider = (pos, r, label, act) => { const d = Math.hypot(pos.x - P.pos.x, pos.z - P.pos.z); if (d < r && d < bd) { bd = d; best = { label, act }; } };
   if (!P.veh) {
     findInteractAll(consider); hotelInteract(consider); if (HT) return best;
+    for (const t of temples) if (t.kind === 'owned') consider(_v4h.set(t.front.x + Math.cos(t.yaw) * 7, t.front.y, t.front.z - Math.sin(t.yaw) * 7).clone(), 4, '🏠 Haus-Menü (Antrag für Custom-Haus)', () => openPhone('house'));
     for (const t of temples) consider(t.front, 9, (t.kind === 'owned' ? 'Dein Tempel – Shop öffnen' : 'Tempel-Shop öffnen'), () => openShop(t));
     for (const p of plots) if (!p.owned) consider(p, 13, 'Grundstück kaufen (¥' + p.price + ')', () => buyPlot(p));
     for (const a of airports) consider(a.front, 12, 'Flughafen-Schalter', () => openAirport(a));
@@ -4453,16 +4455,99 @@ let phoneApp = 'home', phoneArg = null;
 function openPhone(app = 'home', arg = null) { phoneApp = app; phoneArg = arg; if (app === 'map') { closeUI(); openUI('map'); return; } renderPhone(); if (G.ui !== 'phone') openUI('phone'); }
 const APPS = [
   ['map', '🗺', 'Karte', '#2f7a43'], ['style', '⚔', 'Kampfstil', '#c62f2f'], ['wardrobe', '👕', 'Kleider-schrank', '#7a3fb0'], ['skins', '🦸', 'Skins', '#e0a020'],
-  ['garage', '🚗', 'Garage', '#1f4e9c'], ['weather', '⛅', 'Wetter', '#2fa6b5'], ['profile', '📊', 'Profil', '#5a5a64'], ['online', '🌐', 'Online', '#2f8f5b'], ['rank', '🏆', 'Rangliste', '#d4a017'], ['admin', '🛡', 'Admin', '#111']];
+  ['garage', '🚗', 'Garage', '#1f4e9c'], ['weather', '⛅', 'Wetter', '#2fa6b5'], ['profile', '📊', 'Profil', '#5a5a64'], ['online', '🌐', 'Online', '#2f8f5b'], ['rank', '🏆', 'Rangliste', '#d4a017'], ['house', '🏠', 'Mein Haus', '#8a5a2a'], ['admin', '🛡', 'Admin', '#111'], ['hreq', '📨', 'Haus-Anträge', '#3a2a5a']];
 function phoneHead(title) { return `<div class="phd"><button class="pback" data-app="home">‹</button><h3>${title}</h3></div>`; }
 function chips(list, cur, attr) { return `<div class="opts">${list.map(([v, l]) => `<button class="opt ${String(v) === String(cur) ? 'on' : ''}" ${attr}="${esc(v)}">${l}</button>`).join('')}</div>`; }
 function swatches(list, cur, attr) { return `<div class="opts">${list.map(c => `<button class="sw ${c === cur ? 'on' : ''}" ${attr}="${c}" style="background:${c}" aria-label="${c}"></button>`).join('')}</div>`; }
+/* ---------- Mein Haus: Anträge für ein Custom-Haus (Bild + Text) → Admin-Menü ---------- */
+let hForm = { prop: null, img: null, text: '', busy: false, mine: null, err: '' }, hAdm = { list: null, imgs: {}, busy: false, err: '' };
+function myProps() {
+  const l = [];
+  for (const id of S.owned) { const p = plots.find(q => q.id === id); if (p) l.push('Grundstück in ' + p.place.name); }
+  for (const t of towersList) if (t.owned) l.push(t.name);
+  return l;
+}
+async function hapi(op, body, retry) {
+  if (!G.user || !G.user.key || !/^[0-9a-f]{20,80}$/.test(G.user.key)) return { ok: false, err: 'Melde dich mit einem Konto an.' };
+  try {
+    const r = await fetch(API + '/api/house/' + op, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(Object.assign({ name: G.user.name, key: G.user.key }, body || {})) });
+    const d = await r.json().catch(() => ({ ok: false }));
+    if (!d.ok && d.err === 'kein Konto' && !retry) { // Konto zuerst in der Cloud anlegen (Spielstand speichern), dann nochmal
+      await fetch(API + '/api/save', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: G.user.name, key: G.user.key, data: JSON.stringify(snapshot()) }) }).catch(() => { });
+      return hapi(op, body, true);
+    }
+    return d;
+  } catch (e) { return { ok: false, err: 'Keine Verbindung zum Server.' }; }
+}
+function shrinkImage(file) {
+  return new Promise((res, rej) => {
+    const fr = new FileReader(); fr.onerror = rej;
+    fr.onload = () => { const im = new Image(); im.onerror = rej; im.onload = () => {
+      let s = 720, q = .72, out = '';
+      for (let k = 0; k < 8; k++) { const sc = Math.min(1, s / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.round(im.width * sc); c.height = Math.round(im.height * sc); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); out = c.toDataURL('image/jpeg', q); if (out.length < 100000) break; s *= .8; q = Math.max(.45, q - .07); }
+      res(out);
+    }; im.src = fr.result; };
+    fr.readAsDataURL(file);
+  });
+}
+const HST = { neu: ['📨 Neu', '#3d8bff'], arbeit: ['🔨 In Arbeit', '#e0a020'], ok: ['✅ Angenommen', '#2f8f5b'], nein: ['❌ Abgelehnt', '#c62f2f'] };
+function renderHouse() {
+  const props = myProps(); if (!hForm.prop || !props.includes(hForm.prop)) hForm.prop = props[0] || null;
+  if (hForm.mine === null) { hForm.mine = []; hapi('mine').then(d => { if (d.ok) { hForm.mine = d.list; if (phoneApp === 'house') renderPhone(); } }); }
+  let h = phoneHead('🏠 Mein Haus');
+  if (!props.length) return h + `<p class="pnote">Du hast noch kein Haus. Kaufe ein Grundstück (weiße Punkte auf der Karte) oder einen Wolkenkratzer in Neo-Tokio – dann kannst du hier einen Antrag für ein Custom-Haus stellen.</p>`;
+  h += `<p class="pnote">Wünsch dir ein eigenes Haus! Lade ein Bild hoch (z. B. ein gemaltes Haus, ein Lego-Haus oder ein Haus aus dem Internet) und beschreibe es. Der Antrag geht direkt an die Admins.</p>` +
+    `<p class="pnote hwarn">⚠ Bitte <b>keine Fotos von dir oder anderen Personen</b> und keine Adresse, Telefonnummer oder Namen von echten Orten, wo du wohnst.</p>` +
+    `<div class="sub2">Für welches Haus?</div>${chips(props.map(p => [p, p]), hForm.prop, 'data-hprop')}` +
+    `<div class="sub2">Bild</div><label class="hpick">📷 Bild aus Fotos wählen<input type="file" accept="image/*" id="hfile" hidden></label>` +
+    (hForm.img ? `<img class="hprev" alt="Vorschau" src="${hForm.img}">` : '') +
+    `<div class="sub2">Beschreibung</div><textarea id="htext" maxlength="300" rows="4" placeholder="Wie soll dein Haus aussehen? (max. 300 Zeichen)">${esc(hForm.text)}</textarea>` +
+    (hForm.err ? `<p class="pnote" style="color:#ff8a7a">${esc(hForm.err)}</p>` : '') +
+    `<button class="opt on" id="hsend" ${hForm.busy || !hForm.img ? 'disabled' : ''}>${hForm.busy ? 'Wird gesendet…' : '📨 Antrag an die Admins schicken'}</button>`;
+  if (hForm.mine.length) h += `<div class="sub2">Meine Anträge</div>` + hForm.mine.slice().reverse().map(r => `<div class="scard"><div class="t">${esc(r.place)}</div><p>${esc(r.text) || '–'}</p><p style="color:${HST[r.st][1]}">${HST[r.st][0]} · ${new Date(r.t).toLocaleDateString('de-DE')}</p></div>`).join('');
+  return h;
+}
+function wireHouse(b) {
+  if (phoneApp !== 'house') return;
+  b.querySelectorAll('[data-hprop]').forEach(x => x.onclick = () => { hForm.prop = x.dataset.hprop; renderPhone(); });
+  const ta = $('htext'); if (ta) ta.oninput = () => { hForm.text = ta.value; };
+  const f = $('hfile'); if (f) f.onchange = async () => { const file = f.files && f.files[0]; if (!file) return; hForm.err = ''; try { hForm.img = await shrinkImage(file); } catch (e) { hForm.err = 'Das Bild konnte nicht geladen werden.'; } renderPhone(); };
+  const s = $('hsend'); if (s) s.onclick = async () => {
+    if (!hForm.img || hForm.busy) return; hForm.busy = true; hForm.err = ''; renderPhone();
+    const d = await hapi('send', { place: hForm.prop, text: hForm.text, img: hForm.img }); hForm.busy = false;
+    if (d.ok) { hForm.img = null; hForm.text = ''; hForm.mine = null; msg('📨 Dein Antrag wurde an die Admins geschickt!', true); sfx('buy'); }
+    else hForm.err = d.err || 'Senden hat nicht geklappt.';
+    if (phoneApp === 'house') renderPhone();
+  };
+}
+function renderHouseAdmin() {
+  let h = phoneHead('📨 Haus-Anträge');
+  if (hAdm.list === null && !hAdm.busy) { hAdm.busy = true; hapi('list').then(d => { hAdm.busy = false; hAdm.list = d.ok ? d.list : []; hAdm.err = d.ok ? '' : (d.err || 'Fehler'); if (phoneApp === 'hreq') renderPhone(); }); }
+  if (!hAdm.list) return h + `<p class="pnote">Lade Anträge…</p>`;
+  if (hAdm.err) h += `<p class="pnote" style="color:#ff8a7a">${esc(hAdm.err)}</p>`;
+  h += `<p class="pnote">Alle Anträge für Custom-Häuser. Unpassende Bilder bitte sofort löschen. ${hAdm.list.filter(r => r.st === 'neu').length} neu.</p><button class="opt" data-hreload>🔄 Neu laden</button>`;
+  if (!hAdm.list.length) h += `<p class="pnote">Noch keine Anträge.</p>`;
+  return h + hAdm.list.map(r => `<div class="scard"><div class="t">🏠 ${esc(r.place)}</div><p><b>${esc(r.fromN)}</b> · ${new Date(r.t).toLocaleString('de-DE')}</p>` +
+    (hAdm.imgs[r.id] ? `<img class="hprev" alt="Bild vom Antrag" src="${hAdm.imgs[r.id]}">` : `<button class="opt" data-himg="${r.id}">🖼 Bild anzeigen</button>`) +
+    `<p>${esc(r.text) || '–'}</p><p style="color:${HST[r.st][1]}">${HST[r.st][0]}</p><div class="opts">` +
+    [['arbeit', '🔨 In Arbeit'], ['ok', '✅ Annehmen'], ['nein', '❌ Ablehnen'], ['del', '🗑 Löschen']].map(([st, l]) => `<button class="opt ${r.st === st ? 'on' : ''}" data-hset="${r.id}|${st}">${l}</button>`).join('') + '</div></div>').join('');
+}
+function wireHouseAdmin(b) {
+  if (phoneApp !== 'hreq') return;
+  b.querySelectorAll('[data-hreload]').forEach(x => x.onclick = () => { hAdm.list = null; renderPhone(); });
+  b.querySelectorAll('[data-himg]').forEach(x => x.onclick = async () => { x.disabled = true; x.textContent = 'Lädt…'; const d = await hapi('img', { id: x.dataset.himg }); if (d.ok) hAdm.imgs[x.dataset.himg] = d.img; renderPhone(); });
+  b.querySelectorAll('[data-hset]').forEach(x => x.onclick = async () => {
+    const [id, st] = x.dataset.hset.split('|'); if (st === 'del' && !confirm('Antrag wirklich löschen?')) return;
+    const d = await hapi('set', { id, st }); if (d.ok) { if (st === 'del') { hAdm.list = hAdm.list.filter(r => r.id !== id); delete hAdm.imgs[id]; } else { const r = hAdm.list.find(q => q.id === id); if (r) r.st = st; } } else msg(d.err || 'Fehler');
+    renderPhone();
+  });
+}
 function renderPhone() {
   const b = $('pbody'); let h = '';
   $('pclock').textContent = clockText();
   if (phoneApp === 'home') {
     h = `<div class="pwall"><div class="pbig">${clockText()}</div><div>${weatherName()} · Level ${charLevel()}</div></div><div class="apps">` +
-      APPS.filter(a => a[0] !== 'admin' || isAdmin()).map(([id, ic, n, c]) => `<button class="app" data-app="${id}"><b style="background:${c}">${ic}</b>${n}</button>`).join('') + '</div>';
+      APPS.filter(a => (a[0] !== 'admin' && a[0] !== 'hreq') || isAdmin()).map(([id, ic, n, c]) => `<button class="app" data-app="${id}"><b style="background:${c}">${ic}</b>${n}</button>`).join('') + '</div>';
   } else if (phoneApp === 'skins') {
     h = phoneHead('Skins') + `<p class="pnote">Gekaufte Skins kannst du spielen <b>und</b> ihre Kleidung im Kleiderschrank anziehen. ¥ ${S.yen.toLocaleString('de-DE')}</p><div class="pgrid">` +
       CHARS.map((c, i) => { const own = ownsChar(i), img = document.querySelector(`#chars .ch[data-i="${i}"] img`);
@@ -4476,12 +4561,14 @@ function renderPhone() {
   else if (phoneApp === 'online') h = renderOnline();
   else if (phoneApp === 'rank') h = renderRanking();
   else if (phoneApp === 'admin' && isAdmin()) h = renderAdmin();
+  else if (phoneApp === 'house') h = renderHouse();
+  else if (phoneApp === 'hreq' && isAdmin()) h = renderHouseAdmin();
   else if (phoneApp === 'map') { closeUI(); openUI('map'); return; }
   b.innerHTML = h;
   b.querySelectorAll('[data-app]').forEach(x => x.onclick = () => openPhone(x.dataset.app));
   b.querySelectorAll('[data-buy]').forEach(x => x.onclick = () => { buySkin(+x.dataset.buy); renderPhone(); });
   b.querySelectorAll('[data-play]').forEach(x => x.onclick = () => { S.look = null; closeUI(); switchChar(+x.dataset.play); });
-  wireWardrobe(b); wireStyles(b); wireGarage(b); wireAdmin(b); wireOnline(b);
+  wireWardrobe(b); wireStyles(b); wireGarage(b); wireAdmin(b); wireOnline(b); wireHouse(b); wireHouseAdmin(b);
 }
 function renderWardrobe() {
   const L = ensureLook(), owned = CHARS.map((c, i) => i).filter(ownsChar);
@@ -4830,6 +4917,7 @@ function netConnect() {
 }
 function netSend(o) { if (NET.ws && NET.ws.readyState === 1) NET.ws.send(JSON.stringify(o)); }
 function netMsg(m) {
+  if (m.t === 'hreq') { if (isAdmin()) { msg('📨 Neuer Antrag für ein Custom-Haus! (Handy → Haus-Anträge)', true); hAdm.list = null; } return; }
   if (m.t === 'hello') { NET.id = m.id; NET.admin = !!m.admin; for (const p of m.players) { addOther(p.id, p.name, p.cfg); if (p.s) others.get(p.id).tgt = p.s; } if (m.players.length) msg(`🌐 Online! ${m.players.length} andere Spieler sind da.`); else msg('🌐 Online! Du bist gerade allein auf dem Server.'); }
   else if (m.t === 'join') { addOther(m.id, m.name, null); msg('🌐 ' + m.name + ' ist da!'); }
   else if (m.t === 'leave') { const o = others.get(m.id); if (o) msg('🌐 ' + o.name + ' ist gegangen'); dropOther(m.id); }
@@ -5126,5 +5214,5 @@ async function boot(data) {
 const hot = window.claude?.hot;
 if (hot && hot.ready) hot.ready(d => boot(d)); else boot(null);
 // Test-Hook
-window.__JE = { applyTune, renderGarage, openPhone, boardPlane, get pboard() { return P.pboard; }, finds, startPick, FIND, enterHotel, leaveHotel, get HT() { return HT; }, hcabs, hChoose, hPanel, hCall, get hotel() { return hotel; }, get figMesh() { return figMesh; }, hInside, hCenter, hFront, get hMaze() { return hMaze; }, F666, snapshot, restoreVeh, planeMesh, get BM() { return BM; }, startBM, endBM, bmHalls, openBadminton, bmFinish, hitEnemy, startBoss, usePortal, get boss() { return boss; }, get portal() { return portal; }, ARENA, etemples, hitTemple, harbors, makeShip, summonVehicle, attachKatana, updatePlane, inp, planes, PLANE_INFO, KATA, buildKatana, KAT, towersList, rideLift, buyTower, openLift, placeBy, towerAt, surfaceBelow, GESTURES, buildHumanoid, animH, playerCfg, scene, camera, NET, others, sendEmote, openPhone, doSpecial: () => doSpecial(stats()), summonVehicle, setWeather, get myRide() { return myRide; }, VEH, STYLES, doLogin, buySkin, buyKatana, KATANAS, get vm() { return vmKatana; }, openShop, usePower, POWERS, selectPower, enemyTarget: () => enemies.find(e => !e.dead), arenas, openDuel, startDuel, DUELS, onRoad, get duel() { return duel; }, S, P, C, G, places, etemples, temples, plots, airports, cars, planes, enemies, startGame, spawnPlane, enterVehicle, heightAt };
+window.__JE = { plots, hForm, hAdm, hapi, applyTune, renderGarage, openPhone, boardPlane, get pboard() { return P.pboard; }, finds, startPick, FIND, enterHotel, leaveHotel, get HT() { return HT; }, hcabs, hChoose, hPanel, hCall, get hotel() { return hotel; }, get figMesh() { return figMesh; }, hInside, hCenter, hFront, get hMaze() { return hMaze; }, F666, snapshot, restoreVeh, planeMesh, get BM() { return BM; }, startBM, endBM, bmHalls, openBadminton, bmFinish, hitEnemy, startBoss, usePortal, get boss() { return boss; }, get portal() { return portal; }, ARENA, etemples, hitTemple, harbors, makeShip, summonVehicle, attachKatana, updatePlane, inp, planes, PLANE_INFO, KATA, buildKatana, KAT, towersList, rideLift, buyTower, openLift, placeBy, towerAt, surfaceBelow, GESTURES, buildHumanoid, animH, playerCfg, scene, camera, NET, others, sendEmote, openPhone, doSpecial: () => doSpecial(stats()), summonVehicle, setWeather, get myRide() { return myRide; }, VEH, STYLES, doLogin, buySkin, buyKatana, KATANAS, get vm() { return vmKatana; }, openShop, usePower, POWERS, selectPower, enemyTarget: () => enemies.find(e => !e.dead), arenas, openDuel, startDuel, DUELS, onRoad, get duel() { return duel; }, S, P, C, G, places, etemples, temples, plots, airports, cars, planes, enemies, startGame, spawnPlane, enterVehicle, heightAt };
 })();

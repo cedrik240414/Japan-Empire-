@@ -96,6 +96,46 @@ export class Room {
       await this.ctx.storage.put('save:' + lname, { t: now, data: d.data });
       return json({ ok: true, t: now });
     }
+    // Anträge für ein Custom-Haus: Bild + kurzer Text, nur Admins sehen sie
+    if (url.pathname.startsWith('/api/house/') && req.method === 'POST') {
+      let d; try { d = await req.json(); } catch (e) { return json({ ok: false }, 400); }
+      if (!d || !okName(d.name) || !HEX.test(d.key || '')) return json({ ok: false, err: 'daten' }, 400);
+      const lname = d.name.toLowerCase(), now = Date.now();
+      const fl = this.fails.get(lname) || { n: 0, t: 0 }; if (fl.n >= 6 && now - fl.t < 60000) return json({ ok: false, err: 'zu oft' }, 429);
+      const kh = await sha('jeo|' + lname + '|' + d.key), stored = await this.ctx.storage.get('acc:' + lname);
+      if (!stored) return json({ ok: false, err: 'kein Konto' }, 403);
+      if (stored !== kh) { this.fails.set(lname, { n: (now - fl.t < 60000 ? fl.n : 0) + 1, t: now }); return json({ ok: false, err: 'passwort' }, 403); }
+      const admin = ADMINS.includes(lname), idx = (await this.ctx.storage.get('hreq')) || [];
+      const op = url.pathname.slice(11);
+      if (op === 'send') {
+        const mine = idx.filter(r => r.from === lname && r.st === 'neu');
+        if (mine.length >= 3) return json({ ok: false, err: 'Du hast schon 3 offene Anträge.' }, 429);
+        const last = idx.filter(r => r.from === lname).reduce((m, r) => Math.max(m, r.t), 0);
+        if (now - last < 120000) return json({ ok: false, err: 'Warte kurz, bevor du noch einen Antrag schickst.' }, 429);
+        if (typeof d.img !== 'string' || !/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(d.img) || d.img.length > 110000) return json({ ok: false, err: 'Bild ungültig oder zu groß' }, 400);
+        let txt = typeof d.text === 'string' ? d.text : '';
+        txt = txt.replace(/[<>]/g, '').replace(/https?:\/\/\S+|www\.\S+|\S+\.(de|com|net|org|io|gg|tv)\b\S*/gi, '[Link entfernt]').replace(/\S+@\S+/g, '[entfernt]').replace(/(\+?\d[\d\s\/-]{6,}\d)/g, '[Nummer entfernt]').slice(0, 300);
+        for (const b of BAD) txt = txt.replace(new RegExp(b, 'gi'), '***');
+        const place = typeof d.place === 'string' ? d.place.replace(/[<>]/g, '').slice(0, 60) : '';
+        const id = now.toString(36) + Math.random().toString(36).slice(2, 6);
+        await this.ctx.storage.put('himg:' + id, d.img);
+        idx.push({ id, from: lname, fromN: d.name, place, text: txt, t: now, st: 'neu' }); if (idx.length > 300) { const old = idx.shift(); await this.ctx.storage.delete('himg:' + old.id); }
+        await this.ctx.storage.put('hreq', idx);
+        for (const p of this.socks.values()) if (p.admin) try { p.ws.send(JSON.stringify({ t: 'hreq' })); } catch (e) { }
+        return json({ ok: true, id });
+      }
+      if (op === 'mine') return json({ ok: true, list: idx.filter(r => r.from === lname).map(r => ({ id: r.id, place: r.place, text: r.text, t: r.t, st: r.st })) });
+      if (!admin) return json({ ok: false, err: 'nur Admins' }, 403);
+      if (op === 'list') return json({ ok: true, list: idx.slice().reverse() });
+      if (op === 'img') { const im = await this.ctx.storage.get('himg:' + d.id); return json({ ok: !!im, img: im || null }); }
+      if (op === 'set') {
+        const r = idx.find(x => x.id === d.id); if (!r) return json({ ok: false, err: 'weg' }, 404);
+        if (d.st === 'del') { idx.splice(idx.indexOf(r), 1); await this.ctx.storage.delete('himg:' + r.id); }
+        else if (['neu', 'arbeit', 'ok', 'nein'].includes(d.st)) r.st = d.st; else return json({ ok: false }, 400);
+        await this.ctx.storage.put('hreq', idx); return json({ ok: true });
+      }
+      return json({ ok: false }, 404);
+    }
     if (url.pathname === '/api/top') {
       const b = (await this.ctx.storage.get('board')) || [];
       return json({ top: b.slice(0, 30), online: this.socks.size, players: [...this.socks.values()].map(p => p.name) });
