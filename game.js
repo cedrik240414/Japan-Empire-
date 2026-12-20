@@ -1097,12 +1097,13 @@ function applyTowerSetup(t) {
   const su = towerSetup(t), mine = garageKinds();
   t.cars.forEach((c, i) => {
     if (P.veh === c) return;
-    const sel = su.cars[i] && mine.includes(su.cars[i]) ? su.cars[i] : null, kind = sel || c.def, tn = sel ? (S.tune[kind] || {}) : {};
-    const key = kind + '|' + (sel ? JSON.stringify(tn) : 'def');
+    const v = su.cars[i] || '', norm = v.startsWith('n:') && NORM_CARS[v.slice(2)] ? v.slice(2) : null;
+    const sel = !norm && v && mine.includes(v) ? v : null, kind = norm || sel || c.def, tn = sel ? (S.tune[kind] || {}) : {};
+    const key = kind + '|' + (sel ? JSON.stringify(tn) : norm ? 'norm' : 'def');
     const p = towerLocal(t, (i - 1) * 4.6, 0);
     c.pos.set(p.x, t.y0 + .02, p.z); c.yaw = t.yaw; c.pitch = c.roll = 0; c.speed = 0; c.parked = true;
     if (c.setKey !== key) {
-      const m = makeCar(kind, sel ? (tn.color || VEH[kind].col || '#c62f2f') : (c.defCol || '#c0392b'));
+      const m = makeCar(kind, sel ? (tn.color || VEH[kind].col || '#c62f2f') : norm ? NORM_CARS[norm][1] : (c.defCol || '#c0392b'));
       if (sel) applyTune(m, kind, tn);
       m.visible = c.mesh.visible; scene.remove(c.mesh); scene.add(m); c.mesh = m; c.kind = kind; c.tuned = !!sel; c.setKey = key;
     }
@@ -1114,15 +1115,30 @@ function applyTowerSetup(t) {
   h.pos.copy(h.home.pos); h.yaw = h.home.yaw; h.pitch = h.roll = 0; h.speed = h.throttle = 0;
   h.mesh.position.copy(h.pos); h.mesh.rotation.set(0, h.yaw, 0);
 }
+const NORM_CARS = { sedan: ['Normales Auto', '#b8bcc4'], kei: ['Kleinwagen (Kei)', '#f4f1e8'], taxi: ['Taxi', '#121214'] };
+let tSlot = 0;
+function tCarName(t, i) { const v = towerSetup(t).cars[i]; if (!v) return 'Standard (' + (VEH[t.cars[i].def] ? VEH[t.cars[i].def].name : t.cars[i].def) + ')'; if (v.startsWith('n:')) return NORM_CARS[v.slice(2)][0]; return VEH[v] ? VEH[v].name : v; }
+function tCarCol(t, i) { const v = towerSetup(t).cars[i]; if (!v) return t.cars[i].defCol; if (v.startsWith('n:')) return NORM_CARS[v.slice(2)][1]; return (S.tune[v] || {}).color || (VEH[v] && VEH[v].col) || '#888'; }
 function towerSetupHTML(t) {
-  const su = towerSetup(t), mine = garageKinds();
-  const slot = i => `<div class="tslot"><b>Platz ${i + 1}</b><div class="tchips"><button class="opt ${!su.cars[i] ? 'on' : ''}" data-tcar="${i}|">Standard</button>${mine.map(k => `<button class="opt ${su.cars[i] === k ? 'on' : ''}" data-tcar="${i}|${k}"><i style="background:${(S.tune[k] || {}).color || VEH[k].col || '#888'}"></i>${VEH[k].name}</button>`).join('')}</div></div>`;
-  return `<div class="tset"><h4>🚗 Garage unten</h4>${mine.length ? '' : '<p class="pnote">Du hast noch keine eigenen Autos. Kauf welche im Handy unter „Garage“ – dann kannst du sie hier hinstellen.</p>'}${[0, 1, 2].map(slot).join('')}
+  const su = towerSetup(t), mine = garageKinds(), cur = su.cars[tSlot] || '';
+  const pos = ['links', 'Mitte', 'rechts'];
+  const opt = (v, name, col) => `<button class="opt ${cur === v ? 'on' : ''}" data-tcar="${tSlot}|${v}">${col ? `<i style="background:${col}"></i>` : ''}${name}</button>`;
+  return `<div class="tset"><h4>🚗 Garage unten</h4><p class="pnote">1. Tippe auf einen Platz &nbsp;2. Wähle das Auto, das dort stehen soll. Steht das Auto schon woanders, tauschen die beiden die Plätze.</p>
+    <div class="tgar">${[0, 1, 2].map(i => `<button class="tpl ${i === tSlot ? 'on' : ''}" data-tsl="${i}"><small>Platz ${i + 1} · ${pos[i]}</small><span class="tcar" style="background:${tCarCol(t, i)}"></span><b>${esc(tCarName(t, i))}</b></button>`).join('')}</div>
+    <div class="sub2">Auto für Platz ${tSlot + 1} (${pos[tSlot]})</div>
+    ${mine.length ? `<div class="tchips">${mine.map(k => opt(k, VEH[k].name, (S.tune[k] || {}).color || VEH[k].col || '#888')).join('')}</div>` : '<p class="pnote">Du hast noch keine eigenen Autos. Kauf welche im Handy unter „Garage“ – dann kannst du sie hier hinstellen.</p>'}
+    <div class="sub2">Normale Autos (gratis)</div><div class="tchips">${opt('', 'Standard')}${Object.entries(NORM_CARS).map(([k, [n, c]]) => opt('n:' + k, n, c)).join('')}</div>
     <h4>🚁 Hubschrauber oben</h4><div class="tchips">${Object.entries(HELI_SKINS).map(([k, [n, c]]) => `<button class="opt ${su.heli === k ? 'on' : ''}" data-theli="${k}"><i style="background:${c}"></i>${n}</button>`).join('')}</div></div>`;
+}
+function setTowerCar(t, i, v) {
+  const cs = towerSetup(t).cars; v = v || null;
+  if (v && !v.startsWith('n:')) { const j = cs.indexOf(v); if (j >= 0 && j !== i) cs[j] = cs[i]; } // gekaufte Autos gibt es nur einmal → tauschen
+  cs[i] = v; applyTowerSetup(t); save();
 }
 function wireTowerSetup(t, root, rerender) {
   const busy = () => { if (P.veh && P.veh.tower === t) { msg('Steig zuerst aus – dann kannst du umparken.'); return true; } return false; };
-  root.querySelectorAll('[data-tcar]').forEach(x => x.onclick = () => { if (busy()) return; const [i, k] = x.dataset.tcar.split('|'); towerSetup(t).cars[+i] = k || null; applyTowerSetup(t); save(); sfx('buy'); rerender(); });
+  root.querySelectorAll('[data-tsl]').forEach(x => x.onclick = () => { tSlot = +x.dataset.tsl; sfx('beep'); rerender(); });
+  root.querySelectorAll('[data-tcar]').forEach(x => x.onclick = () => { if (busy()) return; const [i, k] = x.dataset.tcar.split('|'); setTowerCar(t, +i, k); sfx('buy'); rerender(); });
   root.querySelectorAll('[data-theli]').forEach(x => x.onclick = () => { if (busy()) return; towerSetup(t).heli = x.dataset.theli; applyTowerSetup(t); save(); sfx('buy'); rerender(); });
 }
 

@@ -36,7 +36,7 @@
 - 🏠 **Mein Haus**: Antrag für ein Custom-Haus mit Bild aus der Fotomediathek und Beschreibung – geht direkt an die Admins (📨 Haus-Anträge: Bild ansehen, In Arbeit / Annehmen / Ablehnen / Löschen). Links, E-Mails und Telefonnummern werden automatisch entfernt
 - 🏙 **Neo-Tokio** jetzt mit 24 kaufbaren Wolkenkratzern + Sky Garden, äußerer Straßenring; die nicht kaufbaren Türme wurden entfernt
 - 🏷 Man kann nur **ein Grundstück oder einen Turm** gleichzeitig besitzen – im Handy unter 🏠 Mein Haus kann man ihn für 75 % des Preises wieder verkaufen
-- **Turm einrichten**: im Aufzug oder in „Mein Haus“ wählst du, welche deiner gekauften Autos auf den 3 Garagen-Plätzen stehen (mit Tuning) und welchen Hubschrauber (Polizei, Rettung, VIP, Militär, Gold …) oben auf dem Dach steht
+- **Turm einrichten**: im Aufzug oder in „Mein Haus“ tippst du auf Platz 1 (links), 2 (Mitte) oder 3 (rechts) und wählst, welches deiner gekauften Autos (mit Tuning) oder welches normale Auto (gratis) dort steht – gekaufte Autos tauschen automatisch den Platz; dazu das Hubschrauber-Design auf dem Dach (Polizei, Rettung, VIP, Militär, Gold …)
 - ✈ Flugsteuerung wie im Video: Kamera fest hinter dem Flugzeug, Joystick hoch/runter = steigen/sinken, GAS+/GAS− auf den Sprung-/Runter-Knöpfen; realistischere Flugzeugmodelle
 - **Bootsläden** an 10 Häfen: japanische Boote (Wasen, Yakatabune, Atakebune-Samurai-Kriegsschiff) und normale Boote (Fischerboot, Jetski, Speedboot, Luxusyacht) plus das eigene Piratenschiff „Kitsune-Maru“
 - Realistischeres Fliegen: GAS+/GAS−, Schub in %, BOOST, erst rollen und dann abheben, Landehilfe für sanftes Aufsetzen
