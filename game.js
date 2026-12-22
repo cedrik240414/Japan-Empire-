@@ -2150,6 +2150,13 @@ function sfx(type) {
   else if (type === 'beat') { osc(55, 'sine', .16, .35, 40); setTimeout(() => sfx('beat2'), 180); }
   else if (type === 'beat2') osc(50, 'sine', .14, .25, 38);
   else if (type === 'door') noise(.5, .12, 500);
+  else if (type === 'teke') { noise(.04, .22, 2600); setTimeout(() => noise(.04, .18, 2200), 90); }
+  else if (type === 'popo') { osc(150, 'sine', .28, .22, 130); setTimeout(() => sfx('popo2'), 420); }
+  else if (type === 'popo2') osc(146, 'sine', .3, .2, 125);
+  else if (type === 'taiko') { osc(62, 'sine', .7, .45, 40); noise(.15, .2, 200); }
+  else if (type === 'giggle') { for (let i = 0; i < 4; i++) setTimeout(() => sfx('gig1'), i * 120); }
+  else if (type === 'gig1') osc(980, 'triangle', .09, .05, 1300);
+  else if (type === 'wind') noise(2.2, .09, 350);
   else if (type === 'scare') { noise(1.2, .5, 2400); osc(220, 'sawtooth', 1.1, .25, 70); osc(233, 'sawtooth', 1.1, .2, 60); }
   else if (type === 'punch') noise(.08, .18, 600);
   else if (type === 'fire') { noise(.35, .25, 900); osc(220, 'sawtooth', .3, .05, 80); }
@@ -2285,7 +2292,7 @@ const enemies = [], projectiles = [], effects = [], clones = [];
 let selChar = 0;
 
 function loadSave() { try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); return s && s.v === 1 ? s : null; } catch (e) { return null; } }
-function snapshot() { return { v: 1, twSetup: S.twSetup, towers: S.towers, skins: S.skins, look: S.look, style: S.style, sxp: S.sxp, xp: S.xp, vehicles: S.vehicles, tune: S.tune, clock: G.clock, katanas: S.katanas, katana: S.katana, yen: S.yen, powers: S.powers, equip: S.equip, lvl: S.lvl, planes: S.planes, owned: S.owned, destroyed: S.destroyed, char: S.char, sel: S.sel, kills: S.kills, pos: HT && hotel ? [hotel.out.x, hotel.out.y, hotel.out.z] : [P.pos.x, P.pos.y, P.pos.z], hp: P.hp, bossWon: !!S.bossWon, hotelWon: !!S.hotelWon, found: S.found || 0, veh: vehSnap(), saved: Date.now() }; }
+function snapshot() { return { v: 1, yokai: S.yokai, okikuHair: S.okikuHair, twSetup: S.twSetup, towers: S.towers, skins: S.skins, look: S.look, style: S.style, sxp: S.sxp, xp: S.xp, vehicles: S.vehicles, tune: S.tune, clock: G.clock, katanas: S.katanas, katana: S.katana, yen: S.yen, powers: S.powers, equip: S.equip, lvl: S.lvl, planes: S.planes, owned: S.owned, destroyed: S.destroyed, char: S.char, sel: S.sel, kills: S.kills, pos: HT && hotel ? [hotel.out.x, hotel.out.y, hotel.out.z] : YK.kis ? [YK.kis.back.x, YK.kis.back.y, YK.kis.back.z] : [P.pos.x, P.pos.y, P.pos.z], hp: P.hp, bossWon: !!S.bossWon, hotelWon: !!S.hotelWon, found: S.found || 0, veh: vehSnap(), saved: Date.now() }; }
 // Fahrzeug, in dem man sitzt, mitspeichern (damit es nach einem Update / Weiterspielen noch da ist)
 function vehSnap() {
   const v = P.veh; if (!v || BM) return null;
@@ -2482,6 +2489,7 @@ function aimDirFrom(origin) { const tgt = aimPoint(250); return tgt.sub(origin).
 function updatePlayer(dt) {
   if (BM) { bmUpdate(dt); return; }
   if (HT && hotelPlayer(dt)) return;
+  if (YK.freeze) { P.vel.set(0, 0, 0); animH(P.model, dt, { speed: 0 }); P.model.root.position.copy(P.pos); return; }
   const st = stats();
   if (P.dead > 0) {
     P.dead -= dt; animH(P.model, dt, { dead: true });
@@ -2514,7 +2522,7 @@ function updatePlayer(dt) {
   const nx = P.pos.x + P.vel.x * dt, nz = P.pos.z + P.vel.z * dt;
   P.pos.x = nx; P.pos.z = nz; P.pos.y += P.vel.y * dt;
   if (boss) { const ax = P.pos.x - ARENA.x, az = P.pos.z - ARENA.z, l = Math.hypot(ax, az); if (l > ARENA.r - 1.5) { P.pos.x = ARENA.x + ax / l * (ARENA.r - 1.5); P.pos.z = ARENA.z + az / l * (ARENA.r - 1.5); } if (P.pos.y < ARENA.y - 3) { P.pos.set(ARENA.x, ARENA.y + 1, ARENA.z + 20); P.vel.set(0, 0, 0); } }
-  else if (!HT) { P.pos.x = clamp(P.pos.x, -HALF + 20, HALF - 20); P.pos.z = clamp(P.pos.z, -HALF + 20, HALF - 20); }
+  else if (!HT && !YK.zone) { P.pos.x = clamp(P.pos.x, -HALF + 20, HALF - 20); P.pos.z = clamp(P.pos.z, -HALF + 20, HALF - 20); }
   let ground = groundAt(P.pos.x, P.pos.z);
   ground = collide(P.pos, .42, ground);
   P.swim = false;
@@ -3257,6 +3265,7 @@ function findInteract() {
   const consider = (pos, r, label, act) => { const d = Math.hypot(pos.x - P.pos.x, pos.z - P.pos.z); if (d < r && d < bd) { bd = d; best = { label, act }; } };
   if (!P.veh) {
     findInteractAll(consider); hotelInteract(consider); if (HT) return best;
+    toiletInteract(consider); okikuInteract(consider); if (YK.zone) return best;
     for (const t of temples) if (t.kind === 'owned') consider(_v4h.set(t.front.x + Math.cos(t.yaw) * 7, t.front.y, t.front.z - Math.sin(t.yaw) * 7).clone(), 4, '🏠 Haus-Menü (Antrag für Custom-Haus)', () => openPhone('house'));
     for (const t of temples) consider(t.front, 9, (t.kind === 'owned' ? 'Dein Tempel – Shop öffnen' : 'Tempel-Shop öffnen'), () => openShop(t));
     for (const p of plots) if (!p.owned) consider(p, 13, 'Grundstück kaufen (¥' + p.price + ')', () => buyPlot(p));
@@ -3651,6 +3660,7 @@ function hotelTick(dt) {
   if (dist < 1.05) { HT.caught = { t: 0 }; $('scare').classList.remove('hide'); sfx('scare'); C.shake = .8; }
 }
 function hotelLight() {
+  if (!HT && YK.zone) { kisLight(); return; }
   if (!HT) { if (!sky.visible) sky.visible = true; flash.intensity = 0; return; }
   sky.visible = false; sun.intensity = 0; if (rainObj) rainObj.visible = false; if (snowObj) snowObj.visible = false;
   const z = HT.zone, ride = HT.ride && HT.ride.t > 0 && HT.ride.t < HT.ride.dur - 1.8;
@@ -3858,6 +3868,348 @@ function pboardUpdate(dt) {
   h.root.position.copy(pos); h.root.rotation.set(0, face, 0);
   return true;
 }
+/* ---------- Japanische Mythen: seltene Spuk-Begegnungen (Yōkai & Urban Legends) ---------- */
+const YOKAI = {
+  kuchisake: { name: 'Kuchisake-onna', icon: '😷', where: 'Nachts in Städten und Dörfern, auf der Straße', info: 'Eine Frau mit Mundschutz fragt dich, ob sie schön ist. Nimmt sie die Maske ab, wird es gefährlich.', tip: 'Antworte: „Du siehst ganz normal aus.“ Dann ist sie verwirrt und verschwindet.' },
+  yuki: { name: 'Yuki-onna', icon: '❄️', where: 'Im Schneesturm oder nachts im kalten Norden', info: 'Die Schneefrau lockt Reisende zu sich in die Kälte.', tip: 'Geh nicht zu ihr! Dreh dich um und lauf weit weg, bevor du erfrierst.' },
+  akamanto: { name: 'Aka Manto', icon: '🧻', where: 'Öffentliche Toiletten (WC), Kabine 1 oder 2', info: 'Eine Stimme aus der Kabine fragt: „Rotes oder blaues Papier?“', tip: 'Sag, dass du gar kein Papier willst.' },
+  hanako: { name: 'Toire no Hanako-san', icon: '🚪', where: 'Öffentliche Toiletten (WC), Kabine 3', info: 'Klopf dreimal an die dritte Kabine und frag nach Hanako…', tip: 'Bleib höflich – aber geh lieber nicht mit ihr spielen.' },
+  teketeke: { name: 'Teketeke', icon: '🦀', where: 'Nachts auf Straßen', info: 'Du hörst „teke… teke… teke…“ hinter dir. Es kriecht auf den Armen – und ist schnell.', tip: 'Renn oder fahr weg und halte 25 Sekunden durch.' },
+  hachi: { name: 'Hachishakusama', icon: '👒', where: 'Tagsüber auf dem Land', info: 'Eine riesige Frau (2,40 m) mit weißem Hut. Man hört nur: „Po… po… po…“', tip: 'Lauf zu einem Tempel – dort kann sie dir nichts tun.' },
+  kisaragi: { name: 'Kisaragi-Bahnhof', icon: '🚉', where: 'Nachts – plötzlich wirst du müde…', info: 'Ein Bahnhof, den es gar nicht gibt. Die Gleise führen in einen dunklen Tunnel.', tip: 'Folge den Gleisen bis zum Tunnel und geh hindurch.' },
+  redroom: { name: 'Der Rote Raum', icon: '🟥', where: 'Nachts – ein Fenster öffnet sich einfach so', info: 'Ein Pop-up fragt: „Magst du den roten Raum?“ Das ✕ läuft weg…', tip: 'Nicht anklicken! Einfach warten, bis es von selbst verschwindet.' },
+  okiku: { name: 'Okiku-Puppe', icon: '🎎', where: 'In einem Tempel bei Sapporo (Hokkaidō)', info: 'Eine alte Puppe, deren Haare immer weiter wachsen. Manchmal ist sie nicht mehr dort, wo sie sein sollte…', tip: 'Folgt sie dir, heb sie auf und bring sie zurück in ihren Tempel.' },
+};
+const YK = { next: 150, cur: null, zone: null, freeze: false, carry: false, toilets: [], okiku: null, kis: null };
+const ykNight = () => { const h = G.clock % 24; return h < 5 || h >= 20; };
+function ykBook(id, won) { const b = S.yokai || (S.yokai = {}), e = b[id] || (b[id] = { seen: 0, won: 0 }); if (won) e.won++; else e.seen++; return e; }
+function ykMesh(cfg, sc = 1) { const h = buildHumanoid(Object.assign({ shoe: '#111', acc1: '#222', shirt: '#eee', extras: [], eye: '#111' }, cfg), { noShadow: true }); h.root.scale.setScalar(sc); scene.add(h.root); return h; }
+function ykFace(o, x, z) { return Math.atan2(x - o.x, z - o.z); }
+function ykRemove() { const c = YK.cur; if (!c) return; for (const m of c.meshes || []) scene.remove(m); YK.cur = null; YK.freeze = false; $('frost').style.opacity = 0; }
+function ykWin(id, text) {
+  const e = ykBook(id, true), first = e.won === 1, y = first ? 1500 : 300 + Math.floor(Math.random() * 400);
+  S.yen += y; addXp(first ? 400 : 120); sfx('buy'); msg('👻 ' + text + ' +¥' + y + (first ? ' (erstes Mal überlebt!)' : ''), true); save();
+}
+function ykScare(text, face, after) {
+  const sc = $('scare'), b = sc.querySelector('b'), old = b.textContent; b.textContent = text; sc.dataset.yk = face || ''; sc.classList.remove('hide'); sfx('scare'); C.shake = .8; YK.freeze = true;
+  setTimeout(() => {
+    sc.classList.add('hide'); b.textContent = old; sc.dataset.yk = ''; YK.freeze = false;
+    P.hp = Math.max(1, P.hp - P.maxHp * .35); msg('Puh… du bist mit dem Schrecken davongekommen. (−35 % Leben)'); if (after) after();
+  }, 2600);
+}
+function ykAsk(title, text, opts) {
+  YK.ask = [title, text, opts]; YK.freeze = true; $('liftT').textContent = title;
+  $('liftB').innerHTML = `<p class="ykq">${text}</p><div class="lfloors">${opts.map((o, i) => `<button class="opt" data-yka="${i}">${o[0]}</button>`).join('')}</div>`;
+  $('liftB').querySelectorAll('[data-yka]').forEach(x => x.onclick = () => { YK.ask = null; $('lift').classList.remove('ykm'); closeUI(); YK.freeze = false; opts[+x.dataset.yka][1](); });
+  $('lift').classList.add('ykm'); openUI('lift');
+}
+function ykBlocked() { return !!(HT || boss || BM || duel || P.dead > 0 || G.state !== 'play' || P.pboard || P.pick || YK.zone); }
+function ykSpot(dist, behind) { // freier Platz in Blickrichtung (oder dahinter)
+  const fx = -Math.sin(C.yaw), fz = -Math.cos(C.yaw);
+  for (let k = 0; k < 40; k++) {
+    const d = dist * (1 - (k / 40) * .6), a = (Math.random() - .5) * (1.1 + k * .08) + (behind ? Math.PI : 0), x = P.pos.x + (fx * Math.cos(a) - fz * Math.sin(a)) * d, z = P.pos.z + (fz * Math.cos(a) + fx * Math.sin(a)) * d, h = heightAt(x, z);
+    if (h > .3 && !overlapsCollider(x, z, .4, .4, 2, h)) return new T.Vector3(x, groundAt(x, z), z);
+  }
+  return null;
+}
+function ykStart(id, force) {
+  if (YK.cur || (!force && ykBlocked())) return false;
+  if (id === 'kisaragi') return kisEnter();
+  if (id === 'redroom') return redRoom();
+  if (id === 'okiku') { if (!YK.okiku) return false; return okikuFollow(); }
+  if (id === 'akamanto' || id === 'hanako') { const t = YK.toilets.slice().sort((a, b) => a.front.distanceTo(P.pos) - b.front.distanceTo(P.pos))[0]; if (t && force) { P.pos.copy(t.front).add(_v.set(Math.sin(t.yaw) * 3, .3, Math.cos(t.yaw) * 3)); msg('🚻 Du stehst vor einer öffentlichen Toilette…'); } return true; }
+  const behind = id === 'teketeke', pos = ykSpot(id === 'kuchisake' ? 22 : id === 'yuki' ? 30 : id === 'hachi' ? 38 : 40, behind); if (!pos) return false;
+  let h, extra = [];
+  if (id === 'kuchisake') {
+    h = ykMesh({ f: 1, skin: '#f1dccb', hair: 'long', hairC: '#0b0b0b', outfit: 'robe', top: '#b8a688', bottom: '#a8967a' });
+    const mask = new T.Mesh(new T.BoxGeometry(.17, .085, .04), new T.MeshStandardMaterial({ color: '#f4f4f0' })); mask.position.set(0, .05, .105); h.head.add(mask);
+    const grin = new T.Mesh(new T.BoxGeometry(.2, .018, .03), new T.MeshBasicMaterial({ color: 0x120000 })); grin.position.set(0, .04, .108); grin.rotation.z = 0; grin.visible = false; h.head.add(grin);
+    extra = { mask, grin };
+    msg('😷 Eine Frau mit Mundschutz kommt langsam auf dich zu…', true);
+  } else if (id === 'yuki') {
+    h = ykMesh({ f: 1, skin: '#eef4fb', hair: 'long', hairC: '#0a0a12', outfit: 'robe', top: '#f4f8ff', bottom: '#e6eefa', eye: '#7ab8ff' });
+    h.root.traverse(o => { if (o.material) { o.material = o.material.clone(); o.material.transparent = true; o.material.opacity = .78; o.material.emissive = new T.Color('#9fc8ff'); o.material.emissiveIntensity = .35; } });
+    msg('❄️ „Komm zu mir… mir ist so kalt…“', true); sfx('wind');
+  } else if (id === 'teketeke') {
+    h = ykMesh({ f: 1, skin: '#d8c8bc', hair: 'long', hairC: '#0b0b0b', outfit: 'school', top: '#f2f2f2', bottom: '#2a2a3a', acc1: '#7a1a1a' });
+    h.hL.visible = h.hR.visible = false;
+    const blade = new PB().box('#5a4030', 0, -.3, 0, .04, .5, .04).box('#b8bcc4', .14, -.55, 0, .3, .05, .02, 0, 0, -.5).mesh(); h.eR.add(blade);
+    msg('🦀 Hinter dir: „teke… teke… teke…“ – LAUF!', true);
+  } else if (id === 'hachi') {
+    h = ykMesh({ f: 1, skin: '#efe6de', hair: 'long', hairC: '#111', outfit: 'dress', top: '#fbfbf8', bottom: '#fbfbf8' }, 1.45);
+    const hat = new PB().cyl('#fbfbf8', 0, .2, 0, .32, .02).cyl('#fbfbf8', 0, .27, 0, .15, .14).mesh(); h.head.add(hat);
+    msg('👒 „Po… po… po… po…“ – Lauf zu einem Tempel!', true); sfx('popo');
+  } else return false;
+  h.root.position.copy(pos); h.root.rotation.y = ykFace(pos, P.pos.x, P.pos.z);
+  YK.cur = { id, h, extra, t: 0, st: 'come', meshes: [h.root], snd: 0 }; ykBook(id);
+  return true;
+}
+function ykTick(dt) {
+  if (G.state !== 'play') return;
+  if (YK.ask && !G.ui) ykAsk(...YK.ask);
+  kisTick(dt); okikuTick(dt);
+  const c = YK.cur;
+  if (!c) {
+    YK.next -= dt; if (YK.next > 0 || ykBlocked() || G.ui) return;
+    YK.next = 140 + Math.random() * 160;
+    const n = ykNight(), cand = [], foot = !P.veh, near = places.some(p => Math.hypot(p.x - P.pos.x, p.z - P.pos.z) < (p.size || 60) + 40);
+    if (n && foot && near) cand.push('kuchisake');
+    if (effWeather() === 'schnee' || (n && coldHere())) cand.push('yuki', 'yuki');
+    if (n && onRoad(P.pos.x, P.pos.z)) cand.push('teketeke');
+    if (!n && foot && !near) cand.push('hachi');
+    if (n && foot) cand.push('kisaragi');
+    if (n) cand.push('redroom');
+    if (n && YK.okiku && YK.okiku.seen && !YK.carry) cand.push('okiku');
+    if (cand.length && Math.random() < .6) ykStart(pick(cand));
+    return;
+  }
+  if (c.dom) return;
+  c.t += dt; const h = c.h, r = h.root.position, dx = P.pos.x - r.x, dz = P.pos.z - r.z, dist = Math.hypot(dx, dz);
+  const walk = (sp, anim = true) => { if (dist > .1) { r.x += dx / dist * sp * dt; r.z += dz / dist * sp * dt; r.y = groundAt(r.x, r.z); } h.root.rotation.y = Math.atan2(dx, dz); if (anim) animH(h, dt, { speed: sp }); };
+  if (c.id === 'kuchisake') {
+    if (c.st === 'come') { walk(1.7); if (dist < 2.4) { c.st = 'talk'; animH(h, dt, { speed: 0 }); ksAsk1(c); } else if (dist > 70) { msg('Die Frau mit dem Mundschutz ist verschwunden…'); ykRemove(); } }
+    else if (c.st === 'chase') { walk(9.6); c.left -= dt; if (dist < 1.3) { const cc = c; ykRemove(); ykScare('Kuchisake-onna hat dich erwischt…', 'mouth'); } else if (c.left <= 0) { ykRemove(); ykWin('kuchisake', 'Du bist Kuchisake-onna entkommen!'); } }
+    else animH(h, dt, { speed: 0 });
+  } else if (c.id === 'yuki') {
+    walk(1.1, false); animH(h, dt, { speed: 0 }); r.y = groundAt(r.x, r.z) + .25 + Math.sin(c.t * 2) * .12;
+    h.sR.rotation.x = -1.4 + Math.sin(c.t * 3) * .4; // lockt mit der Hand
+    const cl = c.cold || 0, d0 = c.d0 == null ? dist : c.d0; c.d0 = dist;
+    c.cold = clamp(cl + (dist < 34 ? (dist < d0 - .01 ? .22 : dist < 16 ? .12 : .05) : -.08) * dt, 0, 1);
+    $('frost').style.opacity = c.cold;
+    if ((c.snd -= dt) <= 0) { c.snd = 4; sfx('wind'); }
+    if (c.cold >= 1) { ykRemove(); ykScare('Yuki-onna hat dich erstarren lassen…', 'ice'); }
+    else if (dist > 55) { ykRemove(); ykWin('yuki', 'Du bist der Schneefrau entkommen!'); }
+    else if (c.t > 70) { ykRemove(); msg('Der Schneesturm verschluckt die Schneefrau…'); }
+  } else if (c.id === 'teketeke') {
+    if (dist > .1) { r.x += dx / dist * 10.4 * dt; r.z += dz / dist * 10.4 * dt; r.y = groundAt(r.x, r.z); } h.root.rotation.y = Math.atan2(dx, dz);
+    animH(h, dt, { speed: 0 }); h.body.position.y = .16; h.body.rotation.x = 1.1; const w = Math.sin(c.t * 16);
+    h.sL.rotation.x = -1.9 + w * .8; h.sR.rotation.x = -1.9 - w * .8; h.eL.rotation.x = -.3; h.eR.rotation.x = -.3; h.head.rotation.x = -.9;
+    if ((c.snd -= dt) <= 0) { c.snd = .22; sfx('teke'); }
+    const left = Math.max(0, 25 - c.t); if (((c.t * 2) | 0) !== c.lt) { c.lt = (c.t * 2) | 0; }
+    if (dist < 1.5) { ykRemove(); if (P.veh) P.veh.speed = 0; ykScare('Teketeke hat dich eingeholt…', 'dark'); }
+    else if (left <= 0) { ykRemove(); ykWin('teketeke', 'Teketeke ist im Dunkeln verschwunden – geschafft!'); }
+  } else if (c.id === 'hachi') {
+    walk(dist > 30 ? 5.6 : 4.4);
+    if ((c.snd -= dt) <= 0) { c.snd = 2.2; sfx('popo'); }
+    const safe = temples.some(t => t.front.distanceTo(P.pos) < 24);
+    if (safe) { ykRemove(); ykWin('hachi', 'Der Tempel beschützt dich. Hachishakusama geht weg…'); }
+    else if (dist < 1.9) { ykRemove(); ykScare('„Po… po… po…“ – Hachishakusama hat dich gefunden…', 'tall'); }
+    else if (dist > 150 || c.t > 100) { ykRemove(); msg('Das „Po… po…“ ist verstummt.'); }
+  }
+}
+function ykQuest() {
+  const c = YK.cur; if (YK.zone === 'kis') return '🚉 Kisaragi-Bahnhof – folge den Gleisen zum Tunnel!';
+  if (YK.carry) return '🎎 Bring die Okiku-Puppe zurück in ihren Tempel bei Sapporo!';
+  if (!c) return null;
+  if (c.id === 'teketeke') return '🦀 Teketeke! Halte durch: ' + Math.ceil(Math.max(0, 25 - c.t)) + ' s';
+  if (c.id === 'yuki') return '❄️ Kälte: ' + Math.round((c.cold || 0) * 100) + ' % – lauf weg von der Schneefrau!';
+  if (c.id === 'hachi') return '👒 Po… po… po… – lauf zu einem Tempel!';
+  if (c.id === 'kuchisake') return c.st === 'chase' ? '😷 Lauf! Noch ' + Math.ceil(Math.max(0, c.left)) + ' s' : '😷 Eine Frau mit Mundschutz…';
+  if (c.id === 'okiku') return '🎎 Hinter dir sitzt eine Puppe…';
+  return null;
+}
+function ksAsk1(c) {
+  ykAsk('😷 Die Frau mit dem Mundschutz', '„Sag mal… bin ich schön?“', [
+    ['Ja, du bist schön', () => { c.extra.mask.visible = false; c.extra.grin.visible = true; sfx('thud'); C.shake = .3; setTimeout(() => ksAsk2(c), 700); }],
+    ['Nein', () => { ykRemove(); ykScare('„NEIN?!“ – Kuchisake-onna ist wütend…', 'mouth'); }],
+    ['Du siehst… ganz normal aus', () => { ykRemove(); ykWin('kuchisake', 'Sie ist verwirrt und verschwindet einfach!'); }],
+  ]);
+}
+function ksAsk2(c) {
+  if (YK.cur !== c) return;
+  ykAsk('😷 Sie nimmt die Maske ab…', '„Und… <b>JETZT</b>? Bin ich jetzt schön?“', [
+    ['Ja…', () => { c.st = 'chase'; c.left = 15; msg('😷 Sie rennt auf dich zu – LAUF 15 Sekunden!', true); sfx('scare'); }],
+    ['Nein!', () => { ykRemove(); ykScare('Kuchisake-onna hat dich erwischt…', 'mouth'); }],
+    ['Du siehst ganz normal aus', () => { ykRemove(); ykWin('kuchisake', 'Sie ist verwirrt und verschwindet einfach!'); }],
+  ]);
+}
+/* --- Der Rote Raum: Pop-up, dessen ✕ wegläuft --- */
+function redRoom() {
+  const el = $('redroom'); if (!el.classList.contains('hide')) return false;
+  YK.cur = { id: 'redroom', dom: true, meshes: [] }; ykBook('redroom');
+  let n = 0, t0 = performance.now(), word = 0; const box = el.querySelector('.rrwin'), txt = el.querySelector('.rrtxt'), x = el.querySelector('.rrx');
+  const W = ['Magst du den …?', 'Magst du den roten …?', 'Magst du den roten Raum?'];
+  txt.textContent = W[0]; box.style.left = '50%'; box.style.top = '40%'; el.classList.remove('hide'); sfx('beep');
+  const iv = setInterval(() => {
+    if (YK.cur && YK.cur.id === 'redroom' && performance.now() - t0 > 13000) { clearInterval(iv); el.classList.add('hide'); YK.cur = null; ykWin('redroom', 'Das Fenster ist von selbst verschwunden. Gut, dass du nichts angeklickt hast!'); }
+    else if (!YK.cur || YK.cur.id !== 'redroom') clearInterval(iv);
+  }, 250);
+  x.onclick = e => {
+    e.stopPropagation(); n++; word = Math.min(2, word + 1); txt.textContent = W[word]; sfx('beep');
+    box.style.left = (20 + Math.random() * 60) + '%'; box.style.top = (20 + Math.random() * 55) + '%';
+    if (n >= 3) { clearInterval(iv); el.classList.add('hide'); YK.cur = null; ykScare('Der rote Raum…', 'red'); }
+  };
+  return true;
+}
+/* --- Öffentliche Toiletten: Aka Manto (Kabine 1/2) & Hanako-san (Kabine 3) --- */
+function buildToilets() {
+  for (const nm of ['Tokio', 'Osaka', 'Kyoto', 'Sapporo', 'Fukuoka', 'Nagoya', 'Sendai', 'Hiroshima']) {
+    const pl = placeBy[nm]; if (!pl) continue; let spot = null;
+    for (let r = (pl.size || 60) * .4; r < (pl.size || 60) + 50 && !spot; r += 5) for (let k = 0; k < 24; k++) {
+      const a = k / 24 * TAU + 2.1, x = pl.x + Math.sin(a) * r, z = pl.z + Math.cos(a) * r, h = heightAt(x, z);
+      if (h < .6 || onRoad(x, z) || onRoad(x + 6, z) || onRoad(x - 6, z) || onRoad(x, z + 6) || onRoad(x, z - 6) || overlapsCollider(x, z, 6, 5, 2, h)) continue;
+      if (Math.abs(heightAt(x + 5, z + 5) - h) > 1.5 || Math.abs(heightAt(x - 5, z - 5) - h) > 1.5) continue;
+      spot = { x, z, h, yaw: Math.atan2(pl.x - x, pl.z - z) }; break;
+    }
+    if (!spot) continue;
+    const { x, z, h, yaw } = spot, b = new PB();
+    b.box('#d8d2c4', 0, 1.5, 0, 7.4, 3, 3.6).box('#5a5a62', 0, 3.1, 0, 8, .25, 4.2).box('#8a8478', 0, .05, .3, 7.8, .1, 4.4);
+    for (let i = 0; i < 3; i++) b.box(i === 2 ? '#8a2020' : '#3f6f8f', (i - 1) * 2.3, 1.15, 1.81, 1.6, 2.2, .06).box('#c8c8c8', (i - 1) * 2.3 + .55, 1.15, 1.86, .08, .08, .06).box('#f4f4f0', (i - 1) * 2.3, 2.45, 1.82, .5, .3, .04);
+    b.box('#2050a0', -2.9, 2.75, 1.83, .9, .35, .03).box('#c02030', 2.9, 2.75, 1.83, .9, .35, .03);
+    const m = b.mesh(); m.position.set(x, h - .05, z); m.rotation.y = yaw; scene.add(m);
+    const lab = makeLabel('🚻 WC', 2, { color: '#dfe8ff' }); lab.position.set(x, h + 4.2, z); scene.add(lab);
+    const lamp = new T.Mesh(GEO.sphL, new T.MeshBasicMaterial({ color: 0xfff2c0 })); lamp.scale.setScalar(.14); lamp.position.set(x + Math.sin(yaw) * 2.1, h + 2.9, z + Math.cos(yaw) * 2.1); scene.add(lamp);
+    const c = Math.cos(yaw), s2 = Math.sin(yaw);
+    addCollider({ x, z, hw: Math.abs(3.8 * c) + Math.abs(1.9 * s2), hd: Math.abs(3.8 * s2) + Math.abs(1.9 * c), top: h + 3.2 });
+    const doors = [0, 1, 2].map(i => { const lx = (i - 1) * 2.3, lz = 2.6; return new T.Vector3(x + lx * c + lz * s2, h, z - lx * s2 + lz * c); });
+    YK.toilets.push({ name: 'WC ' + nm, x, z, yaw, front: doors[1], doors, knock: 0, h });
+  }
+}
+function toiletInteract(consider) {
+  for (const t of YK.toilets) {
+    if (Math.abs(t.front.x - P.pos.x) > 12 || Math.abs(t.front.z - P.pos.z) > 12) continue;
+    t.doors.forEach((d, i) => consider(d, 1.4, i === 2 ? `✊ An Kabine 3 klopfen (${t.knock}/3)` : `🚪 Kabine ${i + 1} benutzen`, () => i === 2 ? hanakoKnock(t) : akaManto(t, i)));
+  }
+}
+function akaManto(t, i) {
+  if (YK.cur) return; sfx('door');
+  if (Math.random() > (ykNight() ? .5 : .2)) { msg(pick(['Nur eine ganz normale Toilette… 🧻', 'Alles sauber. Puh.', 'Hier ist niemand… oder?'])); return; }
+  ykBook('akamanto'); sfx('thud'); C.shake = .25;
+  const fig = ykMesh({ f: 0, skin: '#e8ddd4', hair: 'long', hairC: '#111', outfit: 'robe', top: '#8a0f14', bottom: '#6a0a10', extras: ['hood', 'cape'] });
+  const d = t.doors[i]; fig.root.position.set(d.x - Math.sin(t.yaw) * .6, t.h, d.z - Math.cos(t.yaw) * .6); fig.root.rotation.y = t.yaw; animH(fig, .016, { speed: 0 }); fig.root.visible = false;
+  YK.cur = { id: 'akamanto', dom: true, meshes: [fig.root] };
+  ykAsk('🧻 Eine Stimme aus der Kabine…', '„Willst du <b style="color:#ff5a5a">rotes</b> Papier… oder <b style="color:#6aa8ff">blaues</b> Papier?“', [
+    ['🟥 Rotes Papier', () => { fig.root.visible = true; setTimeout(() => { ykRemove(); ykScare('Aka Manto – der rote Umhang…', 'red'); }, 600); }],
+    ['🟦 Blaues Papier', () => { fig.root.visible = true; setTimeout(() => { ykRemove(); ykScare('Aka Manto – dir wird eiskalt…', 'ice'); }, 600); }],
+    ['Ich will gar kein Papier, danke!', () => { ykRemove(); ykWin('akamanto', 'Die Stimme ist verstummt. Richtige Antwort!'); }],
+  ]);
+}
+function hanakoKnock(t) {
+  if (YK.cur) return; t.knock++; sfx('thud');
+  if (t.knock < 3) { msg('✊ Klopf… (' + t.knock + '/3)'); return; }
+  t.knock = 0;
+  ykAsk('🚪 Kabine 3', 'Du klopfst dreimal: „Hanako-san… bist du da?“', [
+    ['Warten…', () => {
+      if (!ykNight() && Math.random() < .5) { msg('…Keine Antwort. Vielleicht nur nachts?'); return; }
+      ykBook('hanako'); sfx('giggle');
+      const g = ykMesh({ f: 1, skin: '#f1d6c4', hair: 'bob', hairC: '#0b0b0b', outfit: 'school', top: '#ffffff', bottom: '#b01822', acc1: '#b01822' }, .82);
+      const d = t.doors[2]; g.root.position.set(d.x - Math.sin(t.yaw) * .9, t.h, d.z - Math.cos(t.yaw) * .9); g.root.rotation.y = t.yaw; animH(g, .016, { speed: 0 });
+      YK.cur = { id: 'hanako', dom: true, meshes: [g.root] };
+      setTimeout(() => ykAsk('🚪 „…Ja. Ich bin hier.“', 'Die Tür geht knarrend auf. Ein Mädchen mit rotem Rock schaut dich an: „Willst du mit mir spielen?“', [
+        ['Ja, klar!', () => { ykRemove(); ykScare('Hanako-san zieht dich in die Kabine…', 'dark', () => { P.pos.set(t.x + Math.sin(t.yaw) * 8, t.h + .3, t.z + Math.cos(t.yaw) * 8); }); }],
+        ['Nein, danke. Tschüss, Hanako-san!', () => { ykRemove(); sfx('door'); ykWin('hanako', 'Hanako-san kichert und schließt die Tür. Auf dem Boden liegen Münzen…'); }],
+      ]), 900);
+    }],
+    ['Lieber weggehen', () => msg('Gute Idee…')],
+  ]);
+}
+/* --- Kisaragi-Bahnhof (hinter der Weltgrenze) --- */
+const KIS = { x: HALF + 2600, z: HALF + 1700, y: 60 };
+function buildKisaragi() {
+  const K = KIS, b = new PB(), r = mulberry(2525);
+  b.box('#5a5650', 0, -.5, 0, 46, 1, 7).box('#d8c040', 0, .01, -3.2, 46, .02, .2); // Bahnsteig
+  for (let i = -2; i <= 2; i++) b.box('#3a3632', i * 9, 2, 2.6, .3, 4, .3);
+  b.box('#4a4440', 0, 4.1, 1.2, 47, .2, 4.4);
+  b.box('#f2f0ea', 0, 2.6, -1.2, 5.6, 1.4, .12).box('#1a1a1a', 0, 2.6, -1.25, 5.3, 1.1, .05).box('#3a3632', -2.2, 1, -1.2, .12, 2.6, .12).box('#3a3632', 2.2, 1, -1.2, .12, 2.6, .12);
+  b.box('#3a3632', 15, .6, 1.5, 2.2, .1, .6).box('#3a3632', -15, .6, 1.5, 2.2, .1, .6); // Bänke
+  // Gleise Richtung Tunnel (+x)
+  b.box('#2a2622', 70, -1.3, -6.2, 190, .4, 5.2);
+  for (const s of [-.75, .75]) b.box('#8a8a90', 70, -1, -6.2 + s, 190, .14, .1);
+  for (let i = 0; i < 95; i++) b.box('#3a2a1e', -22 + i * 2, -1.08, -6.2, .3, .1, 2.4);
+  // Tunnel am Ende
+  b.box('#2a2a2e', 166, 3, -6.2, 4, 10, 14).box('#050505', 164, 1.8, -6.2, .2, 5.6, 5);
+  for (let i = 0; i < 9; i++) { const lx = 20 + i * 16; b.cyl('#2a2a2a', lx, 1, -9.4, .07, 4); }
+  const m = b.mesh(); m.position.set(K.x, K.y, K.z); scene.add(m);
+  const sign = makeLabel('きさらぎ駅 · Kisaragi', 2.4, { color: '#111', bg: 'rgba(240,238,230,.95)', stroke: null }); sign.position.set(K.x, K.y + 2.7, K.z - 1.4); scene.add(sign);
+  const tun = makeLabel('伊佐貫 Tunnel', 2.2, { color: '#ffd0c0', bg: 'rgba(40,10,10,.85)', stroke: null }); tun.position.set(K.x + 163.8, K.y + 6.2, K.z - 6.2); scene.add(tun);
+  const lm = new T.MeshBasicMaterial({ color: 0xff5a3a }); YK.kisLamps = [];
+  for (let i = 0; i < 9; i++) { const l = new T.Mesh(GEO.sphL, lm); l.scale.setScalar(.22); l.position.set(K.x + 20 + i * 16, K.y + 3.1, K.z - 9.4); scene.add(l); YK.kisLamps.push(l); }
+  const exitL = new T.Mesh(new T.CircleGeometry(2, 24), new T.MeshBasicMaterial({ color: 0xfff6d8, side: T.DoubleSide })); exitL.position.set(K.x + 163.85, K.y + 1.4, K.z - 6.2); exitL.rotation.y = Math.PI / 2; scene.add(exitL);
+  addCollider({ x: K.x, z: K.z, hw: 23, hd: 3.5, top: K.y, bot: K.y - 2 });
+  addCollider({ x: K.x + 70, z: K.z - 6.2, hw: 95, hd: 2.6, top: K.y - 1.05, bot: K.y - 3 });
+  addCollider({ x: K.x, z: K.z + 3.7, hw: 23, hd: .2, top: K.y + 4, bot: K.y - 2 });
+  addCollider({ x: K.x + 70, z: K.z - 9.1, hw: 95, hd: .2, top: K.y + 4, bot: K.y - 3 });
+  addCollider({ x: K.x - 23.2, z: K.z - 2, hw: .2, hd: 7.5, top: K.y + 4, bot: K.y - 3 });
+  // Der Stationsvorsteher (bewegt sich nie – dreht nur den Kopf)
+  const st = ykMesh({ f: 0, skin: '#cfc4ba', hair: 'swept', hairC: '#222', outfit: 'suit', top: '#1a2030', bottom: '#1a2030', acc1: '#a02020' });
+  st.root.position.set(K.x + 20, K.y, K.z + 1.5); st.root.rotation.y = -Math.PI / 2; animH(st, .016, { speed: 0 }); YK.kisMan = st;
+}
+function kisEnter() {
+  if (YK.zone) return false; if (!YK.kisMan) buildKisaragi();
+  if (P.veh) exitVehicle();
+  YK.zone = 'kis'; YK.kis = { back: P.pos.clone(), mode: C.mode, t: 0, drum: 3 }; ykBook('kisaragi');
+  const f = $('ykfade'); f.classList.add('on'); msg('😴 Du wirst plötzlich ganz müde…', true);
+  setTimeout(() => { P.pos.set(KIS.x - 12, KIS.y + .1, KIS.z); P.vel.set(0, 0, 0); C.yaw = -Math.PI / 2; P.face = Math.PI / 2; P.fly = false; f.classList.remove('on'); msg('🚉 „Kisaragi“? Diesen Bahnhof gibt es doch gar nicht… Folge den Gleisen zum Tunnel!', true); }, 1400);
+  return true;
+}
+function kisLeave(won) {
+  const k = YK.kis; if (!k) return; const f = $('ykfade'); f.classList.add('on');
+  setTimeout(() => { YK.zone = null; YK.kis = null; P.pos.copy(k.back); P.pos.y = groundAt(P.pos.x, P.pos.z) + .3; P.vel.set(0, 0, 0); f.classList.remove('on'); if (won) ykWin('kisaragi', 'Du bist aus dem Tunnel gekommen – zurück in Japan!'); }, 1300);
+}
+function kisTick(dt) {
+  const k = YK.kis; if (YK.zone !== 'kis' || !k) return;
+  if (P.veh) exitVehicle(); P.fly = false; k.t += dt;
+  if (P.pos.y < KIS.y - 6) { P.pos.set(KIS.x - 12, KIS.y + .1, KIS.z); P.vel.set(0, 0, 0); }
+  if (P.pos.x > KIS.x + 163 && !k.out) { k.out = true; kisLeave(true); }
+  if ((k.drum -= dt) <= 0) { k.drum = 5 + Math.random() * 6; sfx('taiko'); setTimeout(() => sfx('taiko'), 400); }
+  const s = YK.kisMan; if (s) { const a = Math.atan2(P.pos.x - s.root.position.x, P.pos.z - s.root.position.z) - s.root.rotation.y; s.head.rotation.y = clamp(Math.atan2(Math.sin(a), Math.cos(a)), -1.4, 1.4); }
+  for (const l of YK.kisLamps || []) l.visible = Math.random() > .02;
+}
+function kisLight() {
+  sky.visible = false; sun.intensity = 0; if (rainObj) rainObj.visible = false; if (snowObj) snowObj.visible = false;
+  FOGC.set(0x1a0606); scene.fog.color.set(0x1a0606); scene.background = FOGC; scene.fog.near = 4; scene.fog.far = 60; hemi.intensity = .35; flash.intensity = 0;
+}
+/* --- Okiku-Puppe im Tempel bei Sapporo --- */
+function okikuDoll(sc = 1) {
+  const d = ykMesh({ f: 1, skin: '#f6ebe2', hair: 'bob', hairC: '#080808', outfit: 'robe', top: '#b0283a', bottom: '#8a1a2a', acc1: '#e0b040' }, .34 * sc);
+  const hair = new T.Mesh(new T.BoxGeometry(.26, 1, .06), new T.MeshStandardMaterial({ color: '#080808', roughness: .8 })); hair.position.set(0, -.08, -.1); d.head.add(hair); d.hair = hair;
+  animH(d, .016, { speed: 0 }); return d;
+}
+function okikuHairLen() { const o = S.okikuHair || (S.okikuHair = { cm: 25, t: Date.now() }); const days = (Date.now() - o.t) / 864e5; return Math.min(80, o.cm + days * 2); }
+function okikuSetHair(d) { const cm = okikuHairLen(), L = cm / 100 * 1.2; d.hair.scale.y = L; d.hair.position.y = .05 - L / 2; }
+function buildOkiku() {
+  const t = temples.filter(t => t.kind !== 'owned').sort((a, b) => Math.hypot(a.x - (placeBy.Sapporo || a).x, a.z - (placeBy.Sapporo || a).z) - Math.hypot(b.x - (placeBy.Sapporo || b).x, b.z - (placeBy.Sapporo || b).z))[0]; if (!t) return;
+  let x = t.front.x, z = t.front.z;
+  for (const d of [-5, 5, -7, 7, -9, 9]) { const px = t.front.x + Math.cos(t.yaw) * d, pz = t.front.z - Math.sin(t.yaw) * d; if (!overlapsCollider(px, pz, .7, .7, 1, heightAt(px, pz)) && !onRoad(px, pz)) { x = px; z = pz; break; } }
+  const h = groundAt(x, z);
+  const b = new PB().box('#4a2a18', 0, .5, 0, 1, 1, .8).box('#6a3a20', 0, 1.02, 0, 1.1, .06, .9).box('#3a2010', 0, 2.08, 0, 1.1, .08, .9);
+  for (const [sx, sz] of [[-.52, -.42], [.52, -.42], [-.52, .42], [.52, .42]]) b.box('#3a2010', sx, 1.55, sz, .05, 1, .05);
+  const m = b.mesh(); m.position.set(x, h, z); m.rotation.y = t.yaw; scene.add(m);
+  const gl = new T.Mesh(new T.BoxGeometry(1, 1, .8), new T.MeshStandardMaterial({ color: '#cfe6ff', transparent: true, opacity: .18, roughness: .05 })); gl.position.set(x, h + 1.55, z); gl.rotation.y = t.yaw; scene.add(gl);
+  const d = okikuDoll(); d.root.position.set(x, h + 1.06, z); d.root.rotation.y = t.yaw; okikuSetHair(d);
+  const lab = makeLabel('🎎 Okiku', 1.6, { color: '#ffd8e0' }); lab.position.set(x, h + 2.7, z); scene.add(lab);
+  addCollider({ x, z, hw: .6, hd: .6, top: h + 2.1 });
+  YK.okiku = { t, d, home: new T.Vector3(x, h, z), seen: !!(S.yokai && S.yokai.okiku), yaw: t.yaw };
+}
+function okikuInteract(consider) {
+  const o = YK.okiku; if (!o) return;
+  if (YK.carry) { consider(o.home, 4, '🎎 Okiku zurückstellen', () => { YK.carry = false; o.d.root.visible = true; scene.remove(YK.carryDoll.root); YK.carryDoll = null; ykWin('okiku', 'Okiku sitzt wieder in ihrem Kasten. Sie wirkt… zufrieden.'); }); }
+  else if (o.d.root.visible) consider(o.home, 4, '🎎 Okiku-Puppe ansehen', () => {
+    const cm = Math.round(okikuHairLen()), first = !o.seen; o.seen = true; ykBook('okiku'); okikuSetHair(o.d); sfx('door');
+    msg(first ? `🎎 Eine alte Puppe. Ihre Haare sind ${cm} cm lang… Man sagt, sie wachsen immer weiter.` : `🎎 Okikus Haare sind jetzt ${cm} cm lang… sind sie gewachsen?`, true); save();
+  });
+  const f = YK.cur && YK.cur.id === 'okiku' && YK.cur.doll; if (f) consider(f.root.position, 2.4, '🎎 Puppe aufheben', () => { YK.carry = true; YK.carryDoll = f; YK.cur.meshes = []; YK.cur = null; msg('🎎 Du hast Okiku aufgehoben. Bring sie zurück in den Tempel bei Sapporo!', true); });
+}
+function okikuFollow() {
+  const o = YK.okiku; if (!o || YK.carry) return false; const p = ykSpot(3.5, true) || ykSpot(5, true) || ykSpot(2.5, false) || new T.Vector3(P.pos.x + Math.sin(C.yaw) * 3, groundAt(P.pos.x, P.pos.z), P.pos.z + Math.cos(C.yaw) * 3);
+  const d = okikuDoll(); d.root.position.copy(p); d.root.rotation.y = ykFace(p, P.pos.x, P.pos.z); okikuSetHair(d); o.d.root.visible = false;
+  YK.cur = { id: 'okiku', dom: true, doll: d, meshes: [d.root], t: 0 }; ykBook('okiku'); sfx('giggle'); msg('🎎 Hinter dir… kleine Schritte. Dreh dich um.', true); return true;
+}
+function okikuTick(dt) {
+  const o = YK.okiku; if (!o) return;
+  if (YK.carry && YK.carryDoll) { const d = YK.carryDoll.root; d.position.copy(handOrigin()).add(_v.set(0, -.55, 0)); d.rotation.y = P.face; }
+  const c = YK.cur; if (c && c.id === 'okiku') { c.t += dt; c.doll.head.rotation.y = Math.atan2(P.pos.x - c.doll.root.position.x, P.pos.z - c.doll.root.position.z) - c.doll.root.rotation.y; if (c.t > 60) { ykRemove(); o.d.root.visible = true; msg('🎎 Die Puppe ist weg… zurück im Tempel?'); } }
+  if (o.d.root.visible && ykNight()) { const a = Math.atan2(P.pos.x - o.home.x, P.pos.z - o.home.z) - o.yaw; o.d.head.rotation.y = clamp(Math.atan2(Math.sin(a), Math.cos(a)), -1.2, 1.2); }
+}
+function buildYokai() { buildToilets(); buildOkiku(); }
+/* --- Handy-App: Yōkai-Buch --- */
+function renderYokaiBook() {
+  const b = S.yokai || {}, n = Object.keys(YOKAI).filter(k => b[k]).length;
+  return phoneHead('👻 Yōkai-Buch') + `<p class="pnote">Japanische Mythen tauchen manchmal auf – meistens nachts. Gefunden: <b>${n}/${Object.keys(YOKAI).length}</b></p>` +
+    Object.entries(YOKAI).map(([k, y]) => { const e = b[k]; return `<div class="scard"><div class="t">${e ? y.icon : '❔'} ${e ? y.name : '???'}</div><p><b>Wo:</b> ${y.where}</p>${e ? `<p>${y.info}</p><p>💡 ${y.tip}</p><p class="pnote">Begegnet: ${e.seen}× · Überlebt: ${e.won}×</p>` : '<p class="pnote">Noch nicht begegnet…</p>'}${G.user && G.user.admin ? `<button class="opt" data-ykgo="${k}">👻 Jetzt erscheinen lassen (Admin)</button>` : ''}</div>`; }).join('');
+}
+function wireYokaiBook(root) { root.querySelectorAll('[data-ykgo]').forEach(x => x.onclick = () => { closeUI(); if (YK.cur) ykRemove(); setTimeout(() => { if (!ykStart(x.dataset.ykgo, true)) msg('Hier geht das gerade nicht – versuch es woanders.'); }, 300); }); }
+
 /* ---------- Badminton-Hallen: gegen Bertholt (Bot) oder andere Spieler ---------- */
 const bmHalls = [];
 let BM = null;
@@ -4300,7 +4652,7 @@ function updateHUD() {
   let near = null, nd = 1e9; for (const p of places) { const d = Math.hypot(p.x - P.pos.x, p.z - P.pos.z) - p.size; if (d < nd) { nd = d; near = p; } }
   $('loc').textContent = duel ? `Duell: ${duel.e.duelName} ${Math.max(0, Math.ceil(duel.e.hp))}/${duel.e.max} LP` : nd < 40 ? near.name : 'bei ' + near.name;
   $('clock').textContent = `${clockText()} · ${weatherName()} · Lv ${charLevel()} · ${STYLES[S.style].icon} ${STYLES[S.style].name}${P.spCd > 0 ? ' (' + Math.ceil(P.spCd) + ')' : ' ✓'}`;
-  $('quest').textContent = HT ? hotelQuest() : boss ? `⚔ BOSS-KAMPF: ${boss.e ? Math.max(0, Math.ceil(boss.e.hp / boss.e.max * 100)) : 0}%` : `🏅 Medaillons: ${S.destroyed.length}/${etemples.length} · Eigene Tempel: ${S.owned.length}${S.bossWon ? ' · 👑 Boss besiegt' : ''}`;
+  $('quest').textContent = HT ? hotelQuest() : ykQuest() ? ykQuest() : boss ? `⚔ BOSS-KAMPF: ${boss.e ? Math.max(0, Math.ceil(boss.e.hp / boss.e.max * 100)) : 0}%` : `🏅 Medaillons: ${S.destroyed.length}/${etemples.length} · Eigene Tempel: ${S.owned.length}${S.bossWon ? ' · 👑 Boss besiegt' : ''}`;
   const pr = $('prompt');
   const veh = !P.veh && findVehicle();
   let txt = '';
@@ -4525,7 +4877,7 @@ let phoneApp = 'home', phoneArg = null;
 function openPhone(app = 'home', arg = null) { phoneApp = app; phoneArg = arg; if (app === 'map') { closeUI(); openUI('map'); return; } renderPhone(); if (G.ui !== 'phone') openUI('phone'); }
 const APPS = [
   ['map', '🗺', 'Karte', '#2f7a43'], ['style', '⚔', 'Kampfstil', '#c62f2f'], ['wardrobe', '👕', 'Kleider-schrank', '#7a3fb0'], ['skins', '🦸', 'Skins', '#e0a020'],
-  ['garage', '🚗', 'Garage', '#1f4e9c'], ['weather', '⛅', 'Wetter', '#2fa6b5'], ['profile', '📊', 'Profil', '#5a5a64'], ['online', '🌐', 'Online', '#2f8f5b'], ['rank', '🏆', 'Rangliste', '#d4a017'], ['house', '🏠', 'Mein Haus', '#8a5a2a'], ['admin', '🛡', 'Admin', '#111'], ['hreq', '📨', 'Haus-Anträge', '#3a2a5a']];
+  ['garage', '🚗', 'Garage', '#1f4e9c'], ['weather', '⛅', 'Wetter', '#2fa6b5'], ['profile', '📊', 'Profil', '#5a5a64'], ['online', '🌐', 'Online', '#2f8f5b'], ['rank', '🏆', 'Rangliste', '#d4a017'], ['house', '🏠', 'Mein Haus', '#8a5a2a'], ['yokai', '👻', 'Yōkai-Buch', '#4a1a5a'], ['admin', '🛡', 'Admin', '#111'], ['hreq', '📨', 'Haus-Anträge', '#3a2a5a']];
 function phoneHead(title) { return `<div class="phd"><button class="pback" data-app="home">‹</button><h3>${title}</h3></div>`; }
 function chips(list, cur, attr) { return `<div class="opts">${list.map(([v, l]) => `<button class="opt ${String(v) === String(cur) ? 'on' : ''}" ${attr}="${esc(v)}">${l}</button>`).join('')}</div>`; }
 function swatches(list, cur, attr) { return `<div class="opts">${list.map(c => `<button class="sw ${c === cur ? 'on' : ''}" ${attr}="${c}" style="background:${c}" aria-label="${c}"></button>`).join('')}</div>`; }
@@ -4638,13 +4990,14 @@ function renderPhone() {
   else if (phoneApp === 'rank') h = renderRanking();
   else if (phoneApp === 'admin' && isAdmin()) h = renderAdmin();
   else if (phoneApp === 'house') h = renderHouse();
+  else if (phoneApp === 'yokai') h = renderYokaiBook();
   else if (phoneApp === 'hreq' && isAdmin()) h = renderHouseAdmin();
   else if (phoneApp === 'map') { closeUI(); openUI('map'); return; }
   b.innerHTML = h;
   b.querySelectorAll('[data-app]').forEach(x => x.onclick = () => openPhone(x.dataset.app));
   b.querySelectorAll('[data-buy]').forEach(x => x.onclick = () => { buySkin(+x.dataset.buy); renderPhone(); });
   b.querySelectorAll('[data-play]').forEach(x => x.onclick = () => { S.look = null; closeUI(); switchChar(+x.dataset.play); });
-  wireWardrobe(b); wireStyles(b); wireGarage(b); wireAdmin(b); wireOnline(b); wireHouse(b); wireHouseAdmin(b);
+  wireWardrobe(b); wireStyles(b); wireGarage(b); wireAdmin(b); wireOnline(b); wireHouse(b); wireHouseAdmin(b); if (phoneApp === 'yokai') wireYokaiBook(b);
 }
 function renderWardrobe() {
   const L = ensureLook(), owned = CHARS.map((c, i) => i).filter(ownsChar);
@@ -5126,7 +5479,7 @@ function update(dt) {
       }
     }
     for (const sp of spinners) sp.mesh.rotation.y += sp.speed * dt;
-    updateEnemies(dt); updateBossState(dt); hotelTick(dt); updateFinds(dt); updateDuel(); updateProjectiles(dt); updateEffects(dt); updateClones(dt); updateNPCs(dt);
+    updateEnemies(dt); updateBossState(dt); hotelTick(dt); updateFinds(dt); ykTick(dt); updateDuel(); updateProjectiles(dt); updateEffects(dt); updateClones(dt); updateNPCs(dt);
     // Münzen
     let ci = 0; const spin = G.time * 3;
     for (const c of coins) {
@@ -5231,7 +5584,7 @@ function toMenu() {
 }
 function applySave(s) {
   Object.assign(S, { skins: (s.skins || []).concat(s.skins && s.skins.includes(s.char || 0) ? [] : [s.char || 0]), look: s.look || null, style: s.style || 'samurai', sxp: s.sxp || {}, xp: s.xp || 0, vehicles: s.vehicles || [], tune: s.tune || {}, katanas: s.katanas || [], katana: s.katana || null, equip: s.equip || (s.powers || []).slice(0, SLOTS), lvl: s.lvl || {}, yen: s.yen, powers: s.powers || [], planes: s.planes || [], owned: s.owned || [], destroyed: s.destroyed || [], char: s.char || 0, sel: s.sel || 0, kills: s.kills || 0 });
-  S.towers = s.towers || []; S.bossWon = !!s.bossWon; S.hotelWon = !!s.hotelWon; S.found = s.found || 0; S.twSetup = s.twSetup || {};
+  S.towers = s.towers || []; S.bossWon = !!s.bossWon; S.hotelWon = !!s.hotelWon; S.found = s.found || 0; S.twSetup = s.twSetup || {}; S.yokai = s.yokai || {}; S.okikuHair = s.okikuHair || null;
   for (const id of S.towers) { const t = towersList.find(t => t.id === id); if (t && !t.owned) ownTower(t, false); }
   for (const id of S.owned) { const p = plots.find(p => p.id === id); if (p && !p.owned) ownPlot(p, false); }
   for (const id of S.destroyed) { const t = etemples.find(t => t.id === id); if (t && t.alive) destroyTemple(t, false); }
@@ -5243,14 +5596,14 @@ function startGame(s) {
   if (s) applySave(s);
   else {
     let k = null; try { k = JSON.parse(sessionStorage.getItem('je.keep')); sessionStorage.removeItem('je.keep'); } catch (e) { }
-    k = k || {}; S.bossWon = !!k.bossWon; S.hotelWon = !!k.hotelWon; S.found = k.found || 0; S.twSetup = k.twSetup || {};
+    k = k || {}; S.bossWon = !!k.bossWon; S.hotelWon = !!k.hotelWon; S.found = k.found || 0; S.twSetup = k.twSetup || {}; S.yokai = k.yokai || {}; S.okikuHair = k.okikuHair || null;
     Object.assign(S, { skins: k.skins || (k.char != null ? [k.char] : []), look: k.look || null, style: k.style || 'samurai', sxp: k.sxp || {}, xp: k.xp || 0, vehicles: k.vehicles || [], tune: k.tune || {}, katanas: k.katanas || [], katana: k.katana || null,
       equip: k.equip || (k.powers || []).slice(0, SLOTS), lvl: k.lvl || {}, yen: selChar === 0 ? 800 : 300, powers: k.powers || [], planes: k.planes || [], towers: [], owned: [], destroyed: [], char: selChar, sel: 0, kills: k.kills || 0 });
   }
   spawnPlayerModel();
   if (s && s.pos && Math.abs(s.pos[0]) < HALF && Math.abs(s.pos[2]) < HALF) { P.pos.set(s.pos[0], s.pos[1], s.pos[2]); P.hp = s.hp || 100; if (s.veh) G.pendingVeh = s.veh; }
   else placeAtTemple(temples.find(t => t.place.name === 'Tokio'));
-  spawnParkedPlanes(); buildHarbors(); buildBadmintonHalls(); buildPortal(); buildBossArena(); if (!hotel) buildHotel(); if (!finds.length) buildFinds();
+  spawnParkedPlanes(); buildHarbors(); buildBadmintonHalls(); buildPortal(); buildBossArena(); if (!hotel) buildHotel(); if (!finds.length) buildFinds(); if (!YK.toilets.length) buildYokai();
   if (!S.planes.includes('prop')) S.planes.unshift('prop');
   if (!S.skins.includes(S.char)) S.skins.push(S.char);
   P.maxHp = 100 + (charLevel() - 1) * 6;
@@ -5290,5 +5643,5 @@ async function boot(data) {
 const hot = window.claude?.hot;
 if (hot && hot.ready) hot.ready(d => boot(d)); else boot(null);
 // Test-Hook
-window.__JE = { get renderer() { return renderer; }, towerLocal, applyTowerSetup, HELI_SKINS, myProps, sellProp, buyPlot, temples, plots, hForm, hAdm, hapi, applyTune, renderGarage, openPhone, boardPlane, get pboard() { return P.pboard; }, finds, startPick, FIND, enterHotel, leaveHotel, get HT() { return HT; }, hcabs, hChoose, hPanel, hCall, get hotel() { return hotel; }, get figMesh() { return figMesh; }, hInside, hCenter, hFront, get hMaze() { return hMaze; }, F666, snapshot, restoreVeh, planeMesh, get BM() { return BM; }, startBM, endBM, bmHalls, openBadminton, bmFinish, hitEnemy, startBoss, usePortal, get boss() { return boss; }, get portal() { return portal; }, ARENA, etemples, hitTemple, harbors, makeShip, summonVehicle, attachKatana, updatePlane, inp, planes, PLANE_INFO, KATA, buildKatana, KAT, towersList, rideLift, buyTower, openLift, placeBy, towerAt, surfaceBelow, GESTURES, buildHumanoid, animH, playerCfg, scene, camera, NET, others, sendEmote, openPhone, doSpecial: () => doSpecial(stats()), summonVehicle, setWeather, get myRide() { return myRide; }, VEH, STYLES, doLogin, buySkin, buyKatana, KATANAS, get vm() { return vmKatana; }, openShop, usePower, POWERS, selectPower, enemyTarget: () => enemies.find(e => !e.dead), arenas, openDuel, startDuel, DUELS, onRoad, get duel() { return duel; }, S, P, C, G, places, etemples, temples, plots, airports, cars, planes, enemies, startGame, spawnPlane, enterVehicle, heightAt };
+window.__JE = { YK, ykStart, ykRemove, ykTick, kisLeave, redRoom, renderYokaiBook, buildOkiku, get renderer() { return renderer; }, towerLocal, applyTowerSetup, HELI_SKINS, myProps, sellProp, buyPlot, temples, plots, hForm, hAdm, hapi, applyTune, renderGarage, openPhone, boardPlane, get pboard() { return P.pboard; }, finds, startPick, FIND, enterHotel, leaveHotel, get HT() { return HT; }, hcabs, hChoose, hPanel, hCall, get hotel() { return hotel; }, get figMesh() { return figMesh; }, hInside, hCenter, hFront, get hMaze() { return hMaze; }, F666, snapshot, restoreVeh, planeMesh, get BM() { return BM; }, startBM, endBM, bmHalls, openBadminton, bmFinish, hitEnemy, startBoss, usePortal, get boss() { return boss; }, get portal() { return portal; }, ARENA, etemples, hitTemple, harbors, makeShip, summonVehicle, attachKatana, updatePlane, inp, planes, PLANE_INFO, KATA, buildKatana, KAT, towersList, rideLift, buyTower, openLift, placeBy, towerAt, surfaceBelow, GESTURES, buildHumanoid, animH, playerCfg, scene, camera, NET, others, sendEmote, openPhone, doSpecial: () => doSpecial(stats()), summonVehicle, setWeather, get myRide() { return myRide; }, VEH, STYLES, doLogin, buySkin, buyKatana, KATANAS, get vm() { return vmKatana; }, openShop, usePower, POWERS, selectPower, enemyTarget: () => enemies.find(e => !e.dead), arenas, openDuel, startDuel, DUELS, onRoad, get duel() { return duel; }, S, P, C, G, places, etemples, temples, plots, airports, cars, planes, enemies, startGame, spawnPlane, enterVehicle, heightAt };
 })();

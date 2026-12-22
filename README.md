@@ -37,6 +37,7 @@
 - 🏙 **Neo-Tokio** jetzt mit 24 kaufbaren Wolkenkratzern + Sky Garden, äußerer Straßenring; die nicht kaufbaren Türme wurden entfernt
 - 🏷 Man kann nur **ein Grundstück oder einen Turm** gleichzeitig besitzen – im Handy unter 🏠 Mein Haus kann man ihn für 75 % des Preises wieder verkaufen
 - **Turm einrichten**: im Aufzug oder in „Mein Haus“ tippst du auf Platz 1 (links), 2 (Mitte) oder 3 (rechts) und wählst, welches deiner gekauften Autos (mit Tuning) oder welches normale Auto (gratis) dort steht – gekaufte Autos tauschen automatisch den Platz; dazu das Hubschrauber-Design auf dem Dach (Polizei, Rettung, VIP, Militär, Gold …)
+- 👻 **Japanische Mythen** erscheinen manchmal (meist nachts): Kuchisake-onna, Yuki-onna (im Schnee), Teketeke (auf Straßen), Hachishakusama (tagsüber auf dem Land), Der Rote Raum (Pop-up), Kisaragi-Bahnhof (andere Welt mit Tunnel), Aka Manto & Hanako-san (öffentliche WCs) und die Okiku-Puppe (Tempel bei Sapporo). Mit der richtigen Reaktion überlebt man und bekommt Yen – alles steht im Handy im 👻 Yōkai-Buch
 - ✈ Flugsteuerung wie im Video: Kamera fest hinter dem Flugzeug, Joystick hoch/runter = steigen/sinken, GAS+/GAS− auf den Sprung-/Runter-Knöpfen; realistischere Flugzeugmodelle
 - **Bootsläden** an 10 Häfen: japanische Boote (Wasen, Yakatabune, Atakebune-Samurai-Kriegsschiff) und normale Boote (Fischerboot, Jetski, Speedboot, Luxusyacht) plus das eigene Piratenschiff „Kitsune-Maru“
 - Realistischeres Fliegen: GAS+/GAS−, Schub in %, BOOST, erst rollen und dann abheben, Landehilfe für sanftes Aufsetzen
