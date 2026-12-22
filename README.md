@@ -62,3 +62,4 @@ Three.js (MIT-Lizenz) liegt in `vendor/`.
 - `server/online.js`: Cloudflare Worker mit Durable Object `Room` (Spieler, Emotes, Rangliste)
 - `server/build_site.py`: baut `_worker.js` für Cloudflare Pages (Spieldateien, `/version.json`, `/api/*` zum Online-Server)
 - 💰 Skins kosten Yen: 10 Start-Skins sind gratis, alle anderen kauft man im Handy unter „Skins kaufen“.
+- 🕶️ Blackbird Spionagejet (¥25.000, Tempel-Shop → Flugzeuge): schnellster Jet, fliegt bis 1500 m hoch, Spionagekamera fotografiert Feind-Tempel für ¥800.

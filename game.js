@@ -2009,6 +2009,7 @@ const PLANE_INFO = {
   jet: { name: 'Privatjet', max: 95, acc: 7, stall: 30, turn: .75, gear: 1.3, price: 3000, desc: 'Sehr schnell über ganz Japan.', color: '#1f4e9c' },
   stunt: { name: 'Kunstflug-Doppeldecker', max: 68, acc: 7, stall: 18, turn: 1.7, gear: 1.1, price: 2500, desc: 'Super wendig für Loopings und Rollen.', color: '#e0a020' },
   airliner: { name: 'Jumbojet', max: 100, acc: 4, stall: 36, turn: .45, gear: 2.7, price: 12000, desc: 'Riesiges Passagierflugzeug mit vier Triebwerken.', color: '#1f4e9c' },
+  blackbird: { name: 'Blackbird Spionagejet', max: 165, acc: 9, stall: 38, turn: .6, gear: 1.5, price: 25000, desc: 'Der schnellste Jet im Spiel! Schwarz, lang und fliegt sehr hoch. Mit der Spionagekamera (Linksklick / Schlag) fotografierst du feindliche Tempel und bekommst Yen.', color: '#16171b' },
   fighter: { name: 'Kampfjet', max: 125, acc: 11, stall: 32, turn: 1.25, gear: 1.2, price: 6000, desc: 'Extrem schnell, feuert Raketen (Linksklick / Schlag).', color: '#5c6670' },
 };
 // Realistischere Flugzeuge: runder Rumpf (Lathe), gepfeilte Flügel, Triebwerke, Cockpitglas, Fenster, Fahrwerk, Positionslichter
@@ -2091,6 +2092,24 @@ function planeMesh(kind) {
     for (const s of [1, -1]) { strut(1.2 * s, -.5, -.95, -.8); wheel(1.2 * s, -.98, -.8, .24, .16); }
     strut(0, -.5, -.95, 3.6); wheel(0, -.98, 3.6, .2, .12);
     light('#ff2a2a', -5.05, -.15, -3.4); light('#2aff4a', 5.05, -.15, -3.4);
+  } else if (kind === 'blackbird') {
+    // Spionagejet: sehr langer schmaler Rumpf mit Kanten, Deltaflügel, zwei große Triebwerke mit Spitzkegeln, zwei schräge Leitwerke, Tandem-Cockpit
+    const BK = pmat('#17181c', { metalness: .35, roughness: .55 }), BK2 = pmat('#202228', { metalness: .4, roughness: .5 });
+    add(fuselageGeo(22, .9, 9, 3, .45), BK, 0, 0, 0, 0, 0, 0, 1.05, .72, 1);
+    for (const s of [1, -1]) add(new T.BoxGeometry(1.2, .06, 12), BK2, .75 * s, -.12, 4.6, 0, .05 * s, 0);
+    add(new T.SphereGeometry(.42, 14, 10), GLASS, 0, .5, 5.6, 0, 0, 0, .75, .6, 1.8);
+    add(new T.SphereGeometry(.42, 14, 10), GLASS, 0, .5, 3.9, 0, 0, 0, .75, .6, 1.6);
+    wing(5.6, 10, 1.6, 8.4, .14, BK, .8, -.12, -3.2);
+    for (const s of [1, -1]) {
+      add(new T.CylinderGeometry(.82, .78, 9.5, 18), BK2, 3.3 * s, -.1, -4.2, Math.PI / 2);
+      add(new T.ConeGeometry(.6, 2.2, 16), METAL, 3.3 * s, -.1, 1.65, Math.PI / 2);
+      add(new T.CylinderGeometry(.62, .62, .06, 16), new T.MeshBasicMaterial({ color: '#ff8a2a' }), 3.3 * s, -.1, -8.98, Math.PI / 2);
+      fin(2.3, 2.6, 1.2, 1.4, .08, BK, 3.3 * s, .6, -6.6, -.28 * s);
+    }
+    add(new T.ConeGeometry(.1, 1.2, 8), DARK, 0, 0, 11.4, Math.PI / 2);
+    for (const s of [1, -1]) { strut(3.3 * s, -.85, -1.2, -3.4); wheel(3.3 * s, -1.23, -3.4, .27, .2); }
+    strut(0, -.55, -1.2, 6.5); wheel(0, -1.25, 6.5, .22, .14);
+    light('#ff2a2a', -6.4, -.12, -8.2); light('#2aff4a', 6.4, -.12, -8.2);
   } else if (kind === 'airliner') {
     // Großes Passagierflugzeug: vier Triebwerke, gepfeilte Flügel, Fensterreihen, Buckel vorne
     add(fuselageGeo(28, 1.8, 4.4, 8, .35, 24), WHITE, 0, .5, 0);
@@ -2136,6 +2155,20 @@ function planeMesh(kind) {
   }
   if (prop) grp.userData.prop = prop;
   return grp;
+}
+// Blackbird-Spionagekamera: fotografiert feindliche Tempel in der Nähe (einmal pro Tempel Belohnung)
+function spyPhoto(v) {
+  if ((v.spyCd || 0) > G.time) return; v.spyCd = G.time + 1.2;
+  sfx('buy'); const fl = $('ykfade'); if (fl) { fl.style.background = '#fff'; fl.style.opacity = '.7'; setTimeout(() => { fl.style.opacity = '0'; setTimeout(() => fl.style.background = '', 600); }, 90); }
+  const alt = v.pos.y - Math.max(heightAt(v.pos.x, v.pos.z), 0), R = 250 + Math.min(alt, 600);
+  S.spyPics = S.spyPics || [];
+  const seen = etemples.filter(t => !S.destroyed.includes(t.id) && Math.hypot(t.x - v.pos.x, t.z - v.pos.z) < R);
+  const fresh = seen.filter(t => !S.spyPics.includes(t.id)), foes = enemies.filter(e => !e.dead && e.mesh && Math.hypot(e.mesh.position.x - v.pos.x, e.mesh.position.z - v.pos.z) < R).length;
+  if (!seen.length) { msg('📸 Spionagefoto: hier ist kein feindlicher Tempel' + (foes ? ' – aber ' + foes + ' Gegner gesehen' : '') + '. Fliege höher, dann sieht die Kamera weiter!'); return; }
+  if (!fresh.length) { msg('📸 ' + seen.map(t => t.name).join(', ') + ' hast du schon fotografiert.'); return; }
+  const prize = fresh.length * 800; S.yen += prize; addXp(fresh.length * 120);
+  for (const t of fresh) S.spyPics.push(t.id);
+  msg('📸 Geheimes Foto von ' + fresh.map(t => t.name).join(', ') + '! +¥' + prize + ' · ' + S.spyPics.length + '/' + etemples.length + ' Feind-Tempel ausspioniert', true); save();
 }
 const planes = [];
 
@@ -2327,7 +2360,7 @@ const enemies = [], projectiles = [], effects = [], clones = [];
 let selChar = 0;
 
 function loadSave() { try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); return s && s.v === 1 ? s : null; } catch (e) { return null; } }
-function snapshot() { return { v: 1, islChest: S.islChest || {}, islFound: S.islFound || [], yokaiPrize: !!S.yokaiPrize, yokai: S.yokai, okikuHair: S.okikuHair, twSetup: S.twSetup, towers: S.towers, skins: S.skins, look: S.look, style: S.style, sxp: S.sxp, xp: S.xp, vehicles: S.vehicles, tune: S.tune, clock: G.clock, katanas: S.katanas, katana: S.katana, yen: S.yen, powers: S.powers, equip: S.equip, lvl: S.lvl, planes: S.planes, owned: S.owned, destroyed: S.destroyed, char: S.char, sel: S.sel, kills: S.kills, pos: HT && hotel ? [hotel.out.x, hotel.out.y, hotel.out.z] : YK.kis ? [YK.kis.back.x, YK.kis.back.y, YK.kis.back.z] : [P.pos.x, P.pos.y, P.pos.z], hp: P.hp, bossWon: !!S.bossWon, hotelWon: !!S.hotelWon, found: S.found || 0, veh: vehSnap(), saved: Date.now() }; }
+function snapshot() { return { v: 1, spyPics: S.spyPics || [], islChest: S.islChest || {}, islFound: S.islFound || [], yokaiPrize: !!S.yokaiPrize, yokai: S.yokai, okikuHair: S.okikuHair, twSetup: S.twSetup, towers: S.towers, skins: S.skins, look: S.look, style: S.style, sxp: S.sxp, xp: S.xp, vehicles: S.vehicles, tune: S.tune, clock: G.clock, katanas: S.katanas, katana: S.katana, yen: S.yen, powers: S.powers, equip: S.equip, lvl: S.lvl, planes: S.planes, owned: S.owned, destroyed: S.destroyed, char: S.char, sel: S.sel, kills: S.kills, pos: HT && hotel ? [hotel.out.x, hotel.out.y, hotel.out.z] : YK.kis ? [YK.kis.back.x, YK.kis.back.y, YK.kis.back.z] : [P.pos.x, P.pos.y, P.pos.z], hp: P.hp, bossWon: !!S.bossWon, hotelWon: !!S.hotelWon, found: S.found || 0, veh: vehSnap(), saved: Date.now() }; }
 // Fahrzeug, in dem man sitzt, mitspeichern (damit es nach einem Update / Weiterspielen noch da ist)
 function vehSnap() {
   const v = P.veh; if (!v || BM) return null;
@@ -3107,6 +3140,7 @@ function setFlightButtons(v) {
       if (a === 'down') t = v.kind === 'heli' ? 'Sinken' : 'GAS −';
       if (a === 'sprint') t = v.kind === 'heli' ? 'Rennen' : 'BOOST';
       if (a === 'attack' && v.kind === 'fighter') t = 'Raketen';
+      if (a === 'attack' && v.kind === 'blackbird') t = '📸 Foto';
       if (a === 'vehicle') t = 'Aussteigen';
     }
     b.textContent = t;
@@ -3258,9 +3292,10 @@ function updatePlane(v, dt) {
     }
     if (v.pos.y > gr + 3) v.landed = false;
     v.lastY = v.pos.y;
+    if (v.kind === 'blackbird' && pressed.has('attack')) spyPhoto(v);
     if (v.kind === 'fighter' && (pressed.has('attack'))) { const d = new T.Vector3(fx2, fy, fz2); for (const s of [1, -1]) spawnProj('rocket', v.pos.clone().add(_v.set(Math.cos(v.yaw) * 2.2 * s, -.5, -Math.sin(v.yaw) * 2.2 * s)), d, 'p', 80); sfx('fire'); }
   }
-  v.pos.x = clamp(v.pos.x, -HALF * 1.2, HALF * 1.2); v.pos.z = clamp(v.pos.z, -HALF * 1.2, HALF * 1.2); v.pos.y = Math.min(v.pos.y, 900);
+  v.pos.x = clamp(v.pos.x, -HALF * 1.2, HALF * 1.2); v.pos.z = clamp(v.pos.z, -HALF * 1.2, HALF * 1.2); v.pos.y = Math.min(v.pos.y, v.kind === 'blackbird' ? 1500 : 900);
   v.mesh.position.copy(v.pos); v.mesh.rotation.set(-v.pitch, v.yaw, v.roll);
   P.pos.copy(v.pos);
   if (v.speed > 40) particles.emit(_v.copy(v.pos).addScaledVector(_v2.set(Math.sin(v.yaw), 0, Math.cos(v.yaw)), -6), 1, '#ffffff', { speed: .3, size: 1.2, life: .6 });
@@ -3830,7 +3865,7 @@ function finishPick() {
   msg(`✋ ${d.name} gefunden! ${out.join(' · ')}  (Fundstücke: ${S.found})`, true);
 }
 /* ---------- Einsteigen in Heli/Flugzeug (hochsteigen, ducken, hinsetzen) & Kampfjet (Leiter hoch, Bein rüber, zurücklehnen) ---------- */
-const PB_SEAT = { heli: [-1.25, .35, .6], prop: [-1.3, .55, .5], stunt: [-1.25, .6, -.2], jet: [-1.4, .5, 3.4], airliner: [-2.6, 1.7, 9], fighter: [-1.5, 1.0, 3.2] };
+const PB_SEAT = { heli: [-1.25, .35, .6], prop: [-1.3, .55, .5], stunt: [-1.25, .6, -.2], jet: [-1.4, .5, 3.4], airliner: [-2.6, 1.7, 9], fighter: [-1.5, 1.0, 3.2], blackbird: [-1.5, 1.0, 5.6] };
 function planeLocal(v, lx, ly, lz, out) { const c = Math.cos(v.yaw), s = Math.sin(v.yaw); return out.set(v.pos.x + c * lx + s * lz, v.pos.y + ly, v.pos.z - s * lx + c * lz); }
 function boardPlane(v) {
   if (P.pboard) return;
@@ -3839,9 +3874,9 @@ function boardPlane(v) {
   if (S.katana && !P.sheathed) { P.sheathed = true; attachKatana(); }
   const [lx, ly, lz] = PB_SEAT[v.kind], gnd = v.pos.y - PLANE_INFO[v.kind].gear;
   const door = planeLocal(v, lx - 1.1, 0, lz, new T.Vector3()); door.y = Math.max(groundAt(door.x, door.z), gnd);
-  const step = planeLocal(v, lx, 0, lz, new T.Vector3()); step.y = v.pos.y + ly - (v.kind === 'fighter' ? .1 : .55);
+  const step = planeLocal(v, lx, 0, lz, new T.Vector3()); step.y = v.pos.y + ly - (v.kind === 'fighter' || v.kind === 'blackbird' ? .1 : .55);
   const seat = planeLocal(v, lx + 1.05, ly - .45, lz, new T.Vector3());
-  const jet = v.kind === 'fighter';
+  const jet = v.kind === 'fighter' || v.kind === 'blackbird', bz = v.kind === 'blackbird' ? 5.6 : 2.6;
   let ladder = null;
   if (jet) { // Kampfjet: Leiter an die Cockpitkante stellen, Füße auf den Sprossen
     const top = v.pos.y + .62, len = Math.hypot(.75, top - gnd), b = new PB();
@@ -3849,10 +3884,10 @@ function boardPlane(v) {
     for (let y = .3; y < len - .1; y += .32) b.box('#e0b020', 0, y, 0, .05, .04, .44);
     b.box('#e0b020', .1, len, 0, .25, .06, .5);
     ladder = new T.Group(); const lm = b.mesh(); lm.rotation.z = -Math.atan2(.75, top - gnd); ladder.add(lm);
-    planeLocal(v, -1.95, 0, 2.6, ladder.position); ladder.position.y = gnd; ladder.rotation.y = v.yaw; scene.add(ladder);
-    planeLocal(v, -2.35, 0, 2.6, door); door.y = Math.max(groundAt(door.x, door.z), gnd);
-    planeLocal(v, -1.55, 0, 2.6, step); step.y = top - .25;
-    planeLocal(v, 0, .08 - PLANE_INFO.fighter.gear + 1.2 - 1.2, 2.3, seat); seat.y = v.pos.y + .05;
+    planeLocal(v, -1.95, 0, bz, ladder.position); ladder.position.y = gnd; ladder.rotation.y = v.yaw; scene.add(ladder);
+    planeLocal(v, -2.35, 0, bz, door); door.y = Math.max(groundAt(door.x, door.z), gnd);
+    planeLocal(v, -1.55, 0, bz, step); step.y = top - .25;
+    planeLocal(v, 0, .08, bz - .3, seat); seat.y = v.pos.y + .05;
   }
   const walk = Math.min(1.4, P.pos.distanceTo(door) / 3.4);
   P.pboard = { v, t: 0, from: P.pos.clone(), door, step, seat, jet, walk, climb: jet ? 2.6 : 1.6, ladder };
@@ -4950,6 +4985,7 @@ function updateCamera(dt) {
     if (v) {
       const seat = v.type === 'car' ? (CAR_KINDS[v.kind].glass ? _v.set(-.4, CAR_KINDS[v.kind].glass[1][1] - .28, CAR_KINDS[v.kind].glass[1][0] - .6) : CAR_KINDS[v.kind].tank ? _v.set(0, 3.2, -.6) : _v.set(0, 1.5, 0)) : v.kind === 'heli' ? _v.set(0, .5, 1.2) : v.kind === 'jet' ? _v.set(0, .7, 5.2) : _v.set(0, .9, 1.0);
       if (v.kind === 'fighter') seat.set(0, 1.0, 3.2);
+      if (v.kind === 'blackbird') seat.set(0, .95, 5.6);
       seat.applyEuler(v.mesh.rotation).add(v.pos);
       camera.position.copy(seat);
       if (v.type === 'car') { C.yaw = lerp(C.yaw, v.yaw, G.time - C.lastMouse > 1 ? Math.min(1, 3 * dt) : 0); const d = camDir(_v2); camera.lookAt(_v3.copy(camera.position).add(d)); }
@@ -5790,7 +5826,7 @@ function toMenu() {
 }
 function applySave(s) {
   Object.assign(S, { skins: (s.skins || []).concat(s.skins && s.skins.includes(s.char || 0) ? [] : [s.char || 0]), look: s.look || null, style: s.style || 'samurai', sxp: s.sxp || {}, xp: s.xp || 0, vehicles: s.vehicles || [], tune: s.tune || {}, katanas: s.katanas || [], katana: s.katana || null, equip: s.equip || (s.powers || []).slice(0, SLOTS), lvl: s.lvl || {}, yen: s.yen, powers: s.powers || [], planes: s.planes || [], owned: s.owned || [], destroyed: s.destroyed || [], char: s.char || 0, sel: s.sel || 0, kills: s.kills || 0 });
-  S.towers = s.towers || []; S.bossWon = !!s.bossWon; S.hotelWon = !!s.hotelWon; S.found = s.found || 0; S.twSetup = s.twSetup || {}; S.yokai = s.yokai || {}; S.yokaiPrize = !!s.yokaiPrize; S.islChest = s.islChest || {}; S.islFound = s.islFound || []; S.okikuHair = s.okikuHair || null;
+  S.towers = s.towers || []; S.bossWon = !!s.bossWon; S.hotelWon = !!s.hotelWon; S.found = s.found || 0; S.twSetup = s.twSetup || {}; S.yokai = s.yokai || {}; S.yokaiPrize = !!s.yokaiPrize; S.islChest = s.islChest || {}; S.islFound = s.islFound || []; S.spyPics = s.spyPics || []; S.okikuHair = s.okikuHair || null;
   for (const id of S.towers) { const t = towersList.find(t => t.id === id); if (t && !t.owned) ownTower(t, false); }
   for (const id of S.owned) { const p = plots.find(p => p.id === id); if (p && !p.owned) ownPlot(p, false); }
   for (const id of S.destroyed) { const t = etemples.find(t => t.id === id); if (t && t.alive) destroyTemple(t, false); }
@@ -5802,7 +5838,7 @@ function startGame(s) {
   if (s) applySave(s);
   else {
     let k = null; try { k = JSON.parse(sessionStorage.getItem('je.keep')); sessionStorage.removeItem('je.keep'); } catch (e) { }
-    k = k || {}; S.bossWon = !!k.bossWon; S.hotelWon = !!k.hotelWon; S.found = k.found || 0; S.twSetup = k.twSetup || {}; S.yokai = k.yokai || {}; S.yokaiPrize = !!k.yokaiPrize; S.islChest = k.islChest || {}; S.islFound = k.islFound || []; S.okikuHair = k.okikuHair || null;
+    k = k || {}; S.bossWon = !!k.bossWon; S.hotelWon = !!k.hotelWon; S.found = k.found || 0; S.twSetup = k.twSetup || {}; S.yokai = k.yokai || {}; S.yokaiPrize = !!k.yokaiPrize; S.islChest = k.islChest || {}; S.islFound = k.islFound || []; S.spyPics = k.spyPics || []; S.okikuHair = k.okikuHair || null;
     Object.assign(S, { skins: k.skins || (k.char != null ? [k.char] : []), look: k.look || null, style: k.style || 'samurai', sxp: k.sxp || {}, xp: k.xp || 0, vehicles: k.vehicles || [], tune: k.tune || {}, katanas: k.katanas || [], katana: k.katana || null,
       equip: k.equip || (k.powers || []).slice(0, SLOTS), lvl: k.lvl || {}, yen: selChar === 0 ? 800 : 300, powers: k.powers || [], planes: k.planes || [], towers: [], owned: [], destroyed: [], char: selChar, sel: 0, kills: k.kills || 0 });
   }
@@ -5849,5 +5885,5 @@ async function boot(data) {
 const hot = window.claude?.hot;
 if (hot && hot.ready) hot.ready(d => boot(d)); else boot(null);
 // Test-Hook
-window.__JE = { CHARS, ownsChar, ISLANDS, islandAt, islChests, ykPrize, groundAt, heightAt2: (x, z) => heightAt(x, z), YK, ykStart, ykRemove, ykTick, kisLeave, redRoom, renderYokaiBook, buildOkiku, get renderer() { return renderer; }, towerLocal, applyTowerSetup, HELI_SKINS, myProps, sellProp, buyPlot, temples, plots, hForm, hAdm, hapi, applyTune, renderGarage, openPhone, boardPlane, get pboard() { return P.pboard; }, finds, startPick, FIND, enterHotel, leaveHotel, get HT() { return HT; }, hcabs, hChoose, hPanel, hCall, get hotel() { return hotel; }, get figMesh() { return figMesh; }, hInside, hCenter, hFront, get hMaze() { return hMaze; }, F666, snapshot, restoreVeh, planeMesh, get BM() { return BM; }, startBM, endBM, bmHalls, openBadminton, bmFinish, hitEnemy, startBoss, usePortal, get boss() { return boss; }, get portal() { return portal; }, ARENA, etemples, hitTemple, harbors, makeShip, summonVehicle, attachKatana, updatePlane, inp, planes, PLANE_INFO, KATA, buildKatana, KAT, towersList, rideLift, buyTower, openLift, placeBy, towerAt, surfaceBelow, GESTURES, buildHumanoid, animH, playerCfg, scene, camera, NET, others, sendEmote, openPhone, doSpecial: () => doSpecial(stats()), summonVehicle, setWeather, get myRide() { return myRide; }, VEH, STYLES, doLogin, buySkin, buyKatana, KATANAS, get vm() { return vmKatana; }, openShop, usePower, POWERS, selectPower, enemyTarget: () => enemies.find(e => !e.dead), arenas, openDuel, startDuel, DUELS, onRoad, get duel() { return duel; }, S, P, C, G, places, etemples, temples, plots, airports, cars, planes, enemies, startGame, spawnPlane, enterVehicle, heightAt };
+window.__JE = { spyPhoto, CHARS, ownsChar, ISLANDS, islandAt, islChests, ykPrize, groundAt, heightAt2: (x, z) => heightAt(x, z), YK, ykStart, ykRemove, ykTick, kisLeave, redRoom, renderYokaiBook, buildOkiku, get renderer() { return renderer; }, towerLocal, applyTowerSetup, HELI_SKINS, myProps, sellProp, buyPlot, temples, plots, hForm, hAdm, hapi, applyTune, renderGarage, openPhone, boardPlane, get pboard() { return P.pboard; }, finds, startPick, FIND, enterHotel, leaveHotel, get HT() { return HT; }, hcabs, hChoose, hPanel, hCall, get hotel() { return hotel; }, get figMesh() { return figMesh; }, hInside, hCenter, hFront, get hMaze() { return hMaze; }, F666, snapshot, restoreVeh, planeMesh, get BM() { return BM; }, startBM, endBM, bmHalls, openBadminton, bmFinish, hitEnemy, startBoss, usePortal, get boss() { return boss; }, get portal() { return portal; }, ARENA, etemples, hitTemple, harbors, makeShip, summonVehicle, attachKatana, updatePlane, inp, planes, PLANE_INFO, KATA, buildKatana, KAT, towersList, rideLift, buyTower, openLift, placeBy, towerAt, surfaceBelow, GESTURES, buildHumanoid, animH, playerCfg, scene, camera, NET, others, sendEmote, openPhone, doSpecial: () => doSpecial(stats()), summonVehicle, setWeather, get myRide() { return myRide; }, VEH, STYLES, doLogin, buySkin, buyKatana, KATANAS, get vm() { return vmKatana; }, openShop, usePower, POWERS, selectPower, enemyTarget: () => enemies.find(e => !e.dead), arenas, openDuel, startDuel, DUELS, onRoad, get duel() { return duel; }, S, P, C, G, places, etemples, temples, plots, airports, cars, planes, enemies, startGame, spawnPlane, enterVehicle, heightAt };
 })();
