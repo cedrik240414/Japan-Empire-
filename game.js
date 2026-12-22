@@ -337,7 +337,7 @@ async function buildWorld() {
   await progress(.62, 'Reisfelder und Strommasten …');
   buildScenery();
   await progress(.68, 'Wälder werden gepflanzt …');
-  buildTrees(); buildIslands();
+  buildTrees(); buildIslands(); buildMetro();
   await progress(.76, 'Wolken ziehen auf …');
   buildClouds();
   buildCoins();
@@ -2367,7 +2367,7 @@ const enemies = [], projectiles = [], effects = [], clones = [];
 let selChar = 0;
 
 function loadSave() { try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); return s && s.v === 1 ? s : null; } catch (e) { return null; } }
-function snapshot() { return { v: 1, villas: S.villas || [], pets: S.pets || [], spyPics: S.spyPics || [], islChest: S.islChest || {}, islFound: S.islFound || [], yokaiPrize: !!S.yokaiPrize, yokai: S.yokai, okikuHair: S.okikuHair, twSetup: S.twSetup, towers: S.towers, skins: S.skins, look: S.look, style: S.style, sxp: S.sxp, xp: S.xp, vehicles: S.vehicles, tune: S.tune, clock: G.clock, katanas: S.katanas, katana: S.katana, yen: S.yen, powers: S.powers, equip: S.equip, lvl: S.lvl, planes: S.planes, owned: S.owned, destroyed: S.destroyed, char: S.char, sel: S.sel, kills: S.kills, pos: HT && hotel ? [hotel.out.x, hotel.out.y, hotel.out.z] : YK.kis ? [YK.kis.back.x, YK.kis.back.y, YK.kis.back.z] : [P.pos.x, P.pos.y, P.pos.z], hp: P.hp, bossWon: !!S.bossWon, hotelWon: !!S.hotelWon, found: S.found || 0, veh: vehSnap(), saved: Date.now() }; }
+function snapshot() { return { v: 1, trip: S.trip || null, villas: S.villas || [], pets: S.pets || [], spyPics: S.spyPics || [], islChest: S.islChest || {}, islFound: S.islFound || [], yokaiPrize: !!S.yokaiPrize, yokai: S.yokai, okikuHair: S.okikuHair, twSetup: S.twSetup, towers: S.towers, skins: S.skins, look: S.look, style: S.style, sxp: S.sxp, xp: S.xp, vehicles: S.vehicles, tune: S.tune, clock: G.clock, katanas: S.katanas, katana: S.katana, yen: S.yen, powers: S.powers, equip: S.equip, lvl: S.lvl, planes: S.planes, owned: S.owned, destroyed: S.destroyed, char: S.char, sel: S.sel, kills: S.kills, pos: HT && hotel ? [hotel.out.x, hotel.out.y, hotel.out.z] : YK.kis ? [YK.kis.back.x, YK.kis.back.y, YK.kis.back.z] : [P.pos.x, P.pos.y, P.pos.z], hp: P.hp, bossWon: !!S.bossWon, hotelWon: !!S.hotelWon, found: S.found || 0, veh: vehSnap(), saved: Date.now() }; }
 // Fahrzeug, in dem man sitzt, mitspeichern (damit es nach einem Update / Weiterspielen noch da ist)
 function vehSnap() {
   const v = P.veh; if (!v || BM) return null;
@@ -3359,7 +3359,7 @@ function findInteract() {
   const consider = (pos, r, label, act) => { const d = Math.hypot(pos.x - P.pos.x, pos.z - P.pos.z); if (d < r && d < bd) { bd = d; best = { label, act }; } };
   if (!P.veh) {
     findInteractAll(consider); hotelInteract(consider); if (HT) return best;
-    toiletInteract(consider); okikuInteract(consider); islandInteract(consider); villaInteract(consider); if (YK.zone) return best;
+    toiletInteract(consider); okikuInteract(consider); islandInteract(consider); villaInteract(consider); travelInteract(consider); petInteract(consider); if (YK.zone) return best;
     for (const t of temples) if (t.kind === 'owned') consider(_v4h.set(t.front.x + Math.cos(t.yaw) * 7, t.front.y, t.front.z - Math.sin(t.yaw) * 7).clone(), 4, '🏠 Haus-Menü (Antrag für Custom-Haus)', () => openPhone('house'));
     for (const t of temples) consider(t.front, 9, (t.kind === 'owned' ? 'Dein Tempel – Shop öffnen' : 'Tempel-Shop öffnen'), () => openShop(t));
     for (const p of plots) if (!p.owned) consider(p, 13, 'Grundstück kaufen (¥' + p.price + ')', () => buyPlot(p));
@@ -4477,6 +4477,151 @@ function villaInteract(consider) {
     else consider(v.pos, 4, `🏝 ${v.name} kaufen: ¥${v.price.toLocaleString('de-DE')}`, () => buyVilla(v));
   }
 }
+/* ---------- Reisen: U-Bahn (Ziel wählen, man fährt nicht selbst) und Linienflüge, auch zu den Inseln – mit Rückreise ---------- */
+const metroSt = [];
+function freeSpot(x0, z0, r0, r1, need = 3) {
+  for (let r = r0; r <= r1; r += 4) for (let k = 0; k < 20; k++) { const a = k / 20 * TAU + r * .1, x = x0 + Math.sin(a) * r, z = z0 + Math.cos(a) * r;
+    if (heightAt(x, z) > 1.4 && !onRoad(x, z) && !overlapsCollider(x, z, need, need) && !insideBuilding(_v.set(x, heightAt(x, z) + 1, z))) return { x, z, h: groundAt(x, z) }; }
+  return null;
+}
+function buildMetro() {
+  const b = new PB();
+  for (const p of places) {
+    if (p.type !== 'city' && p.type !== 'metro') continue; if (metroSt.some(m => m.name === p.name)) continue;
+    const sp = freeSpot(p.x, p.z, 14, 90, 4); if (!sp) continue;
+    const { x, z, h } = sp, yaw = Math.atan2(p.x - x, p.z - z);
+    const L = (lx, lz) => [x + lx * Math.cos(yaw) + lz * Math.sin(yaw), z - lx * Math.sin(yaw) + lz * Math.cos(yaw)];
+    const put = (c, lx, y, lz, w, hh, d) => { const [wx, wz] = L(lx, lz); b.box(c, wx, y, wz, w, hh, d, yaw); };
+    put('#2f7a43', -2.1, h + 1.2, 0, .25, 2.4, 5); put('#2f7a43', 2.1, h + 1.2, 0, .25, 2.4, 5); put('#2f7a43', 0, h + 2.5, -.4, 4.6, .3, 5.6);
+    put('#1a1a1e', 0, h + .05, 0, 3.8, .12, 4.6); for (let i = 0; i < 5; i++) put('#8a8a90', 0, h + .14 - i * .02, -1.8 + i * .9, 3.6, .06, .5);
+    put('#ffffff', 0, h + 3.1, 2.4, 2.4, .9, .12); put('#1f4e9c', 0, h + 3.1, 2.46, 2, .6, .02);
+    const [cx, cz] = L(0, -.4); addCollider({ x: cx, z: cz, hw: 1.2, hd: 1.2, top: h + 2.7 });
+    const [fx, fz] = L(0, 3.6); const st = { name: p.name, place: p, pos: new T.Vector3(fx, h, fz) }; metroSt.push(st);
+    const lb = makeLabel('🚇 U-Bahn ' + p.name, 1.8, { color: '#fff', bg: 'rgba(31,78,156,.9)', stroke: null }); lb.position.set(fx, h + 4.6, fz); scene.add(lb);
+  }
+  scene.add(b.mesh());
+}
+function travelPrice(kind, a, b) { const d = Math.hypot(a.x - b.x, a.z - b.z); return kind === 'metro' ? Math.round((40 + d * .06) / 10) * 10 : Math.round((150 + d * .12) / 10) * 10; }
+function flightDests() { return airports.map(a => ({ name: a.name, x: a.front.x, z: a.front.z + 4, y: null, isl: false })).concat(islPorts.map(q => ({ name: q.name, x: q.pos.x, z: q.pos.z, y: q.pos.y, isl: true }))); }
+function openTravel(kind, from) {
+  const here = { x: from.x != null ? from.x : from.pos.x, z: from.z != null ? from.z : from.pos.z };
+  const list = kind === 'metro' ? metroSt.filter(s => s !== from).map(s => ({ name: s.name, x: s.pos.x, z: s.pos.z, y: s.pos.y })) : flightDests().filter(d => Math.hypot(d.x - here.x, d.z - here.z) > 30);
+  const back = S.trip && S.trip.kind === kind && list.find(d => d.name === S.trip.from);
+  if (back) { list.splice(list.indexOf(back), 1); list.unshift(back); }
+  $('liftT').textContent = kind === 'metro' ? '🚇 U-Bahn – wohin?' : '✈ Flug buchen – wohin?';
+  $('liftB').innerHTML = `<p class="pnote">${kind === 'metro' ? 'Wähle eine Station. Die U-Bahn fährt dich hin – du musst nicht selbst fahren.' : 'Wähle ein Ziel. Du fliegst als Passagier mit – auch zu den Inseln! Von dort kannst du wieder zurückfliegen.'} · Du hast ¥${S.yen.toLocaleString('de-DE')}</p><div class="lfloors">` +
+    list.map((d, i) => { const pr = travelPrice(kind, here, d); return `<button class="opt ${back === d ? 'on' : ''}" data-trv="${i}" ${S.yen < pr ? 'disabled' : ''}>${back === d ? '↩ Zurück: ' : ''}${esc(d.name.replace('Flughafen ', '✈ ').replace('Insel-Flughafen ', '🏝 '))} · ¥${pr}</button>`; }).join('') + '</div>';
+  $('liftB').querySelectorAll('[data-trv]').forEach(x => x.onclick = () => { const d = list[+x.dataset.trv], pr = travelPrice(kind, here, d); if (S.yen < pr) return; S.yen -= pr; closeUI(); travelTo(kind, d, from.name || from.place && from.place.name); });
+  openUI('lift');
+}
+function travelTo(kind, d, fromName) {
+  if (P.veh) exitVehicle();
+  const ov = $('travel'); ov.className = 'travel ' + kind; ov.querySelector('.tvtxt').textContent = (kind === 'metro' ? '🚇 Nächster Halt: ' : '✈ Flug nach ') + d.name.replace('Insel-Flughafen ', '').replace('Flughafen ', '');
+  openUI('travel'); sfx(kind === 'metro' ? 'rumble' : 'wind');
+  setTimeout(() => {
+    const y = d.y != null ? d.y : groundAt(d.x, d.z); P.pos.set(d.x, y + .1, d.z); P.vel.set(0, 0, 0);
+    S.trip = { kind, from: fromName, to: d.name }; save();
+  }, 1400);
+  setTimeout(() => { if (G.ui === 'travel') closeUI(); sfx('ding'); msg((kind === 'metro' ? '🚇 Angekommen: ' : '🛬 Gelandet: ') + d.name + (fromName ? ' · Rückreise am ' + (kind === 'metro' ? 'U-Bahn-Eingang' : 'Schalter') + ' möglich' : ''), true); }, 3000);
+}
+function travelInteract(consider) {
+  for (const st of metroSt) if (Math.abs(st.pos.x - P.pos.x) < 8 && Math.abs(st.pos.z - P.pos.z) < 8) consider(st.pos, 3.5, '🚇 U-Bahn fahren', () => openTravel('metro', st));
+  for (const q of islPorts) if (Math.abs(q.pos.x - P.pos.x) < 10 && Math.abs(q.pos.z - P.pos.z) < 10) consider(q.pos, 4, '🛫 Flug buchen (Insel-Flughafen)', () => openTravel('flight', { name: q.name, pos: q.pos }));
+}
+
+/* ---------- Haustiere: wohnen bei dir zu Hause (Grundstück, Turm, Apartment oder Villa) ---------- */
+const PETS = {
+  shiba: { name: 'Shiba Inu', icon: '🐕', price: 2500, c: '#d8893a', c2: '#fff4e6', kind: 'dog' },
+  golden: { name: 'Golden Retriever', icon: '🦮', price: 3000, c: '#e0b060', c2: '#f2d29a', kind: 'dog', big: 1.25 },
+  husky: { name: 'Husky', icon: '🐺', price: 3500, c: '#7a808a', c2: '#f4f4f4', kind: 'dog', big: 1.2 },
+  cat: { name: 'Katze', icon: '🐈', price: 2000, c: '#e8a060', c2: '#ffffff', kind: 'cat' },
+  blackcat: { name: 'Schwarze Katze', icon: '🐈‍⬛', price: 2200, c: '#1b1b20', c2: '#2a2a30', kind: 'cat', eye: '#ffd23f' },
+  bunny: { name: 'Hase', icon: '🐇', price: 1500, c: '#f2efe8', c2: '#f7c6d0', kind: 'bunny' },
+  fox: { name: 'Fuchs', icon: '🦊', price: 4000, c: '#e0662a', c2: '#ffffff', kind: 'fox' },
+  penguin: { name: 'Pinguin', icon: '🐧', price: 6000, c: '#1a1d24', c2: '#ffffff', kind: 'penguin' },
+  panda: { name: 'Panda', icon: '🐼', price: 9000, c: '#f6f6f2', c2: '#151518', kind: 'panda' },
+  parrot: { name: 'Papagei', icon: '🦜', price: 2800, c: '#2fbf4a', c2: '#e83a2a', kind: 'bird' },
+};
+const PET_MAX = 6;
+function petMesh(id) {
+  const d = PETS[id], b = new PB(), c = d.c, c2 = d.c2, E = d.eye || '#111', k = d.kind;
+  if (k === 'dog' || k === 'fox' || k === 'cat') {
+    const cat = k === 'cat';
+    b.sph(c, 0, .42, 0, .26, .24, .46).sph(c2, 0, .36, .12, .2, .17, .28);
+    for (const [x, z] of [[-.14, .26], [.14, .26], [-.14, -.26], [.14, -.26]]) b.cyl(c, x, .17, z, .065, .34);
+    b.sph(c, 0, .66, .44, .2, .19, .2).sph(c2, 0, .6, .6, .1, .08, .12).sph('#111', 0, .62, .7, .035, .03, .03);
+    for (const s of [-1, 1]) { b.pyr(c, s * .1, .79, .42, .09, cat ? .14 : (k === 'fox' ? .2 : .13), .05); b.sph(E, s * .08, .7, .6, .03, .035, .02); }
+    if (k === 'fox') b.sph(c, 0, .5, -.6, .14, .14, .3).sph(c2, 0, .52, -.86, .08, .08, .1);
+    else if (cat) b.cyl(c, 0, .7, -.48, .03, .55, .5);
+    else b.sph(c, 0, .62, -.48, .06, .06, .18);
+  } else if (k === 'bunny') {
+    b.sph(c, 0, .26, 0, .2, .2, .26).sph(c, 0, .46, .2, .15, .15, .15).sph('#ffffff', 0, .28, -.27, .08);
+    for (const s of [-1, 1]) { b.sph(c, s * .06, .72, .18, .04, .16, .03).sph(c2, s * .06, .72, .2, .025, .12, .01); b.sph('#111', s * .07, .5, .33, .025); }
+  } else if (k === 'penguin') {
+    b.sph(c, 0, .45, 0, .24, .38, .22).sph(c2, 0, .42, .1, .18, .3, .14).sph(c, 0, .9, .02, .16, .15, .16).add(GEO.cone, '#f5a020', 0, .88, .2, .05, .12, .05, Math.PI / 2);
+    for (const s of [-1, 1]) { b.sph('#111', s * .06, .94, .14, .025); b.box(c, s * .25, .48, 0, .05, .34, .12, 0, 0, s * .2); b.box('#f5a020', s * .08, .04, .06, .1, .04, .16); }
+  } else if (k === 'panda') {
+    b.sph(c, 0, .5, 0, .38, .34, .5).sph(c2, 0, .5, .05, .4, .2, .3);
+    for (const [x, z] of [[-.22, .3], [.22, .3], [-.22, -.3], [.22, -.3]]) b.cyl(c2, x, .2, z, .11, .4);
+    b.sph(c, 0, .82, .48, .28, .25, .25).sph(c2, -.18, 1.04, .46, .09).sph(c2, .18, 1.04, .46, .09);
+    for (const s of [-1, 1]) { b.sph(c2, s * .1, .85, .69, .07, .08, .04); b.sph('#fff', s * .1, .86, .72, .025); } b.sph('#111', 0, .76, .73, .05, .035, .03);
+  } else if (k === 'bird') {
+    b.sph(c, 0, .5, 0, .14, .2, .14).sph(c, 0, .78, .04, .12).add(GEO.cone, '#f2d040', 0, .76, .17, .04, .1, .04, Math.PI / 2 + .4).sph(c2, 0, .78, .02, .1, .04, .1);
+    for (const s of [-1, 1]) { b.sph('#2f6fd0', s * .14, .5, -.02, .04, .16, .1); b.sph('#111', s * .07, .8, .1, .02); b.cyl('#555', s * .05, .2, 0, .015, .3); } b.box('#2f6fd0', 0, .36, -.2, .08, .3, .04, 0, -.5);
+  }
+  const m = b.mesh(); m.scale.setScalar(d.big || 1); return m;
+}
+const petsLive = []; let petHomeKey = '';
+function homeSpot() {
+  const pr = myProps()[0]; if (!pr) return null;
+  if (pr.kind === 'plot') { const t = temples.find(q => q.plotId === pr.ref.id); return t ? { key: 'p' + pr.ref.id, x: t.front.x, z: t.front.z + 3, name: 'deinem Tempel' } : null; }
+  if (pr.kind === 'tower') { const t = pr.ref; return { key: 't' + t.id, x: t.front.x, z: t.front.z, name: t.name }; }
+  return { key: 'v' + pr.ref.id, x: pr.ref.pos.x, z: pr.ref.pos.z, name: pr.ref.name };
+}
+function petsTick(dt) {
+  const hs = homeSpot(), key = hs ? hs.key + '|' + (S.pets || []).map(p => p.id).join() : '';
+  const near = hs && Math.hypot(hs.x - P.pos.x, hs.z - P.pos.z) < 260;
+  if (key !== petHomeKey || !near) { if (petsLive.length) { for (const p of petsLive) scene.remove(p.m); petsLive.length = 0; } if (!near) { petHomeKey = ''; return; } petHomeKey = key; }
+  if (!petsLive.length) (S.pets || []).forEach((pp, i) => { const m = petMesh(pp.id), a = i / Math.max(1, S.pets.length) * TAU; const x = hs.x + Math.sin(a) * 3, z = hs.z + Math.cos(a) * 3; m.position.set(x, groundAt(x, z), z); scene.add(m); petsLive.push({ pp, m, tx: x, tz: z, wait: Math.random() * 2, ph: Math.random() * 9, hs }); });
+  const pl = Math.hypot(hs.x - P.pos.x, hs.z - P.pos.z) < 18 && !P.veh;
+  for (const p of petsLive) {
+    const m = p.m; p.ph += dt;
+    let tx = p.tx, tz = p.tz;
+    if (pl && Math.hypot(P.pos.x - m.position.x, P.pos.z - m.position.z) < 9) { tx = P.pos.x + Math.sin(p.ph * .3) * 1.6; tz = P.pos.z + Math.cos(p.ph * .3) * 1.6; } // kommt zu dir
+    else if ((p.wait -= dt) < 0 && Math.hypot(tx - m.position.x, tz - m.position.z) < .4) { const a = Math.random() * TAU, r = 1 + Math.random() * 6; p.tx = hs.x + Math.sin(a) * r; p.tz = hs.z + Math.cos(a) * r; if (overlapsCollider(p.tx, p.tz, .3, .3)) { p.tx = hs.x; p.tz = hs.z; } p.wait = 1 + Math.random() * 4; tx = p.tx; tz = p.tz; }
+    const dx = tx - m.position.x, dz = tz - m.position.z, d = Math.hypot(dx, dz), sp = PETS[p.pp.id].kind === 'penguin' ? 1.2 : 2.4;
+    const walking = d > .35;
+    if (walking) { const st = Math.min(d, sp * dt); m.position.x += dx / d * st; m.position.z += dz / d * st; m.rotation.y = lerpAng(m.rotation.y, Math.atan2(dx, dz), Math.min(1, 6 * dt)); }
+    const g = groundAt(m.position.x, m.position.z), k = PETS[p.pp.id].kind;
+    m.position.y = g + (walking ? Math.abs(Math.sin(p.ph * (k === 'bunny' ? 7 : 12))) * (k === 'bunny' ? .25 : .05) : 0) + (k === 'bird' && walking ? .6 + Math.sin(p.ph * 3) * .2 : 0);
+    m.rotation.z = k === 'penguin' && walking ? Math.sin(p.ph * 9) * .15 : 0;
+    if (p.love > 0) { p.love -= dt; if (Math.random() < .3) particles.emit(_v.copy(m.position).setY(m.position.y + 1), 1, '#ff5a8a', { speed: .5, up: 1.5, size: 1, life: .8 }); }
+  }
+}
+function lerpAng(a, b, t) { let d = b - a; d = Math.atan2(Math.sin(d), Math.cos(d)); return a + d * t; }
+function petInteract(consider) {
+  for (const p of petsLive) if (Math.abs(p.m.position.x - P.pos.x) < 4 && Math.abs(p.m.position.z - P.pos.z) < 4)
+    consider(p.m.position, 2, `${PETS[p.pp.id].icon} ${p.pp.name} streicheln`, () => { p.love = 2.5; sfx('giggle'); msg('❤️ ' + p.pp.name + ' freut sich!'); });
+}
+function buyPet(id) {
+  const d = PETS[id]; S.pets = S.pets || [];
+  if (!myProps().length) { msg('Kauf dir zuerst ein Zuhause (Grundstück, Turm, Apartment oder Villa) – dort wohnt dein Haustier.', true); return; }
+  if (S.pets.length >= PET_MAX) { msg('Du hast schon ' + PET_MAX + ' Haustiere – mehr passen nicht in dein Zuhause.'); return; }
+  if (S.yen < d.price) { msg('Dir fehlen noch ¥' + (d.price - S.yen).toLocaleString('de-DE')); return; }
+  S.yen -= d.price; const same = S.pets.filter(p => p.id === id).length;
+  S.pets.push({ id, name: d.name + (same ? ' ' + (same + 1) : '') }); sfx('buy'); save();
+  const hs = homeSpot(); msg(d.icon + ' ' + d.name + ' gekauft! Es wohnt jetzt bei ' + (hs ? hs.name : 'dir') + '.', true);
+}
+function petsHTML() {
+  const hs = homeSpot(), mine = S.pets || [];
+  return `<div class="sub2">🐾 Haustiere (${mine.length}/${PET_MAX})</div><p class="pnote">${hs ? 'Deine Haustiere wohnen bei ' + esc(hs.name) + ' und laufen dort herum. Geh hin und streichle sie (E)!' : 'Haustiere wohnen bei dir zu Hause. Kauf dir zuerst ein Grundstück, einen Turm, ein Apartment oder eine Villa.'}</p>` +
+    (mine.length ? `<div class="opts">${mine.map((p, i) => `<button class="opt" data-petfree="${i}">${PETS[p.id].icon} ${esc(p.name)} ✕</button>`).join('')}</div>` : '') +
+    Object.entries(PETS).map(([id, d]) => `<div class="scard"><div class="t"><b style="background:${d.c}">${d.icon}</b>${d.name}</div><div class="opts"><button class="opt on" data-petbuy="${id}" ${!hs || S.yen < d.price || mine.length >= PET_MAX ? 'disabled' : ''}>Kaufen ¥${d.price.toLocaleString('de-DE')}</button></div></div>`).join('');
+}
+function wirePets(b) {
+  b.querySelectorAll('[data-petbuy]').forEach(x => x.onclick = () => { buyPet(x.dataset.petbuy); renderPhone(); });
+  b.querySelectorAll('[data-petfree]').forEach(x => x.onclick = () => { const p = S.pets[+x.dataset.petfree]; if (!p || !confirm(p.name + ' an ein liebes Tierheim abgeben?')) return; S.pets.splice(+x.dataset.petfree, 1); save(); msg('👋 ' + p.name + ' lebt jetzt in einem schönen Tierheim.'); renderPhone(); });
+}
 const islChests = [];
 function buildIslands() {
   for (const is of ISLANDS) {
@@ -4531,6 +4676,12 @@ function buildIslands() {
       ch = iSpot(is, 3.1, .2);
     } else if (is.type === 'paradise') {
       lab = buildParadise(is, b, col, R); ch = iSpot(is, 4.6, .2);
+    }
+    if (is.type !== 'paradise') { // kleiner Insel-Flughafen (Hubschrauberplatz + Schalter) für Linienflüge
+      let hp = null; for (let k = 0; k < 24 && !hp; k++) { const q = iSpot(is, k * .7 + .3, (is.type === 'volcano' ? .76 : .45) + (k % 3) * .08); if (q.h > 1.6 && q.h < 14 && cols.every(c => Math.abs(c.x - q.x) > c.hw + 8 || Math.abs(c.z - q.z) > c.hd + 8) && Math.hypot(q.x - ch.x, q.z - ch.z) > 12) hp = q; }
+      if (hp) { b.cyl('#4a4a50', hp.x, hp.h + .1, hp.z, 6, .3).cyl('#f2f2f2', hp.x, hp.h + .27, hp.z, 4.5, .05).cyl('#4a4a50', hp.x, hp.h + .29, hp.z, 4.1, .05).box('#f2f2f2', hp.x, hp.h + .31, hp.z, 2.2, .04, .5).box('#f2f2f2', hp.x - 1.1, hp.h + .31, hp.z, .5, .04, 3).box('#f2f2f2', hp.x + 1.1, hp.h + .31, hp.z, .5, .04, 3);
+        b.box('#f6f4ef', hp.x, hp.h + 1.2, hp.z - 8, 3.4, 2.4, 2).box('#1f6fd0', hp.x, hp.h + 2.55, hp.z - 8, 3.8, .3, 2.4); col(hp.x, hp.z - 8, 1.7, 1, hp.h + 2.6);
+        islPorts.push({ is, name: 'Insel-Flughafen ' + is.name.replace(/^\S+\s/, ''), pos: new T.Vector3(hp.x, hp.h, hp.z - 6) }); }
     }
     chestAt(b, ch.x, ch.h, ch.z, 0); col(ch.x, ch.z, .75, .5, ch.h + 1);
     islChests.push({ is, pos: new T.Vector3(ch.x, ch.h, ch.z) });
@@ -4981,7 +5132,9 @@ function openAirport(a) {
   $('airt').textContent = a.name; $('airy').textContent = '¥ ' + S.yen;
   const own = S.planes.map(k => `<div class="item"><div class="t"><i style="background:${PLANE_INFO[k].color}"></i>${PLANE_INFO[k].name}</div><p>Dein Flugzeug wartet auf der Startbahn.</p><button data-fly="${k}">Einsteigen und starten</button></div>`).join('');
   const travel = airports.filter(b => b !== a).map(b => `<div class="item"><div class="t"><i style="background:#3d8bff"></i>${b.name.replace('Flughafen ', '')}</div><p>Linienflug in Sekunden.</p><div class="p">¥ 150</div><button data-go="${b.name}" ${S.yen < 150 ? 'disabled' : ''}>Flug buchen</button></div>`).join('');
-  $('airitems').innerHTML = (own || '<div class="item"><div class="t">Kein eigenes Flugzeug</div><p>Flugzeuge kaufst du in jedem Tempel-Shop. Danach kannst du hier starten.</p></div>') + travel;
+  const book = `<div class="item"><div class="t"><i style="background:#3d8bff"></i>✈ Linienflug buchen</div><p>Flieg als Passagier zu jedem Flughafen oder zu den Inseln${S.trip && S.trip.kind === 'flight' ? ' – oder zurück nach ' + esc(S.trip.from || '') : ''}.</p><button data-book="1">Ziele ansehen</button></div>`;
+  $('airitems').innerHTML = book + (own || '<div class="item"><div class="t">Kein eigenes Flugzeug</div><p>Flugzeuge kaufst du in jedem Tempel-Shop. Danach kannst du hier starten.</p></div>');
+  $('airitems').querySelectorAll('[data-book]').forEach(b => b.onclick = () => { closeUI(); openTravel('flight', { name: a.name, x: a.front.x, z: a.front.z }); });
   $('airitems').querySelectorAll('[data-fly]').forEach(b => b.onclick = () => { closeUI(); const v = spawnPlane(b.dataset.fly, a); enterVehicle(v); });
   $('airitems').querySelectorAll('[data-go]').forEach(b => b.onclick = () => {
     const to = airports.find(x => x.name === b.dataset.go); S.yen -= 150; closeUI();
@@ -5241,7 +5394,7 @@ let phoneApp = 'home', phoneArg = null;
 function openPhone(app = 'home', arg = null) { phoneApp = app; phoneArg = arg; if (app === 'map') { closeUI(); openUI('map'); return; } renderPhone(); if (G.ui !== 'phone') openUI('phone'); }
 const APPS = [
   ['map', '🗺', 'Karte', '#2f7a43'], ['style', '⚔', 'Kampfstil', '#c62f2f'], ['wardrobe', '👕', 'Kleider-schrank', '#7a3fb0'], ['skins', '🦸', 'Skins', '#e0a020'],
-  ['fleet', '🚘', 'Meine Fahr-zeuge', '#c2410c'], ['garage', '🚗', 'Garage', '#1f4e9c'], ['weather', '⛅', 'Wetter', '#2fa6b5'], ['profile', '📊', 'Profil', '#5a5a64'], ['online', '🌐', 'Online', '#2f8f5b'], ['rank', '🏆', 'Rangliste', '#d4a017'], ['house', '🏠', 'Mein Haus', '#8a5a2a'], ['yokai', '👻', 'Yōkai-Buch', '#4a1a5a'], ['admin', '🛡', 'Admin', '#111'], ['hreq', '📨', 'Haus-Anträge', '#3a2a5a']];
+  ['fleet', '🚘', 'Meine Fahr-zeuge', '#c2410c'], ['pets', '🐾', 'Haus-tiere', '#b8743a'], ['garage', '🚗', 'Garage', '#1f4e9c'], ['weather', '⛅', 'Wetter', '#2fa6b5'], ['profile', '📊', 'Profil', '#5a5a64'], ['online', '🌐', 'Online', '#2f8f5b'], ['rank', '🏆', 'Rangliste', '#d4a017'], ['house', '🏠', 'Mein Haus', '#8a5a2a'], ['yokai', '👻', 'Yōkai-Buch', '#4a1a5a'], ['admin', '🛡', 'Admin', '#111'], ['hreq', '📨', 'Haus-Anträge', '#3a2a5a']];
 function phoneHead(title) { return `<div class="phd"><button class="pback" data-app="home">‹</button><h3>${title}</h3></div>`; }
 function chips(list, cur, attr) { return `<div class="opts">${list.map(([v, l]) => `<button class="opt ${String(v) === String(cur) ? 'on' : ''}" ${attr}="${esc(v)}">${l}</button>`).join('')}</div>`; }
 function swatches(list, cur, attr) { return `<div class="opts">${list.map(c => `<button class="sw ${c === cur ? 'on' : ''}" ${attr}="${c}" style="background:${c}" aria-label="${c}"></button>`).join('')}</div>`; }
@@ -5350,6 +5503,7 @@ function renderPhone() {
   else if (phoneApp === 'style') h = renderStyles();
   else if (phoneApp === 'garage') h = renderGarage();
   else if (phoneApp === 'fleet') h = renderFleet();
+  else if (phoneApp === 'pets') h = phoneHead('🐾 Haustiere') + petsHTML();
   else if (phoneApp === 'weather') h = phoneHead('Wetter & Zeit') + `<div class="pwall"><div class="pbig">${clockText()}</div><div>${weatherName()}</div></div><p class="pnote">Ein Tag dauert 16 Minuten. Das Wetter wechselt von selbst: Sonne, Regen, Gewitter, Nebel und im Norden und auf hohen Bergen Schneestürme.</p>`;
   else if (phoneApp === 'profile') h = renderProfile();
   else if (phoneApp === 'online') h = renderOnline();
@@ -5363,7 +5517,7 @@ function renderPhone() {
   b.querySelectorAll('[data-app]').forEach(x => x.onclick = () => openPhone(x.dataset.app));
   b.querySelectorAll('[data-buy]').forEach(x => x.onclick = () => { buySkin(+x.dataset.buy); renderPhone(); });
   b.querySelectorAll('[data-play]').forEach(x => x.onclick = () => { S.look = null; closeUI(); switchChar(+x.dataset.play); });
-  wireWardrobe(b); wireStyles(b); wireGarage(b); if (phoneApp === 'fleet') wireFleet(b); wireAdmin(b); wireOnline(b); wireHouse(b); wireHouseAdmin(b); if (phoneApp === 'yokai') wireYokaiBook(b);
+  wireWardrobe(b); wireStyles(b); wireGarage(b); if (phoneApp === 'fleet') wireFleet(b); if (phoneApp === 'pets') wirePets(b); wireAdmin(b); wireOnline(b); wireHouse(b); wireHouseAdmin(b); if (phoneApp === 'yokai') wireYokaiBook(b);
 }
 function renderWardrobe() {
   const L = ensureLook(), owned = CHARS.map((c, i) => i).filter(ownsChar);
@@ -5901,7 +6055,7 @@ function update(dt) {
       }
     }
     for (const sp of spinners) sp.mesh.rotation.y += sp.speed * dt;
-    updateEnemies(dt); updateBossState(dt); hotelTick(dt); updateFinds(dt); ykTick(dt); islandTick(dt); updateDuel(); updateProjectiles(dt); updateEffects(dt); updateClones(dt); updateNPCs(dt);
+    updateEnemies(dt); updateBossState(dt); hotelTick(dt); updateFinds(dt); ykTick(dt); islandTick(dt); petsTick(dt); updateDuel(); updateProjectiles(dt); updateEffects(dt); updateClones(dt); updateNPCs(dt);
     // Münzen
     let ci = 0; const spin = G.time * 3;
     for (const c of coins) {
@@ -6006,7 +6160,7 @@ function toMenu() {
 }
 function applySave(s) {
   Object.assign(S, { skins: (s.skins || []).concat(s.skins && s.skins.includes(s.char || 0) ? [] : [s.char || 0]), look: s.look || null, style: s.style || 'samurai', sxp: s.sxp || {}, xp: s.xp || 0, vehicles: s.vehicles || [], tune: s.tune || {}, katanas: s.katanas || [], katana: s.katana || null, equip: s.equip || (s.powers || []).slice(0, SLOTS), lvl: s.lvl || {}, yen: s.yen, powers: s.powers || [], planes: s.planes || [], owned: s.owned || [], destroyed: s.destroyed || [], char: s.char || 0, sel: s.sel || 0, kills: s.kills || 0 });
-  S.towers = s.towers || []; S.bossWon = !!s.bossWon; S.hotelWon = !!s.hotelWon; S.found = s.found || 0; S.twSetup = s.twSetup || {}; S.yokai = s.yokai || {}; S.yokaiPrize = !!s.yokaiPrize; S.islChest = s.islChest || {}; S.islFound = s.islFound || []; S.spyPics = s.spyPics || []; S.villas = s.villas || []; S.pets = s.pets || []; S.okikuHair = s.okikuHair || null;
+  S.towers = s.towers || []; S.bossWon = !!s.bossWon; S.hotelWon = !!s.hotelWon; S.found = s.found || 0; S.twSetup = s.twSetup || {}; S.yokai = s.yokai || {}; S.yokaiPrize = !!s.yokaiPrize; S.islChest = s.islChest || {}; S.islFound = s.islFound || []; S.spyPics = s.spyPics || []; S.villas = s.villas || []; S.pets = s.pets || []; S.trip = s.trip || null; S.okikuHair = s.okikuHair || null;
   for (const id of S.towers) { const t = towersList.find(t => t.id === id); if (t && !t.owned) ownTower(t, false); }
   for (const id of S.villas) { const v = villas.find(v => v.id === id); if (v && !v.owned) ownVilla(v, false); }
   for (const id of S.owned) { const p = plots.find(p => p.id === id); if (p && !p.owned) ownPlot(p, false); }
@@ -6067,5 +6221,5 @@ async function boot(data) {
 const hot = window.claude?.hot;
 if (hot && hot.ready) hot.ready(d => boot(d)); else boot(null);
 // Test-Hook
-window.__JE = { villas, islPorts, buyVilla, myProps, updatePlane, fleetList, spawnSky, get mySky() { return mySky; }, spyPhoto, CHARS, ownsChar, ISLANDS, islandAt, islChests, ykPrize, groundAt, heightAt2: (x, z) => heightAt(x, z), YK, ykStart, ykRemove, ykTick, kisLeave, redRoom, renderYokaiBook, buildOkiku, get renderer() { return renderer; }, towerLocal, applyTowerSetup, HELI_SKINS, myProps, sellProp, buyPlot, temples, plots, hForm, hAdm, hapi, applyTune, renderGarage, openPhone, boardPlane, get pboard() { return P.pboard; }, finds, startPick, FIND, enterHotel, leaveHotel, get HT() { return HT; }, hcabs, hChoose, hPanel, hCall, get hotel() { return hotel; }, get figMesh() { return figMesh; }, hInside, hCenter, hFront, get hMaze() { return hMaze; }, F666, snapshot, restoreVeh, planeMesh, get BM() { return BM; }, startBM, endBM, bmHalls, openBadminton, bmFinish, hitEnemy, startBoss, usePortal, get boss() { return boss; }, get portal() { return portal; }, ARENA, etemples, hitTemple, harbors, makeShip, summonVehicle, attachKatana, updatePlane, inp, planes, PLANE_INFO, KATA, buildKatana, KAT, towersList, rideLift, buyTower, openLift, placeBy, towerAt, surfaceBelow, GESTURES, buildHumanoid, animH, playerCfg, scene, camera, NET, others, sendEmote, openPhone, doSpecial: () => doSpecial(stats()), summonVehicle, setWeather, get myRide() { return myRide; }, VEH, STYLES, doLogin, buySkin, buyKatana, KATANAS, get vm() { return vmKatana; }, openShop, usePower, POWERS, selectPower, enemyTarget: () => enemies.find(e => !e.dead), arenas, openDuel, startDuel, DUELS, onRoad, get duel() { return duel; }, S, P, C, G, places, etemples, temples, plots, airports, cars, planes, enemies, startGame, spawnPlane, enterVehicle, heightAt };
+window.__JE = { metroSt, openTravel, travelTo, buyPet, petsLive, homeSpot, PETS, petMesh, villas, islPorts, buyVilla, myProps, updatePlane, fleetList, spawnSky, get mySky() { return mySky; }, spyPhoto, CHARS, ownsChar, ISLANDS, islandAt, islChests, ykPrize, groundAt, heightAt2: (x, z) => heightAt(x, z), YK, ykStart, ykRemove, ykTick, kisLeave, redRoom, renderYokaiBook, buildOkiku, get renderer() { return renderer; }, towerLocal, applyTowerSetup, HELI_SKINS, myProps, sellProp, buyPlot, temples, plots, hForm, hAdm, hapi, applyTune, renderGarage, openPhone, boardPlane, get pboard() { return P.pboard; }, finds, startPick, FIND, enterHotel, leaveHotel, get HT() { return HT; }, hcabs, hChoose, hPanel, hCall, get hotel() { return hotel; }, get figMesh() { return figMesh; }, hInside, hCenter, hFront, get hMaze() { return hMaze; }, F666, snapshot, restoreVeh, planeMesh, get BM() { return BM; }, startBM, endBM, bmHalls, openBadminton, bmFinish, hitEnemy, startBoss, usePortal, get boss() { return boss; }, get portal() { return portal; }, ARENA, etemples, hitTemple, harbors, makeShip, summonVehicle, attachKatana, updatePlane, inp, planes, PLANE_INFO, KATA, buildKatana, KAT, towersList, rideLift, buyTower, openLift, placeBy, towerAt, surfaceBelow, GESTURES, buildHumanoid, animH, playerCfg, scene, camera, NET, others, sendEmote, openPhone, doSpecial: () => doSpecial(stats()), summonVehicle, setWeather, get myRide() { return myRide; }, VEH, STYLES, doLogin, buySkin, buyKatana, KATANAS, get vm() { return vmKatana; }, openShop, usePower, POWERS, selectPower, enemyTarget: () => enemies.find(e => !e.dead), arenas, openDuel, startDuel, DUELS, onRoad, get duel() { return duel; }, S, P, C, G, places, etemples, temples, plots, airports, cars, planes, enemies, startGame, spawnPlane, enterVehicle, heightAt };
 })();

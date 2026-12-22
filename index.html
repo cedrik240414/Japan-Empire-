@@ -175,6 +175,19 @@ button:disabled{opacity:.45;cursor:not-allowed}
 #hdisp{position:fixed;left:50%;top:10px;transform:translateX(-50%);z-index:12;background:#120404;border:3px solid #5a4020;border-radius:8px;color:#ff3a1a;font:700 34px monospace;padding:2px 18px;min-width:90px;text-align:center;text-shadow:0 0 10px #ff2a10;letter-spacing:3px}
 #scare{position:fixed;inset:0;z-index:40;background:radial-gradient(circle,#1a0000 0,#000 70%);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;color:#ff4a3a;font:800 28px system-ui;animation:scr .12s 6}
 #frost{position:fixed;inset:0;z-index:30;pointer-events:none;opacity:0;transition:opacity .3s;background:radial-gradient(ellipse at center,rgba(220,240,255,0) 35%,rgba(210,235,255,.75) 75%,rgba(255,255,255,.95) 100%)}
+#travel{position:fixed;inset:0;z-index:60;display:grid;place-items:center;overflow:hidden;animation:tvfade 3s ease both}
+#travel.hide{display:none}
+#travel.metro{background:linear-gradient(#0c0c12,#1a1a24 60%,#0c0c12)}
+#travel.flight{background:linear-gradient(#5aa8e8,#bfe3ff)}
+#travel .tvwin{position:absolute;inset:0}
+#travel.metro .tvwin i{position:absolute;top:30%;width:60px;height:6px;border-radius:3px;background:#ffd88a;box-shadow:0 0 18px #ffb84a;animation:tvl .45s linear infinite}
+#travel.metro .tvwin i:nth-child(2){top:62%;animation-delay:.15s}#travel.metro .tvwin i:nth-child(3){top:46%;animation-delay:.3s;background:#9fd4ff;box-shadow:0 0 18px #4fa8ff}
+#travel.flight .tvwin i{position:absolute;top:22%;width:260px;height:70px;border-radius:40px;background:#fff;opacity:.9;animation:tvc 1.4s linear infinite}
+#travel.flight .tvwin i:nth-child(2){top:58%;width:180px;animation-delay:.5s}#travel.flight .tvwin i:nth-child(3){top:40%;width:340px;animation-delay:.95s;opacity:.7}
+#travel .tvtxt{position:relative;font:800 26px/1.3 "M PLUS Rounded 1c",sans-serif;color:#fff;padding:14px 26px;border-radius:14px;background:rgba(10,10,16,.7);text-align:center;max-width:86vw}
+#travel.metro .tvtxt{color:#ff9a2a;font-family:monospace;letter-spacing:1px;border:3px solid #333}
+@keyframes tvl{from{left:110%}to{left:-20%}}@keyframes tvc{from{left:105%}to{left:-40%}}
+@keyframes tvfade{0%{opacity:0}12%{opacity:1}88%{opacity:1}100%{opacity:0}}
 #ykfade{position:fixed;inset:0;z-index:45;background:#000;opacity:0;pointer-events:none;transition:opacity 1.2s}#ykfade.on{opacity:1}
 #redroom{position:fixed;inset:0;z-index:44;pointer-events:none}#redroom.hide{display:none}
 .rrwin{position:absolute;transform:translate(-50%,-50%);width:min(320px,80vw);background:#c0c0c0;border:2px outset #eee;pointer-events:auto;font-family:monospace;box-shadow:4px 4px 0 #000;transition:left .15s,top .15s}
@@ -263,7 +276,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
 <div id="bmm" class="modal hide"><div class="panel liftp"><div class="mhead"><h2 id="bmT">Badminton</h2><button class="close" data-close>Schließen</button></div><div id="bmB"></div></div></div>
 <div id="bmhud" class="hide"></div>
 <div id="hdisp" class="hide">E</div><div id="kisdisp" class="hide"></div>
-<div id="frost"></div><div id="ykfade"></div><div id="redroom" class="hide"><div class="rrwin"><div class="rrbar"><span>⚠ Hinweis</span><button class="rrx" aria-label="Schließen">✕</button></div><div class="rrtxt">Magst du den …?</div></div></div>
+<div id="travel" class="travel hide"><div class="tvwin"><i></i><i></i><i></i></div><div class="tvtxt"></div></div><div id="frost"></div><div id="ykfade"></div><div id="redroom" class="hide"><div class="rrwin"><div class="rrbar"><span>⚠ Hinweis</span><button class="rrx" aria-label="Schließen">✕</button></div><div class="rrtxt">Magst du den …?</div></div></div>
 <div id="scare" class="hide"><div class="sface"><i></i><i></i></div><b>Die Gestalt hat dich erwischt…</b></div>
 <div id="lift" class="modal hide"><div class="panel liftp"><div class="mhead"><h2 id="liftT">Aufzug</h2><button class="close" data-close>Schließen</button></div><div id="liftB"></div></div></div>
 <div id="mapm" class="modal hide"><button id="mapX" data-close aria-label="Karte schließen">✕</button><div style="display:grid;gap:8px;justify-items:center">
