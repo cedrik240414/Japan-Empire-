@@ -170,6 +170,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
 @keyframes mpop{0%{opacity:0;transform:translate(-50%,-30%) scale(.4)}12%{opacity:1;transform:translate(-50%,-50%) scale(1.1)}80%{opacity:1}100%{opacity:0;transform:translate(-50%,-70%) scale(1)}}
 @keyframes mspin{from{transform:rotateY(0)}to{transform:rotateY(720deg)}}
 #bmhud{position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:12;background:rgba(20,14,26,.82);color:#fff;border-radius:14px;padding:8px 16px;font:700 22px system-ui;display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:center;max-width:92vw}
+#kisdisp{position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:12;background:#0a0a0a;border:3px solid #333;border-radius:6px;color:#ffb020;font:700 20px monospace;padding:6px 16px;text-shadow:0 0 8px #ff8a00;white-space:nowrap}#kisdisp.hide{display:none}
 #hdisp{position:fixed;left:50%;top:10px;transform:translateX(-50%);z-index:12;background:#120404;border:3px solid #5a4020;border-radius:8px;color:#ff3a1a;font:700 34px monospace;padding:2px 18px;min-width:90px;text-align:center;text-shadow:0 0 10px #ff2a10;letter-spacing:3px}
 #scare{position:fixed;inset:0;z-index:40;background:radial-gradient(circle,#1a0000 0,#000 70%);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;color:#ff4a3a;font:800 28px system-ui;animation:scr .12s 6}
 #frost{position:fixed;inset:0;z-index:30;pointer-events:none;opacity:0;transition:opacity .3s;background:radial-gradient(ellipse at center,rgba(220,240,255,0) 35%,rgba(210,235,255,.75) 75%,rgba(255,255,255,.95) 100%)}
@@ -259,7 +260,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
 
 <div id="bmm" class="modal hide"><div class="panel liftp"><div class="mhead"><h2 id="bmT">Badminton</h2><button class="close" data-close>Schließen</button></div><div id="bmB"></div></div></div>
 <div id="bmhud" class="hide"></div>
-<div id="hdisp" class="hide">E</div>
+<div id="hdisp" class="hide">E</div><div id="kisdisp" class="hide"></div>
 <div id="frost"></div><div id="ykfade"></div><div id="redroom" class="hide"><div class="rrwin"><div class="rrbar"><span>⚠ Hinweis</span><button class="rrx" aria-label="Schließen">✕</button></div><div class="rrtxt">Magst du den …?</div></div></div>
 <div id="scare" class="hide"><div class="sface"><i></i><i></i></div><b>Die Gestalt hat dich erwischt…</b></div>
 <div id="lift" class="modal hide"><div class="panel liftp"><div class="mhead"><h2 id="liftT">Aufzug</h2><button class="close" data-close>Schließen</button></div><div id="liftB"></div></div></div>

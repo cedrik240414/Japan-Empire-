@@ -177,6 +177,15 @@ function heightAt(x, z) {
   return c + (b - c) * (1 - u) + (d - c) * (1 - v);
 }
 
+/* Kleine Inseln rund um Japan */
+const ISLANDS = [
+  { id: 'pirat', name: '🏴‍☠️ Pirateninsel', type: 'pirate', lon: 136.0, lat: 32.0, r: 75 },
+  { id: 'schnee', name: '❄️ Schneeinsel', type: 'snow', lon: 144.6, lat: 45.6, r: 70 },
+  { id: 'wueste', name: '🏜️ Wüsteninsel', type: 'desert', lon: 141.2, lat: 33.0, r: 85 },
+  { id: 'vulkan', name: '🌋 Vulkaninsel', type: 'volcano', lon: 128.9, lat: 32.3, r: 80 },
+  { id: 'sakura', name: '🌸 Kirschblüteninsel', type: 'sakura', lon: 135.0, lat: 39.1, r: 60 },
+].map(i => Object.assign(i, { x: gx(i.lon), z: gz(i.lat) }));
+function islandAt(x, z, pad = 0) { for (const i of ISLANDS) if ((x - i.x) ** 2 + (z - i.z) ** 2 < (i.r + pad) ** 2) return i; return null; }
 /* Orte */
 const PLACE_DEF = [
   ['Tokio', 139.70, 35.68, 'city', 100], ['Osaka', 135.52, 34.69, 'city', 80], ['Kyoto', 135.77, 35.02, 'city', 60], ['Nagoya', 136.91, 35.18, 'city', 64],
@@ -243,6 +252,7 @@ async function buildWorld() {
       const x = gridX(ix), z = gridX(iz);
       const wx = x + (fbm(x * .012, z * .012, 3) - .5) * 46, wz = z + (fbm(x * .012 + 40, z * .012 - 13, 3) - .5) * 46;
       let l = 0; for (const p of POLYS) if (inPoly(wx, wz, p)) { l = 1; break; }
+      if (!l) { const is = islandAt(x, z); if (is && Math.hypot(x - is.x, z - is.z) < is.r * (.74 + .34 * fbm(x * .03 + is.lon, z * .03, 2))) l = 1; }
       LAND[iz * NV + ix] = l;
     }
     if (iz % 60 === 0) await progress(.03 + iz / N * .12, 'Inseln werden geformt …');
@@ -265,6 +275,18 @@ async function buildWorld() {
     }
     const df = Math.hypot(x - fuji[0], z - fuji[1]);
     if (df < 95) { h = Math.max(h, 2) + 118 * Math.pow(1 - df / 95, 1.75); if (df < 6) h -= (6 - df) * 2.2; }
+    const is = islandAt(x, z, 40);
+    if (is) {
+      const d = Math.hypot(x - is.x, z - is.z), t = clamp(1 - d / is.r, 0, 1), n = fbm(x * .05, z * .05, 2);
+      if (LAND[i]) {
+        h = 1.2 + smooth(0, .22, t) * 2.2;
+        if (is.type === 'pirate') { h += t * t * 7; const dh = Math.hypot(x - is.x - is.r * .25, z - is.z + is.r * .2); h += Math.exp(-dh * dh / 500) * 9; }
+        else if (is.type === 'snow') h += t * 6 + n * 4 * t;
+        else if (is.type === 'desert') h += t * 3 + (Math.sin(x * .13) + Math.sin(z * .09 + x * .05)) * 1.3 * t;
+        else if (is.type === 'volcano') { h += 55 * Math.pow(Math.min(t, .74) / .74, 1.5) * .9; if (t > .74) h -= Math.min(1, (t - .74) / .08) * 9; }
+        else h += t * 4 + n * 2 * t;
+      } else h = Math.max(h, -1.2 - clamp((d - is.r * .8) / 35, 0, 1) * 16);
+    }
     H[i] = h;
   }
   await progress(.24, 'Städte werden gegründet …');
@@ -313,7 +335,7 @@ async function buildWorld() {
   await progress(.62, 'Reisfelder und Strommasten …');
   buildScenery();
   await progress(.68, 'Wälder werden gepflanzt …');
-  buildTrees();
+  buildTrees(); buildIslands();
   await progress(.76, 'Wolken ziehen auf …');
   buildClouds();
   buildCoins();
@@ -340,6 +362,13 @@ function buildTerrain() {
   for (let i = 0; i < NV * NV; i++) {
     const x = pos[i * 3], h = pos[i * 3 + 1], z = pos[i * 3 + 2], ny = nrm[i * 3 + 1];
     const n = fbm(x * .02, z * .02, 2);
+    const isl = islandAt(x, z, 12);
+    if (isl && h >= 1.6 && isl.type !== 'pirate' && isl.type !== 'sakura') {
+      if (isl.type === 'desert') c.copy(SAND).lerp(tmp.set(0xd9a85a), clamp(n * 1.3, 0, 1));
+      else if (isl.type === 'snow') c.copy(SNOW).lerp(tmp.set(0xcfe0f0), clamp(n, 0, 1) * .6).lerp(SAND, smooth(2.6, 1.6, h));
+      else c.copy(tmp.set(0x3b3632)).lerp(tmp.set(0x5a4a40), n).lerp(tmp.set(0x7a2a14), smooth(48, 58, h)).lerp(SAND, smooth(2.8, 1.8, h) * .5);
+      tmp.copy(c).multiplyScalar(.92 + n * .16); col[i * 3] = tmp.r; col[i * 3 + 1] = tmp.g; col[i * 3 + 2] = tmp.b; continue;
+    }
     if (h < 0) c.copy(SHAL).lerp(DEEP, clamp(-h / 14, 0, 1));
     else if (h < 2.1) c.copy(SAND);
     else {
@@ -421,6 +450,7 @@ function updateGrass() {
     if ((x - grassCX) ** 2 + (z - grassCZ) ** 2 > GR * GR) continue;
     const h = heightAt(x, z);
     if (h < 2.3 || h > 62 || onRoad(x, z) || insideBuilding(_v.set(x, h, z))) continue;
+    const gi = islandAt(x, z); if (gi && gi.type !== 'pirate' && gi.type !== 'sakura') continue;
     const s = .55 + r1 * .8;
     _m4.compose(_v.set(x, h - .05, z), _q.setFromAxisAngle(_v2.set(0, 1, 0), r2 * TAU), _s.set(s, s * (.7 + r2 * .8), s));
     grass.setMatrixAt(k, _m4); col.setHSL(.2 + r2 * .08, .42 + r1 * .2, .2 + r1 * .12); grass.setColorAt(k, col); k++;
@@ -1220,7 +1250,7 @@ function buildTrees() {
     const f = fbm(x * .006, z * .006, 3);
     if (f < .47 && rand() > .08) continue;
     if (Math.abs(heightAt(x + 3, z) - h) > 2.6 || Math.abs(heightAt(x, z + 3) - h) > 2.6) continue;
-    if (onRoad(x, z) || inReserved(x, z, 6) || nearPlace(x, z, 10) || nearColliders(x, z)) continue;
+    if (onRoad(x, z) || inReserved(x, z, 6) || nearPlace(x, z, 10) || nearColliders(x, z) || islandAt(x, z, 15)) continue;
     tryPlace(h > 40 || z < -900 || rand() < .45 ? 0 : 1, x, z, h);
   }
   // Kirschbäume um Tempel & Orte
@@ -1278,6 +1308,7 @@ function buildScenery() {
   for (let a = 0; a < 90000 && (nr < 3500 || nb < 5000); a++) {
     const x = (rand() - .5) * W, z = (rand() - .5) * W, h = heightAt(x, z);
     if (h < 1.5 || onRoad(x, z) || nearColliders(x, z)) continue;
+    const bi = islandAt(x, z, 10); if (bi && (bi.type === 'snow' || bi.type === 'desert' || bi.type === 'volcano')) continue;
     const slope = Math.abs(heightAt(x + 2, z) - h) + Math.abs(heightAt(x, z + 2) - h);
     if ((h > 35 || slope > 2.2 || h < 2.4) && nr < 3500 && rand() < .5) {
       const s2 = .5 + rand() * rand() * 4; _m4.compose(_v.set(x, h + s2 * .2, z), _q.setFromEuler(_e.set(rand() * 3, rand() * 3, rand() * 3)), _s.set(s2 * (1 + rand()), s2 * (.5 + rand() * .5), s2 * (1 + rand()))); rock.setMatrixAt(nr++, _m4);
@@ -2150,6 +2181,7 @@ function sfx(type) {
   else if (type === 'beat') { osc(55, 'sine', .16, .35, 40); setTimeout(() => sfx('beat2'), 180); }
   else if (type === 'beat2') osc(50, 'sine', .14, .25, 38);
   else if (type === 'door') noise(.5, .12, 500);
+  else if (type === 'rumble') { noise(.3, .07, 160); osc(48, 'sine', .25, .08, 40); }
   else if (type === 'teke') { noise(.04, .22, 2600); setTimeout(() => noise(.04, .18, 2200), 90); }
   else if (type === 'popo') { osc(150, 'sine', .28, .22, 130); setTimeout(() => sfx('popo2'), 420); }
   else if (type === 'popo2') osc(146, 'sine', .3, .2, 125);
@@ -2225,6 +2257,7 @@ const KATANAS = [
   { id: 'schatten', name: 'Schatten-Katana', price: 2800, dmg: 55, blade: '#3a2060', glow: '#9a5cff', hilt: '#0d0a14', tsuba: '#4a2a7a', fx: 'steal', desc: 'Stiehlt Leben bei jedem Treffer.' },
   { id: 'drache', name: 'Drachen-Katana', price: 4000, dmg: 70, blade: '#ff4a2a', glow: '#ff3010', hilt: '#3a0a06', tsuba: '#ffb020', fx: 'wave', desc: 'Schleudert eine Feuerklinge weit nach vorne.' },
   { id: 'kaiser', name: 'Kaiser-Katana', price: 6000, dmg: 85, blade: '#ffe9a0', glow: '#ffd23f', hilt: '#1a1408', tsuba: '#ffc61a', fx: 'wave', desc: 'Das goldene Schwert des Kaisers. Schneidet durch alles.' },
+  { id: 'yokai', hidden: true, name: 'Yōkai-Klinge', price: 9999, dmg: 80, blade: '#d8f0ff', glow: '#b07cff', hilt: '#120a1c', tsuba: '#e8e8f0', fx: 'steal', desc: 'Belohnung für alle 9 japanischen Mythen. Geisterhaft leuchtend, stiehlt Leben bei jedem Treffer.' },
   { id: 'yari', type: 'spear', name: 'Samurai-Speer (Yari)', price: 2500, dmg: 46, blade: '#e3e8ec', glow: null, hilt: '#e0a020', tsuba: '#d8dde2', desc: 'Langer Speer mit großer Reichweite: Wirbel, Hiebe und Stoß. SPEZIAL: Blitz-Speerwurf!' },
   { id: 'donnerspeer', type: 'spear', name: 'Donner-Speer', price: 5500, dmg: 66, blade: '#fff7a8', glow: '#fff36b', hilt: '#2b2b40', tsuba: '#e0c040', fx: 'chain', desc: 'Speer voller Blitze. SPEZIAL: Blitz-Speerwurf mit Kettenblitz.' },
   { id: 'nito', type: 'dual', name: 'Doppel-Katana (Nitōryū)', price: 3500, dmg: 38, blade: '#d9dde2', glow: null, hilt: '#1b1b22', tsuba: '#6b6b70', desc: 'Zwei Katanas – eins in jeder Hand. Schnelle Doppel-Kombos. SPEZIAL: Klingensturm!' },
@@ -2292,7 +2325,7 @@ const enemies = [], projectiles = [], effects = [], clones = [];
 let selChar = 0;
 
 function loadSave() { try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); return s && s.v === 1 ? s : null; } catch (e) { return null; } }
-function snapshot() { return { v: 1, yokai: S.yokai, okikuHair: S.okikuHair, twSetup: S.twSetup, towers: S.towers, skins: S.skins, look: S.look, style: S.style, sxp: S.sxp, xp: S.xp, vehicles: S.vehicles, tune: S.tune, clock: G.clock, katanas: S.katanas, katana: S.katana, yen: S.yen, powers: S.powers, equip: S.equip, lvl: S.lvl, planes: S.planes, owned: S.owned, destroyed: S.destroyed, char: S.char, sel: S.sel, kills: S.kills, pos: HT && hotel ? [hotel.out.x, hotel.out.y, hotel.out.z] : YK.kis ? [YK.kis.back.x, YK.kis.back.y, YK.kis.back.z] : [P.pos.x, P.pos.y, P.pos.z], hp: P.hp, bossWon: !!S.bossWon, hotelWon: !!S.hotelWon, found: S.found || 0, veh: vehSnap(), saved: Date.now() }; }
+function snapshot() { return { v: 1, islChest: S.islChest || {}, islFound: S.islFound || [], yokaiPrize: !!S.yokaiPrize, yokai: S.yokai, okikuHair: S.okikuHair, twSetup: S.twSetup, towers: S.towers, skins: S.skins, look: S.look, style: S.style, sxp: S.sxp, xp: S.xp, vehicles: S.vehicles, tune: S.tune, clock: G.clock, katanas: S.katanas, katana: S.katana, yen: S.yen, powers: S.powers, equip: S.equip, lvl: S.lvl, planes: S.planes, owned: S.owned, destroyed: S.destroyed, char: S.char, sel: S.sel, kills: S.kills, pos: HT && hotel ? [hotel.out.x, hotel.out.y, hotel.out.z] : YK.kis ? [YK.kis.back.x, YK.kis.back.y, YK.kis.back.z] : [P.pos.x, P.pos.y, P.pos.z], hp: P.hp, bossWon: !!S.bossWon, hotelWon: !!S.hotelWon, found: S.found || 0, veh: vehSnap(), saved: Date.now() }; }
 // Fahrzeug, in dem man sitzt, mitspeichern (damit es nach einem Update / Weiterspielen noch da ist)
 function vehSnap() {
   const v = P.veh; if (!v || BM) return null;
@@ -3265,7 +3298,7 @@ function findInteract() {
   const consider = (pos, r, label, act) => { const d = Math.hypot(pos.x - P.pos.x, pos.z - P.pos.z); if (d < r && d < bd) { bd = d; best = { label, act }; } };
   if (!P.veh) {
     findInteractAll(consider); hotelInteract(consider); if (HT) return best;
-    toiletInteract(consider); okikuInteract(consider); if (YK.zone) return best;
+    toiletInteract(consider); okikuInteract(consider); islandInteract(consider); if (YK.zone) return best;
     for (const t of temples) if (t.kind === 'owned') consider(_v4h.set(t.front.x + Math.cos(t.yaw) * 7, t.front.y, t.front.z - Math.sin(t.yaw) * 7).clone(), 4, '🏠 Haus-Menü (Antrag für Custom-Haus)', () => openPhone('house'));
     for (const t of temples) consider(t.front, 9, (t.kind === 'owned' ? 'Dein Tempel – Shop öffnen' : 'Tempel-Shop öffnen'), () => openShop(t));
     for (const p of plots) if (!p.owned) consider(p, 13, 'Grundstück kaufen (¥' + p.price + ')', () => buyPlot(p));
@@ -3876,13 +3909,20 @@ const YOKAI = {
   hanako: { name: 'Toire no Hanako-san', icon: '🚪', where: 'Öffentliche Toiletten (WC), Kabine 3', info: 'Klopf dreimal an die dritte Kabine und frag nach Hanako…', tip: 'Bleib höflich – aber geh lieber nicht mit ihr spielen.' },
   teketeke: { name: 'Teketeke', icon: '🦀', where: 'Nachts auf Straßen', info: 'Du hörst „teke… teke… teke…“ hinter dir. Es kriecht auf den Armen – und ist schnell.', tip: 'Renn oder fahr weg und halte 25 Sekunden durch.' },
   hachi: { name: 'Hachishakusama', icon: '👒', where: 'Tagsüber auf dem Land', info: 'Eine riesige Frau (2,40 m) mit weißem Hut. Man hört nur: „Po… po… po…“', tip: 'Lauf zu einem Tempel – dort kann sie dir nichts tun.' },
-  kisaragi: { name: 'Kisaragi-Bahnhof', icon: '🚉', where: 'Nachts – plötzlich wirst du müde…', info: 'Ein Bahnhof, den es gar nicht gibt. Die Gleise führen in einen dunklen Tunnel.', tip: 'Folge den Gleisen bis zum Tunnel und geh hindurch.' },
+  kisaragi: { name: 'Kisaragi-Bahnhof', icon: '🚉', where: 'Nachts – plötzlich wirst du müde…', info: 'Du wachst in einem leeren Zug auf. Er hält an einem Bahnhof, den es auf keinem Fahrplan gibt. Die Gleise führen in einen dunklen Tunnel.', tip: 'Folge den Gleisen bis zum Tunnel und geh hindurch.' },
   redroom: { name: 'Der Rote Raum', icon: '🟥', where: 'Nachts – ein Fenster öffnet sich einfach so', info: 'Ein Pop-up fragt: „Magst du den roten Raum?“ Das ✕ läuft weg…', tip: 'Nicht anklicken! Einfach warten, bis es von selbst verschwindet.' },
   okiku: { name: 'Okiku-Puppe', icon: '🎎', where: 'In einem Tempel bei Sapporo (Hokkaidō)', info: 'Eine alte Puppe, deren Haare immer weiter wachsen. Manchmal ist sie nicht mehr dort, wo sie sein sollte…', tip: 'Folgt sie dir, heb sie auf und bring sie zurück in ihren Tempel.' },
 };
 const YK = { next: 150, cur: null, zone: null, freeze: false, carry: false, toilets: [], okiku: null, kis: null };
 const ykNight = () => { const h = G.clock % 24; return h < 5 || h >= 20; };
-function ykBook(id, won) { const b = S.yokai || (S.yokai = {}), e = b[id] || (b[id] = { seen: 0, won: 0 }); if (won) e.won++; else e.seen++; return e; }
+function ykBook(id, won) { const b = S.yokai || (S.yokai = {}), e = b[id] || (b[id] = { seen: 0, won: 0 }); if (won) e.won++; else e.seen++; ykPrize(); return e; }
+function ykPrize() { // alle 9 Mythen gefunden → Yōkai-Klinge
+  const b = S.yokai || {}; if (S.yokaiPrize || !Object.keys(YOKAI).every(k => b[k])) return;
+  S.yokaiPrize = true; if (!S.katanas.includes('yokai')) S.katanas.push('yokai'); S.yen += 6666; addXp(1500);
+  const d = document.createElement('div'); d.className = 'medalpop ykprize'; d.innerHTML = `<div class="medal">🗡️</div><b>Alle 9 Mythen gefunden!</b><span>Du bekommst die <b>Yōkai-Klinge</b> + ¥6.666</span>`;
+  document.body.appendChild(d); sfx('buy'); setTimeout(() => d.remove(), 4200);
+  msg('🗡️ Die Yōkai-Klinge gehört dir! Ausrüsten im Tempel-Shop unter Katanas.', true); save();
+}
 function ykMesh(cfg, sc = 1) { const h = buildHumanoid(Object.assign({ shoe: '#111', acc1: '#222', shirt: '#eee', extras: [], eye: '#111' }, cfg), { noShadow: true }); h.root.scale.setScalar(sc); scene.add(h.root); return h; }
 function ykFace(o, x, z) { return Math.atan2(x - o.x, z - o.z); }
 function ykRemove() { const c = YK.cur; if (!c) return; for (const m of c.meshes || []) scene.remove(m); YK.cur = null; YK.freeze = false; $('frost').style.opacity = 0; }
@@ -4113,9 +4153,11 @@ function buildKisaragi() {
   b.box('#f2f0ea', 0, 2.6, -1.2, 5.6, 1.4, .12).box('#1a1a1a', 0, 2.6, -1.25, 5.3, 1.1, .05).box('#3a3632', -2.2, 1, -1.2, .12, 2.6, .12).box('#3a3632', 2.2, 1, -1.2, .12, 2.6, .12);
   b.box('#3a3632', 15, .6, 1.5, 2.2, .1, .6).box('#3a3632', -15, .6, 1.5, 2.2, .1, .6); // Bänke
   // Gleise Richtung Tunnel (+x)
-  b.box('#2a2622', 70, -1.3, -6.2, 190, .4, 5.2);
-  for (const s of [-.75, .75]) b.box('#8a8a90', 70, -1, -6.2 + s, 190, .14, .1);
-  for (let i = 0; i < 95; i++) b.box('#3a2a1e', -22 + i * 2, -1.08, -6.2, .3, .1, 2.4);
+  b.box('#2a2622', -15, -1.3, -6.2, 370, .4, 5.2);
+  for (const s of [-.75, .75]) b.box('#8a8a90', -15, -1, -6.2 + s, 370, .14, .1);
+  for (let i = 0; i < 184; i++) b.box('#3a2a1e', -200 + i * 2, -1.08, -6.2, .3, .1, 2.4);
+  b.box('#f2f0ea', -8, 2.2, -1.25, 3.4, 1.9, .1).box('#3a3632', -8, .6, -1.25, .1, 1.3, .1); // Fahrplan
+  for (let i = 0; i < 6; i++) b.box(i === 3 ? '#c02020' : '#6a6a6a', -8, 2.85 - i * .26, -1.31, 2.8, .07, .02);
   // Tunnel am Ende
   b.box('#2a2a2e', 166, 3, -6.2, 4, 10, 14).box('#050505', 164, 1.8, -6.2, .2, 5.6, 5);
   for (let i = 0; i < 9; i++) { const lx = 20 + i * 16; b.cyl('#2a2a2a', lx, 1, -9.4, .07, 4); }
@@ -4127,6 +4169,8 @@ function buildKisaragi() {
   const exitL = new T.Mesh(new T.CircleGeometry(2, 24), new T.MeshBasicMaterial({ color: 0xfff6d8, side: T.DoubleSide })); exitL.position.set(K.x + 163.85, K.y + 1.4, K.z - 6.2); exitL.rotation.y = Math.PI / 2; scene.add(exitL);
   addCollider({ x: K.x, z: K.z, hw: 23, hd: 3.5, top: K.y, bot: K.y - 2 });
   addCollider({ x: K.x + 70, z: K.z - 6.2, hw: 95, hd: 2.6, top: K.y - 1.05, bot: K.y - 3 });
+  const tt = makeLabel('Fahrplan: ——  ——  ——  ??:??  ——', 1, { color: '#222', bg: 'rgba(242,240,234,.95)', stroke: null }); tt.scale.multiplyScalar(.5); tt.position.set(K.x - 8, K.y + 3.35, K.z - 1.4); scene.add(tt);
+  YK.train = buildGhostTrain();
   addCollider({ x: K.x, z: K.z + 3.7, hw: 23, hd: .2, top: K.y + 4, bot: K.y - 2 });
   addCollider({ x: K.x + 70, z: K.z - 9.1, hw: 95, hd: .2, top: K.y + 4, bot: K.y - 3 });
   addCollider({ x: K.x - 23.2, z: K.z - 2, hw: .2, hd: 7.5, top: K.y + 4, bot: K.y - 3 });
@@ -4134,21 +4178,83 @@ function buildKisaragi() {
   const st = ykMesh({ f: 0, skin: '#cfc4ba', hair: 'swept', hairC: '#222', outfit: 'suit', top: '#1a2030', bottom: '#1a2030', acc1: '#a02020' });
   st.root.position.set(K.x + 20, K.y, K.z + 1.5); st.root.rotation.y = -Math.PI / 2; animH(st, .016, { speed: 0 }); YK.kisMan = st;
 }
+// Der Geisterzug: ein alter Nahverkehrszug, innen beleuchtet
+function buildGhostTrain() {
+  const g = new T.Group(), b = new PB(), L = 18, Wd = 3.6, wz = Wd / 2, doorsX = [-4.5, 4.5];
+  b.box('#4a4038', 0, -.05, 0, L, .1, Wd).box('#1e1c1a', 0, -.55, 0, L - 1, .9, Wd - .4).box('#8a8a8a', 0, 2.66, 0, L, .12, Wd).box('#6a6a6a', 0, 2.8, 0, L - 2, .2, Wd - 1);
+  for (const sx of [-1, 1]) for (const wx of [-6.5, -5.3, 5.3, 6.5]) b.cyl('#2a2a2a', wx, -.65, sx * 1.2, .4, .2, Math.PI / 2);
+  for (const ez of [-1, 1]) b.box('#d8d0b0', ez * L / 2, 1.3, 0, .1, 2.6, Wd).box('#2f5a3a', ez * (L / 2 + .02), .75, 0, .06, .3, Wd).box('#fff2b0', ez * (L / 2 + .06), .55, 1.2, .05, .25, .4).box('#fff2b0', ez * (L / 2 + .06), .55, -1.2, .05, .25, .4);
+  const seg = (z, x0, x1) => { const w = x1 - x0, cx = (x0 + x1) / 2; b.box('#d8d0b0', cx, .5, z, w, 1, .08).box('#2f5a3a', cx, .85, z * 1.01, w, .22, .06).box('#d8d0b0', cx, 2.37, z, w, .48, .08); for (let x = x0; x <= x1 + .01; x += 2.2) b.box('#c8c0a0', Math.min(x, x1 - .15), 1.55, z, .3, 1.15, .08); };
+  seg(-wz, -L / 2, L / 2); seg(wz, -L / 2, -5.2); seg(wz, -3.8, 3.8); seg(wz, 5.2, L / 2);
+  b.box('#7a2a2a', 0, .45, -1.5, 16, .12, .55).box('#7a2a2a', 0, .8, -1.72, 16, .6, .1);
+  for (const [x0, x1] of [[-8.6, -5.4], [-3.6, 3.6], [5.4, 8.6]]) b.box('#7a2a2a', (x0 + x1) / 2, .45, 1.5, x1 - x0, .12, .55).box('#7a2a2a', (x0 + x1) / 2, .8, 1.72, x1 - x0, .6, .1);
+  for (let x = -7.5; x <= 7.5; x += 1.5) for (const z of [-.7, .7]) b.box('#cfcfcf', x, 2.1, z, .03, .5, .03).box('#e8e8e8', x, 1.82, z, .16, .16, .03);
+  b.box('#bcbcbc', 0, 2.25, -.7, L - 1, .04, .04).box('#bcbcbc', 0, 2.25, .7, L - 1, .04, .04);
+  const body = b.mesh(); g.add(body);
+  const glass = new T.Mesh(new T.BoxGeometry(L - .2, 1.15, Wd - .04), new T.MeshStandardMaterial({ color: '#101820', transparent: true, opacity: .35, roughness: .05, side: T.DoubleSide, depthWrite: false })); glass.position.y = 1.55; g.add(glass);
+  const lm = new T.MeshBasicMaterial({ color: 0xfff4d6, toneMapped: false }); const lamps = [];
+  for (let x = -6; x <= 6; x += 4) { const l = new T.Mesh(new T.BoxGeometry(2.2, .05, .3), lm); l.position.set(x, 2.58, 0); g.add(l); lamps.push(l); }
+  const light = new T.PointLight(0xfff0cc, 1.4, 16, 1.6); light.position.set(0, 2.3, 0); g.add(light);
+  const dm = new T.MeshStandardMaterial({ color: '#d8d0b0', roughness: .6 }), doors = [];
+  for (const dx of doorsX) for (const sd of [-1, 1]) { const d = new T.Mesh(new T.BoxGeometry(.72, 2.1, .06), dm); d.position.set(dx + sd * .35, 1.05, wz); g.add(d); const w = new T.Mesh(new T.BoxGeometry(.4, .7, .07), new T.MeshStandardMaterial({ color: '#101820' })); w.position.set(0, .35, 0); d.add(w); doors.push({ m: d, x0: dx + sd * .35, sd }); }
+  g.visible = false; scene.add(g);
+  return { g, doors, light, lamps, x: 0, open: 0, st: 'off', cols: [] };
+}
+function trainCols(on) {
+  const tr = YK.train, K = KIS, cz = K.z - 6.2;
+  for (const c of tr.cols) removeCollider(c); tr.cols = [];
+  if (!on) return;
+  const add = c => { addCollider(c); tr.cols.push(c); };
+  add({ x: K.x, z: cz + .45, hw: 9, hd: 2.25, top: K.y + .05, bot: K.y - 1 }); // Boden + Brücke zum Bahnsteig
+  add({ x: K.x, z: cz - 1.8, hw: 9, hd: .1, top: K.y + 2.7, bot: K.y });
+  for (const ex of [-9, 9]) add({ x: K.x + ex, z: cz, hw: .1, hd: 1.8, top: K.y + 2.7, bot: K.y });
+  for (const [x0, x1] of [[-9, -5.2], [-3.8, 3.8], [5.2, 9]]) add({ x: K.x + (x0 + x1) / 2, z: cz + 1.8, hw: (x1 - x0) / 2, hd: .1, top: K.y + 2.7, bot: K.y });
+}
+function trainPlace() { const tr = YK.train; tr.g.position.set(KIS.x + tr.x, KIS.y + .05, KIS.z - 6.2); for (const d of tr.doors) d.m.position.x = d.x0 + d.sd * tr.open * .68; }
 function kisEnter() {
   if (YK.zone) return false; if (!YK.kisMan) buildKisaragi();
   if (P.veh) exitVehicle();
   YK.zone = 'kis'; YK.kis = { back: P.pos.clone(), mode: C.mode, t: 0, drum: 3 }; ykBook('kisaragi');
   const f = $('ykfade'); f.classList.add('on'); msg('😴 Du wirst plötzlich ganz müde…', true);
-  setTimeout(() => { P.pos.set(KIS.x - 12, KIS.y + .1, KIS.z); P.vel.set(0, 0, 0); C.yaw = -Math.PI / 2; P.face = Math.PI / 2; P.fly = false; f.classList.remove('on'); msg('🚉 „Kisaragi“? Diesen Bahnhof gibt es doch gar nicht… Folge den Gleisen zum Tunnel!', true); }, 1400);
+  setTimeout(() => {
+    const tr = YK.train; tr.x = -170; tr.open = 0; tr.st = 'ride'; tr.g.visible = true; trainPlace(); trainCols(false);
+    YK.kis.ride = { t: 0, snd: 0 }; YK.freeze = true; C.mode = 'fps'; C.yaw = Math.PI; C.pitch = 0; P.face = 0; P.fly = false;
+    f.classList.remove('on'); $('kisdisp').classList.remove('hide'); $('kisdisp').textContent = 'Nächster Halt: ……';
+    msg('🚃 Du wachst in einem leeren Zug auf. Draußen ist alles dunkel…', true);
+  }, 1400);
   return true;
 }
 function kisLeave(won) {
   const k = YK.kis; if (!k) return; const f = $('ykfade'); f.classList.add('on');
-  setTimeout(() => { YK.zone = null; YK.kis = null; P.pos.copy(k.back); P.pos.y = groundAt(P.pos.x, P.pos.z) + .3; P.vel.set(0, 0, 0); f.classList.remove('on'); if (won) ykWin('kisaragi', 'Du bist aus dem Tunnel gekommen – zurück in Japan!'); }, 1300);
+  setTimeout(() => { YK.zone = null; YK.kis = null; YK.freeze = false; C.mode = k.mode || C.mode; $('kisdisp').classList.add('hide'); if (YK.train) { YK.train.g.visible = false; YK.train.st = 'off'; trainCols(false); } P.pos.copy(k.back); P.pos.y = groundAt(P.pos.x, P.pos.z) + .3; P.vel.set(0, 0, 0); f.classList.remove('on'); if (won) ykWin('kisaragi', 'Du bist aus dem Tunnel gekommen – zurück in Japan!'); }, 1300);
 }
 function kisTick(dt) {
   const k = YK.kis; if (YK.zone !== 'kis' || !k) return;
   if (P.veh) exitVehicle(); P.fly = false; k.t += dt;
+  const tr = YK.train, R = k.ride;
+  if (R) { // Fahrt im Geisterzug
+    R.t += dt; const D = 12, e = Math.min(1, R.t / D);
+    tr.x = -170 * (1 - e) * (1 - e); trainPlace();
+    P.pos.set(KIS.x + tr.x + .75, KIS.y + .1, KIS.z - 6.2 - .3); P.vel.set(0, 0, 0);
+    tr.light.intensity = Math.random() < .04 ? .2 : 1.4; for (const l of tr.lamps) l.visible = tr.light.intensity > .5;
+    $('kisdisp').textContent = R.t < 4 ? 'Nächster Halt: ……' : R.t < 8 ? 'Nächster Halt: ??? (nicht im Fahrplan)' : 'Nächster Halt: きさらぎ · Kisaragi';
+    if ((R.snd -= dt) <= 0 && e < 1) { R.snd = .35 + e * .6; sfx('rumble'); C.shake = Math.max(C.shake, .05 * (1 - e)); }
+    if (e >= 1) {
+      tr.open = Math.min(1, tr.open + dt * 1.2); trainPlace();
+      if (!R.chime) { R.chime = true; sfx('ding'); trainCols(true); }
+      if (tr.open >= 1) { k.ride = null; YK.freeze = false; tr.st = 'wait'; tr.wt = 0; $('kisdisp').textContent = 'Kisaragi · きさらぎ'; msg('🚉 „Kisaragi“… Diesen Bahnhof gibt es in keinem Fahrplan! Steig aus und folge den Gleisen zum Tunnel.', true); }
+    }
+    return;
+  }
+  if (tr && tr.st === 'wait') { // abfahren, sobald man ausgestiegen ist
+    const out = P.pos.z > KIS.z - 3.9; tr.wt = out ? tr.wt + dt : 0;
+    if (!out && k.t > 40 && !k.hint) { k.hint = true; msg('Der Zug fährt nicht weiter… steig aus!'); }
+    if (tr.wt > 2.5) { tr.st = 'go'; tr.v = 0; sfx('door'); }
+  } else if (tr && tr.st === 'go') {
+    if (tr.open > 0) { tr.open = Math.max(0, tr.open - dt * 1.3); if (!tr.open) trainCols(false); }
+    else { tr.v = Math.min(14, tr.v + dt * 2); tr.x += tr.v * dt; if ((tr.snd = (tr.snd || 0) - dt) <= 0) { tr.snd = .4; sfx('rumble'); } if (tr.x > 175) { tr.g.visible = false; tr.st = 'off'; $('kisdisp').classList.add('hide'); } }
+    trainPlace(); tr.light.intensity = Math.random() < .05 ? .2 : 1.4;
+  }
   if (P.pos.y < KIS.y - 6) { P.pos.set(KIS.x - 12, KIS.y + .1, KIS.z); P.vel.set(0, 0, 0); }
   if (P.pos.x > KIS.x + 163 && !k.out) { k.out = true; kisLeave(true); }
   if ((k.drum -= dt) <= 0) { k.drum = 5 + Math.random() * 6; sfx('taiko'); setTimeout(() => sfx('taiko'), 400); }
@@ -4206,9 +4312,107 @@ function buildYokai() { buildToilets(); buildOkiku(); }
 function renderYokaiBook() {
   const b = S.yokai || {}, n = Object.keys(YOKAI).filter(k => b[k]).length;
   return phoneHead('👻 Yōkai-Buch') + `<p class="pnote">Japanische Mythen tauchen manchmal auf – meistens nachts. Gefunden: <b>${n}/${Object.keys(YOKAI).length}</b></p>` +
+    `<div class="scard"><div class="t">🗡️ Belohnung: Yōkai-Klinge</div><p>${S.yokaiPrize ? '✅ Du hast sie! Geisterhaft leuchtendes Katana, stiehlt Leben. Ausrüsten im Tempel-Shop unter Katanas.' : 'Finde alle 9 Mythen und du bekommst ein geheimes Katana + ¥6.666.'}</p></div>` +
     Object.entries(YOKAI).map(([k, y]) => { const e = b[k]; return `<div class="scard"><div class="t">${e ? y.icon : '❔'} ${e ? y.name : '???'}</div><p><b>Wo:</b> ${y.where}</p>${e ? `<p>${y.info}</p><p>💡 ${y.tip}</p><p class="pnote">Begegnet: ${e.seen}× · Überlebt: ${e.won}×</p>` : '<p class="pnote">Noch nicht begegnet…</p>'}${G.user && G.user.admin ? `<button class="opt" data-ykgo="${k}">👻 Jetzt erscheinen lassen (Admin)</button>` : ''}</div>`; }).join('');
 }
 function wireYokaiBook(root) { root.querySelectorAll('[data-ykgo]').forEach(x => x.onclick = () => { closeUI(); if (YK.cur) ykRemove(); setTimeout(() => { if (!ykStart(x.dataset.ykgo, true)) msg('Hier geht das gerade nicht – versuch es woanders.'); }, 300); }); }
+
+/* ---------- Kleine Inseln rund um Japan ---------- */
+function iSpot(is, ang, frac) { const x = is.x + Math.sin(ang) * is.r * frac, z = is.z + Math.cos(ang) * is.r * frac; return { x, z, h: heightAt(x, z) }; }
+function palm(b, x, h, z, s = 1, lean = 0) {
+  const c = Math.cos(lean), sn = Math.sin(lean);
+  for (let k = 0; k < 5; k++) b.cyl('#8a6a42', x + c * k * .16 * s, h + (k * 1.1 + .55) * s, z + sn * k * .16 * s, .2 * s, 1.15 * s, 0, 0, 0);
+  const tx = x + c * .8 * s, ty = h + 5.7 * s, tz = z + sn * .8 * s;
+  b.sph('#6a4a2a', tx, ty - .2 * s, tz, .45 * s);
+  for (let a = 0; a < 7; a++) { const an = a / 7 * TAU; b.box(a % 2 ? '#3f8f3a' : '#4fa040', tx + Math.cos(an) * 1.3 * s, ty - .35 * s, tz + Math.sin(an) * 1.3 * s, 2.8 * s, .08, .7 * s, -an, 0, -.35); }
+}
+function chestAt(b, x, h, z, yaw) {
+  b.box('#6a3a1a', x, h + .35, z, 1.4, .7, .9, yaw).box('#8a5a2a', x, h + .8, z, 1.45, .25, .95, yaw).box('#e0b030', x, h + .55, z, 1.46, .08, .1, yaw).box('#e0b030', x, h + .55, z, .2, .3, .96, yaw);
+  for (let i = 0; i < 6; i++) b.cyl('#f5c24c', x + Math.cos(i) * 1.1, h + .05, z + Math.sin(i) * 1.1, .18, .06);
+}
+const islChests = [];
+function buildIslands() {
+  for (const is of ISLANDS) {
+    const b = new PB(), R = mulberry(strHash(is.id)), cols = [];
+    const col = (x, z, hw, hd, top) => cols.push({ x, z, hw, hd, top });
+    const ring = (n, f0, f1, fn) => { for (let i = 0; i < n; i++) { const p = iSpot(is, R() * TAU, f0 + R() * (f1 - f0)); if (p.h > 1.6) fn(p, i); } };
+    let ch = iSpot(is, 1.1, .25), lab = iSpot(is, 0, 0);
+    if (is.type === 'pirate') {
+      ring(16, .25, .8, p => palm(b, p.x, p.h - .2, p.z, .9 + R() * .4, R() * TAU));
+      const w = iSpot(is, 2.3, .78), wy = 2.3 + .5; // Schiffswrack am Strand
+      b.box('#4a2e18', w.x, w.h + .6, w.z, 12, 2.4, 3.6, wy, 0, .22).box('#5a3a20', w.x, w.h + 1.9, w.z, 11, .2, 3.2, wy, 0, .22).cyl('#4a2e18', w.x + 1, w.h + 3.6, w.z, .22, 4.5, .3, 0, .4);
+      b.box('#d8ccb0', w.x + 1.6, w.h + 4.4, w.z + .3, .1, 2.2, 2.6, wy, .2, .3); col(w.x, w.z, 5, 5, w.h + 2.4);
+      const k = iSpot(is, 4.1, .42); // Totenkopf-Felsen
+      b.sph('#8a8680', k.x, k.h + 3.4, k.z, 4.6, 4.2, 4.2).sph('#151515', k.x + 1.6, k.h + 4.2, k.z + 3.6, 1.1, 1.2, .8).sph('#151515', k.x - 1.6, k.h + 4.2, k.z + 3.6, 1.1, 1.2, .8).sph('#151515', k.x, k.h + 2.8, k.z + 4, .5, .7, .5);
+      for (let i = -2; i <= 2; i++) b.box('#d8d4cc', k.x + i * .75, k.h + 1.5, k.z + 3.9, .55, .8, .4);
+      col(k.x, k.z, 4.2, 4.2, k.h + 7);
+      const hu = iSpot(is, 5.4, .3); // Hütte + Flagge
+      b.box('#7a5a32', hu.x, hu.h + 1.4, hu.z, 5, 2.8, 4).pyr('#c8a860', hu.x, hu.h + 2.8, hu.z, 6.2, 2, 5.2).box('#2a1a0e', hu.x, hu.h + 1, hu.z + 2.02, 1.2, 2, .08);
+      b.cyl('#5a4028', hu.x + 4, hu.h + 4, hu.z, .12, 8).box('#111111', hu.x + 5.3, hu.h + 7.2, hu.z, 2.6, 1.6, .05).sph('#f0f0f0', hu.x + 5.3, hu.h + 7.35, hu.z + .04, .42, .38, .05);
+      for (const s of [-1, 1]) b.box('#f0f0f0', hu.x + 5.3, hu.h + 6.75, hu.z + .04, 1.2, .1, .05, 0, 0, s * .6);
+      col(hu.x, hu.z, 2.6, 2.1, hu.h + 2.9);
+      for (let i = 0; i < 3; i++) { const c = iSpot(is, 5.9 + i * .25, .6); b.cyl('#1a1a1a', c.x, c.h + .7, c.z, .28, 2.2, Math.PI / 2, 5.9 + i * .25).cyl('#5a3a20', c.x + .5, c.h + .35, c.z, .38, .15, 0, 0, Math.PI / 2).cyl('#5a3a20', c.x - .5, c.h + .35, c.z, .38, .15, 0, 0, Math.PI / 2); }
+      const pr = iSpot(is, .6, .8); for (let i = 0; i < 9; i++) { const px = pr.x + Math.sin(.6) * i * 2, pz = pr.z + Math.cos(.6) * i * 2; b.box('#8a6a42', px, 1.6, pz, 2.6, .18, 1.9, .6).cyl('#5a4028', px + 1, .2, pz, .15, 3.2); }
+      ch = iSpot(is, 3.2, .2);
+    } else if (is.type === 'snow') {
+      ring(22, .2, .82, p => { const s = .8 + R() * .5; b.cyl('#4a3626', p.x, p.h + 1, p.z, .2 * s, 2 * s).add(GEO.cone, '#2c4a32', p.x, p.h + 3.6 * s, p.z, 1.8 * s, 3.4 * s, 1.8 * s).add(GEO.cone, '#f4f8fc', p.x, p.h + 4.4 * s, p.z, 1.4 * s, 2.2 * s, 1.4 * s).add(GEO.cone, '#f4f8fc', p.x, p.h + 5.7 * s, p.z, .8 * s, 1.5 * s, .8 * s); });
+      const ig = iSpot(is, 2, .3); b.sph('#eef4fa', ig.x, ig.h, ig.z, 3.2, 2.6, 3.2).cyl('#e4eef8', ig.x, ig.h + .8, ig.z + 3, 1, 1.6, Math.PI / 2).sph('#1a2430', ig.x, ig.h + .7, ig.z + 3.85, .7, .8, .2); col(ig.x, ig.z, 2.8, 2.8, ig.h + 2.4);
+      const sm = iSpot(is, 3.6, .35); b.sph('#f8fbff', sm.x, sm.h + .8, sm.z, 1.1).sph('#f8fbff', sm.x, sm.h + 2.2, sm.z, .8).sph('#f8fbff', sm.x, sm.h + 3.25, sm.z, .55).add(GEO.cone, '#ff7a1a', sm.x, sm.h + 3.25, sm.z + .7, .1, .5, .1, Math.PI / 2).sph('#111', sm.x + .18, sm.h + 3.4, sm.z + .48, .07).sph('#111', sm.x - .18, sm.h + 3.4, sm.z + .48, .07).box('#c62f2f', sm.x, sm.h + 2.85, sm.z, 1.2, .18, 1.2);
+      const po = iSpot(is, 5, .35); b.cyl('#a8d8f0', po.x, po.h + .05, po.z, 7, .1).cyl('#1a3a5a', po.x + 2, po.h + .07, po.z - 1, .6, .1);
+      ring(10, .2, .7, p => b.add(GEO.cone, '#9fe0ff', p.x, p.h + .9, p.z, .35, 1.8, .35, R() * .5 - .25, R() * 3, R() * .5 - .25));
+      ch = iSpot(is, 1.2, .18);
+    } else if (is.type === 'desert') {
+      ring(18, .2, .85, p => { const s = .8 + R() * .6; b.cyl('#3f7f3a', p.x, p.h + 1.6 * s, p.z, .32 * s, 3.2 * s).sph('#3f7f3a', p.x, p.h + 3.2 * s, p.z, .32 * s); for (const sd of [-1, 1]) if (R() < .7) b.cyl('#3f7f3a', p.x + sd * .6 * s, p.h + 1.6 * s, p.z, .16 * s, .9 * s, 0, 0, Math.PI / 2).cyl('#3f7f3a', p.x + sd * .95 * s, p.h + 2.2 * s, p.z, .2 * s, 1.2 * s); });
+      const py = iSpot(is, 3.8, .35); b.pyr('#d8b870', py.x, py.h - .5, py.z, 26, 17, 26).box('#2a1a0e', py.x, py.h + 1.1, py.z + 12.6, 2, 2.4, .5); col(py.x, py.z, 10, 10, py.h + 10);
+      const oa = iSpot(is, .9, .35); b.cyl('#2a8ab8', oa.x, oa.h + .06, oa.z, 6, .12); for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; palm(b, oa.x + Math.sin(a) * 7.5, oa.h - .2, oa.z + Math.cos(a) * 7.5, 1, a + Math.PI); }
+      const ru = iSpot(is, 5.6, .5); for (let i = 0; i < 6; i++) { const hh = 2 + R() * 4; b.cyl('#c8a868', ru.x + (i % 3) * 3, ru.h + hh / 2, ru.z + (i / 3 | 0) * 4, .5, hh); } b.box('#c8a868', ru.x + 3, ru.h + 6.2, ru.z, 7.6, .7, 1.2);
+      const cm = iSpot(is, 2.4, .55); // Kamel
+      b.box('#c89860', cm.x, cm.h + 1.9, cm.z, .9, .9, 2.4).sph('#c89860', cm.x, cm.h + 2.6, cm.z, .6, .6, .7).box('#c89860', cm.x, cm.h + 2.6, cm.z + 1.35, .35, 1.4, .35, 0, -.4).box('#c89860', cm.x, cm.h + 3.25, cm.z + 1.75, .4, .4, .7);
+      for (const [lx, lz] of [[-.3, -.9], [.3, -.9], [-.3, .9], [.3, .9]]) b.box('#b08850', cm.x + lx, cm.h + .75, cm.z + lz, .2, 1.5, .2);
+      ch = iSpot(is, 1.0, .12);
+    } else if (is.type === 'volcano') {
+      ring(30, .3, .8, p => b.sph(R() < .5 ? '#2a2624' : '#3a3430', p.x, p.h + .3, p.z, .8 + R() * 1.6, .6 + R(), .8 + R() * 1.6, GEO.ico));
+      const top = iSpot(is, 0, 0);
+      const lava = new T.Mesh(new T.CircleGeometry(is.r * .24, 28), new T.MeshBasicMaterial({ color: 0xff5a10, toneMapped: false })); lava.rotation.x = -Math.PI / 2; lava.position.set(top.x, top.h + 1.2, top.z); scene.add(lava);
+      const gl = new T.PointLight(0xff6a20, 2.4, 60, 1.5); gl.position.set(top.x, top.h + 6, top.z); scene.add(gl); is.lava = lava; is.top = new T.Vector3(top.x, top.h + .8, top.z);
+      lab = iSpot(is, 2.6, .78); ch = iSpot(is, 2.6, .72);
+    } else if (is.type === 'sakura') {
+      ring(16, .15, .8, p => { const s = .9 + R() * .4; b.cyl('#5a3d33', p.x, p.h + 1.3 * s, p.z, .22 * s, 2.6 * s).sph('#f4b6cc', p.x, p.h + 3.8 * s, p.z, 2 * s, 1.6 * s, 2 * s, GEO.ico).sph('#f9cddb', p.x + .8 * s, p.h + 4.4 * s, p.z - .4 * s, 1.3 * s, 1.1 * s, 1.3 * s, GEO.ico); });
+      const sh = iSpot(is, 0, .05); b.box('#f2eee6', sh.x, sh.h + 1.5, sh.z, 5, 3, 4).pyr('#b02a20', sh.x, sh.h + 3, sh.z, 7, 2.4, 6).box('#c8a050', sh.x, sh.h + .25, sh.z + 3, 4, .5, 2); col(sh.x, sh.z, 2.6, 2.1, sh.h + 3);
+      const to = iSpot(is, 0, 1.12); for (const s of [-1, 1]) b.cyl('#d22c1c', to.x + s * 2.6, 3, to.z, .32, 8); b.box('#1a1a1a', to.x, 7.2, to.z, 7.8, .5, .7).box('#d22c1c', to.x, 6.2, to.z, 6.6, .35, .5);
+      for (let i = 0; i < 6; i++) { const p = iSpot(is, i * 1.05, .5); b.box('#9a9690', p.x, p.h + .5, p.z, .5, 1, .5).box('#b8b4ac', p.x, p.h + 1.15, p.z, .8, .35, .8).pyr('#8a8680', p.x, p.h + 1.35, p.z, 1, .5, 1); }
+      ch = iSpot(is, 3.1, .2);
+    }
+    chestAt(b, ch.x, ch.h, ch.z, 0); col(ch.x, ch.z, .75, .5, ch.h + 1);
+    islChests.push({ is, pos: new T.Vector3(ch.x, ch.h, ch.z) });
+    const m = b.mesh(); scene.add(m);
+    for (const c of cols) addCollider(c);
+    const lb = makeLabel(is.name, 3.4, { color: '#fff3c0' }); lb.position.set(lab.x, lab.h + (is.type === 'volcano' ? 8 : 14), lab.z); scene.add(lb);
+  }
+}
+const ISL_PRIZE = { pirate: 3000, snow: 1800, desert: 1800, volcano: 2200, sakura: 1500 };
+function islandInteract(consider) {
+  for (const c of islChests) {
+    if (Math.abs(c.pos.x - P.pos.x) > 8 || Math.abs(c.pos.z - P.pos.z) > 8) continue;
+    const last = (S.islChest || {})[c.is.id] || 0, wait = Math.ceil((last + 600000 - Date.now()) / 60000);
+    if (wait > 0) consider(c.pos, 3, `💰 Truhe ist leer – wieder voll in ${wait} min`, () => msg('Die Truhe ist noch leer. Komm später wieder!'));
+    else consider(c.pos, 3, '💰 Schatztruhe öffnen', () => {
+      (S.islChest || (S.islChest = {}))[c.is.id] = Date.now(); const y = ISL_PRIZE[c.is.type] || 1500;
+      S.yen += y; addXp(200); sfx('buy'); particles.emit(c.pos.clone().setY(c.pos.y + 1.2), 90, '#ffd23f', { speed: 8, size: 1.6, life: 1, up: 6 }); msg('💰 Schatz gefunden auf der ' + c.is.name.replace(/^\S+\s/, '') + ': +¥' + y.toLocaleString('de-DE'), true); save();
+    });
+  }
+}
+let islT = 0;
+function islandTick(dt) {
+  if ((islT -= dt) > 0) return; islT = .3;
+  const is = islandAt(P.pos.x, P.pos.z, 5);
+  if (is) { const f = S.islFound || (S.islFound = []); if (!f.includes(is.id)) { f.push(is.id); S.yen += 500; addXp(150); sfx('buy'); msg('🏝 Neue Insel entdeckt: ' + is.name + '! +¥500 – such die Schatztruhe!', true); save(); } }
+  for (const v of ISLANDS) if (v.top && Math.abs(v.x - P.pos.x) < 300 && Math.abs(v.z - P.pos.z) < 300) {
+    if (Math.random() < .6) particles.emit(_v.copy(v.top).setY(v.top.y + 3), 3, Math.random() < .5 ? '#555' : '#888', { speed: 2, size: 4, life: 3, up: 9 });
+    v.lava.material.color.setHSL(.04 + Math.random() * .02, 1, .5 + Math.random() * .08);
+    if (!P.veh && Math.hypot(P.pos.x - v.top.x, P.pos.z - v.top.z) < v.r * .22 && P.pos.y < v.top.y + 2) hurtPlayer(12);
+  }
+}
 
 /* ---------- Badminton-Hallen: gegen Bertholt (Bot) oder andere Spieler ---------- */
 const bmHalls = [];
@@ -4557,7 +4761,7 @@ function renderShop() {
   $('tabs').querySelectorAll('button').forEach(b => b.onclick = () => { shopTab = b.dataset.t; renderShop(); });
   let items;
   if (shopTab === 'katana') {
-    $('items').innerHTML = `<p style="grid-column:1/-1;margin:0;opacity:.85">Mit einem Katana schlägst du mit Klick / Angriff statt mit der Faust zu. <b>X</b> steckt es weg oder zieht es. Jedes Katana kann bis Stufe ${MAXLVL} verbessert werden.</p>` + KATANAS.map(k => {
+    $('items').innerHTML = `<p style="grid-column:1/-1;margin:0;opacity:.85">Mit einem Katana schlägst du mit Klick / Angriff statt mit der Faust zu. <b>X</b> steckt es weg oder zieht es. Jedes Katana kann bis Stufe ${MAXLVL} verbessert werden.</p>` + KATANAS.filter(k => !k.hidden || S.katanas.includes(k.id)).map(k => {
       const own = S.katanas.includes(k.id), lv = katLvl(k.id), eq = S.katana === k.id, cost = katUpCost(k.id);
       const info = own ? `<div class="p">Stufe ${lv}/${MAXLVL} · Schaden ${Math.round(katDmg(k.id))}</div>` : `<div class="p">¥ ${k.price} · Schaden ${k.dmg}</div>`;
       const btns = own ? `<div style="display:flex;gap:6px"><button data-keq="${k.id}" style="flex:1;font-size:13px;padding:8px 4px;background:${eq ? '#2f6d3a' : '#33293b'}">${eq ? '✓ In der Hand' : 'Ausrüsten'}</button>${lv < MAXLVL ? `<button data-kup="${k.id}" style="flex:1;font-size:13px;padding:8px 4px" ${S.yen < cost ? 'disabled' : ''}>Stufe ${lv + 1}: ¥${cost}</button>` : '<button disabled style="flex:1">Max</button>'}</div>`
@@ -5200,7 +5404,7 @@ const weather = { cur: 'klar', t: 200, mix: 1, flash: 0 };
 function setWeather(k) { weather.cur = k; weather.t = 180 + Math.random() * 200; msg('Wetter: ' + WEATHER[k].name); }
 const clockText = () => { const h = Math.floor(G.clock) % 24, m = Math.floor((G.clock % 1) * 60); return `${h < 6 || h >= 20 ? '🌙' : '☀'} ${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`; };
 function coldHere() { return P.pos.z < -820 || P.pos.y > 105; }
-function effWeather() { const w = weather.cur; if ((w === 'regen' || w === 'gewitter') && coldHere()) return 'schnee'; if (w === 'schnee' && !coldHere()) return 'regen'; return w; }
+function effWeather() { const w = weather.cur, isl = islandAt(P.pos.x, P.pos.z, 60); if (isl && isl.type === 'snow') return 'schnee'; if (isl && isl.type === 'desert') return 'klar'; if ((w === 'regen' || w === 'gewitter') && coldHere()) return 'schnee'; if (w === 'schnee' && !coldHere()) return 'regen'; return w; }
 const weatherName = () => WEATHER[effWeather()].name;
 const _cDay = new T.Color(0xcfe4f5), _cSet = new T.Color(0xf2a26e), _cNight = new T.Color(0x0a1224), _cGrey = new T.Color(0x8a939e), _cSnow = new T.Color(0xdfe6ee);
 const _zDay = new T.Color(.04, .19, .62), _zNight = new T.Color(.003, .006, .02), _zSet = new T.Color(.18, .16, .42), _tmpC = new T.Color();
@@ -5479,7 +5683,7 @@ function update(dt) {
       }
     }
     for (const sp of spinners) sp.mesh.rotation.y += sp.speed * dt;
-    updateEnemies(dt); updateBossState(dt); hotelTick(dt); updateFinds(dt); ykTick(dt); updateDuel(); updateProjectiles(dt); updateEffects(dt); updateClones(dt); updateNPCs(dt);
+    updateEnemies(dt); updateBossState(dt); hotelTick(dt); updateFinds(dt); ykTick(dt); islandTick(dt); updateDuel(); updateProjectiles(dt); updateEffects(dt); updateClones(dt); updateNPCs(dt);
     // Münzen
     let ci = 0; const spin = G.time * 3;
     for (const c of coins) {
@@ -5584,7 +5788,7 @@ function toMenu() {
 }
 function applySave(s) {
   Object.assign(S, { skins: (s.skins || []).concat(s.skins && s.skins.includes(s.char || 0) ? [] : [s.char || 0]), look: s.look || null, style: s.style || 'samurai', sxp: s.sxp || {}, xp: s.xp || 0, vehicles: s.vehicles || [], tune: s.tune || {}, katanas: s.katanas || [], katana: s.katana || null, equip: s.equip || (s.powers || []).slice(0, SLOTS), lvl: s.lvl || {}, yen: s.yen, powers: s.powers || [], planes: s.planes || [], owned: s.owned || [], destroyed: s.destroyed || [], char: s.char || 0, sel: s.sel || 0, kills: s.kills || 0 });
-  S.towers = s.towers || []; S.bossWon = !!s.bossWon; S.hotelWon = !!s.hotelWon; S.found = s.found || 0; S.twSetup = s.twSetup || {}; S.yokai = s.yokai || {}; S.okikuHair = s.okikuHair || null;
+  S.towers = s.towers || []; S.bossWon = !!s.bossWon; S.hotelWon = !!s.hotelWon; S.found = s.found || 0; S.twSetup = s.twSetup || {}; S.yokai = s.yokai || {}; S.yokaiPrize = !!s.yokaiPrize; S.islChest = s.islChest || {}; S.islFound = s.islFound || []; S.okikuHair = s.okikuHair || null;
   for (const id of S.towers) { const t = towersList.find(t => t.id === id); if (t && !t.owned) ownTower(t, false); }
   for (const id of S.owned) { const p = plots.find(p => p.id === id); if (p && !p.owned) ownPlot(p, false); }
   for (const id of S.destroyed) { const t = etemples.find(t => t.id === id); if (t && t.alive) destroyTemple(t, false); }
@@ -5596,14 +5800,14 @@ function startGame(s) {
   if (s) applySave(s);
   else {
     let k = null; try { k = JSON.parse(sessionStorage.getItem('je.keep')); sessionStorage.removeItem('je.keep'); } catch (e) { }
-    k = k || {}; S.bossWon = !!k.bossWon; S.hotelWon = !!k.hotelWon; S.found = k.found || 0; S.twSetup = k.twSetup || {}; S.yokai = k.yokai || {}; S.okikuHair = k.okikuHair || null;
+    k = k || {}; S.bossWon = !!k.bossWon; S.hotelWon = !!k.hotelWon; S.found = k.found || 0; S.twSetup = k.twSetup || {}; S.yokai = k.yokai || {}; S.yokaiPrize = !!k.yokaiPrize; S.islChest = k.islChest || {}; S.islFound = k.islFound || []; S.okikuHair = k.okikuHair || null;
     Object.assign(S, { skins: k.skins || (k.char != null ? [k.char] : []), look: k.look || null, style: k.style || 'samurai', sxp: k.sxp || {}, xp: k.xp || 0, vehicles: k.vehicles || [], tune: k.tune || {}, katanas: k.katanas || [], katana: k.katana || null,
       equip: k.equip || (k.powers || []).slice(0, SLOTS), lvl: k.lvl || {}, yen: selChar === 0 ? 800 : 300, powers: k.powers || [], planes: k.planes || [], towers: [], owned: [], destroyed: [], char: selChar, sel: 0, kills: k.kills || 0 });
   }
   spawnPlayerModel();
   if (s && s.pos && Math.abs(s.pos[0]) < HALF && Math.abs(s.pos[2]) < HALF) { P.pos.set(s.pos[0], s.pos[1], s.pos[2]); P.hp = s.hp || 100; if (s.veh) G.pendingVeh = s.veh; }
   else placeAtTemple(temples.find(t => t.place.name === 'Tokio'));
-  spawnParkedPlanes(); buildHarbors(); buildBadmintonHalls(); buildPortal(); buildBossArena(); if (!hotel) buildHotel(); if (!finds.length) buildFinds(); if (!YK.toilets.length) buildYokai();
+  spawnParkedPlanes(); buildHarbors(); buildBadmintonHalls(); buildPortal(); buildBossArena(); if (!hotel) buildHotel(); if (!finds.length) buildFinds(); if (!YK.toilets.length) buildYokai(); ykPrize();
   if (!S.planes.includes('prop')) S.planes.unshift('prop');
   if (!S.skins.includes(S.char)) S.skins.push(S.char);
   P.maxHp = 100 + (charLevel() - 1) * 6;
@@ -5643,5 +5847,5 @@ async function boot(data) {
 const hot = window.claude?.hot;
 if (hot && hot.ready) hot.ready(d => boot(d)); else boot(null);
 // Test-Hook
-window.__JE = { YK, ykStart, ykRemove, ykTick, kisLeave, redRoom, renderYokaiBook, buildOkiku, get renderer() { return renderer; }, towerLocal, applyTowerSetup, HELI_SKINS, myProps, sellProp, buyPlot, temples, plots, hForm, hAdm, hapi, applyTune, renderGarage, openPhone, boardPlane, get pboard() { return P.pboard; }, finds, startPick, FIND, enterHotel, leaveHotel, get HT() { return HT; }, hcabs, hChoose, hPanel, hCall, get hotel() { return hotel; }, get figMesh() { return figMesh; }, hInside, hCenter, hFront, get hMaze() { return hMaze; }, F666, snapshot, restoreVeh, planeMesh, get BM() { return BM; }, startBM, endBM, bmHalls, openBadminton, bmFinish, hitEnemy, startBoss, usePortal, get boss() { return boss; }, get portal() { return portal; }, ARENA, etemples, hitTemple, harbors, makeShip, summonVehicle, attachKatana, updatePlane, inp, planes, PLANE_INFO, KATA, buildKatana, KAT, towersList, rideLift, buyTower, openLift, placeBy, towerAt, surfaceBelow, GESTURES, buildHumanoid, animH, playerCfg, scene, camera, NET, others, sendEmote, openPhone, doSpecial: () => doSpecial(stats()), summonVehicle, setWeather, get myRide() { return myRide; }, VEH, STYLES, doLogin, buySkin, buyKatana, KATANAS, get vm() { return vmKatana; }, openShop, usePower, POWERS, selectPower, enemyTarget: () => enemies.find(e => !e.dead), arenas, openDuel, startDuel, DUELS, onRoad, get duel() { return duel; }, S, P, C, G, places, etemples, temples, plots, airports, cars, planes, enemies, startGame, spawnPlane, enterVehicle, heightAt };
+window.__JE = { ISLANDS, islandAt, islChests, ykPrize, groundAt, heightAt2: (x, z) => heightAt(x, z), YK, ykStart, ykRemove, ykTick, kisLeave, redRoom, renderYokaiBook, buildOkiku, get renderer() { return renderer; }, towerLocal, applyTowerSetup, HELI_SKINS, myProps, sellProp, buyPlot, temples, plots, hForm, hAdm, hapi, applyTune, renderGarage, openPhone, boardPlane, get pboard() { return P.pboard; }, finds, startPick, FIND, enterHotel, leaveHotel, get HT() { return HT; }, hcabs, hChoose, hPanel, hCall, get hotel() { return hotel; }, get figMesh() { return figMesh; }, hInside, hCenter, hFront, get hMaze() { return hMaze; }, F666, snapshot, restoreVeh, planeMesh, get BM() { return BM; }, startBM, endBM, bmHalls, openBadminton, bmFinish, hitEnemy, startBoss, usePortal, get boss() { return boss; }, get portal() { return portal; }, ARENA, etemples, hitTemple, harbors, makeShip, summonVehicle, attachKatana, updatePlane, inp, planes, PLANE_INFO, KATA, buildKatana, KAT, towersList, rideLift, buyTower, openLift, placeBy, towerAt, surfaceBelow, GESTURES, buildHumanoid, animH, playerCfg, scene, camera, NET, others, sendEmote, openPhone, doSpecial: () => doSpecial(stats()), summonVehicle, setWeather, get myRide() { return myRide; }, VEH, STYLES, doLogin, buySkin, buyKatana, KATANAS, get vm() { return vmKatana; }, openShop, usePower, POWERS, selectPower, enemyTarget: () => enemies.find(e => !e.dead), arenas, openDuel, startDuel, DUELS, onRoad, get duel() { return duel; }, S, P, C, G, places, etemples, temples, plots, airports, cars, planes, enemies, startGame, spawnPlane, enterVehicle, heightAt };
 })();
