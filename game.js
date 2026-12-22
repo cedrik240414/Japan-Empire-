@@ -3145,7 +3145,7 @@ function setFlightButtons(v) {
       if (a === 'vehicle') t = 'Aussteigen';
     }
     b.textContent = t;
-    if (a === 'view') b.style.display = v && v.type === 'plane' && v.kind !== 'heli' ? 'none' : ''; // Kamera-Knopf beim Fliegen ausgeblendet
+    if (a === 'view') b.style.visibility = v && v.type === 'plane' && v.kind !== 'heli' ? 'hidden' : ''; // Platz bleibt frei, damit GAS − und GAS + nebeneinander bleiben // Kamera-Knopf beim Fliegen ausgeblendet
   });
 }
 function exitVehicle() {
