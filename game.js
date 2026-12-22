@@ -2207,11 +2207,12 @@ function dropCoins(x, y, z, total) {
 }
 
 /* ================= Audio ================= */
-let actx = null;
+let actx = null, aMaster = null;
+function aOut(a) { if (!aMaster || aMaster.context !== a) { aMaster = a.createGain(); aMaster.connect(a.destination); } return aMaster; } // alle Töne laufen hierüber – so kann die Aufnahme sie mitschneiden
 function audio() { if (!actx) { try { actx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { actx = null; } } if (actx && actx.state === 'suspended') actx.resume().catch(() => { }); return actx; }
 function sfx(type) {
   const a = actx; if (!a || a.state !== 'running') return;
-  const t = a.currentTime, g = a.createGain(); g.connect(a.destination);
+  const t = a.currentTime, g = a.createGain(); g.connect(aOut(a));
   const osc = (f, ty, dur, vol, f2) => { const o = a.createOscillator(); o.type = ty; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + dur); const gg = a.createGain(); gg.gain.setValueAtTime(vol, t); gg.gain.exponentialRampToValueAtTime(.0001, t + dur); o.connect(gg); gg.connect(g); o.start(t); o.stop(t + dur); };
   const noise = (dur, vol, fq = 800) => { const len = a.sampleRate * dur, bf = a.createBuffer(1, len, a.sampleRate), d = bf.getChannelData(0); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len); const s = a.createBufferSource(); s.buffer = bf; const f = a.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = fq; const gg = a.createGain(); gg.gain.value = vol; s.connect(f); f.connect(gg); gg.connect(g); s.start(t); };
   if (type === 'coin') { osc(1320, 'square', .08, .05); setTimeout(() => sfx('coin2'), 70); }
@@ -2237,7 +2238,7 @@ function sfx(type) {
   else if (type === 'zap') osc(900, 'sawtooth', .25, .08, 120);
   else if (type === 'beam') { osc(140, 'sawtooth', .7, .12, 600); noise(.6, .2, 3000); }
   else if (type === 'boom') noise(.9, .6, 400);
-  else if (type === 'buy') { osc(660, 'triangle', .12, .12); setTimeout(() => { const t2 = a.currentTime; const o = a.createOscillator(); o.type = 'triangle'; o.frequency.value = 990; const gg = a.createGain(); gg.gain.setValueAtTime(.12, t2); gg.gain.exponentialRampToValueAtTime(.0001, t2 + .25); o.connect(gg); gg.connect(a.destination); o.start(); o.stop(t2 + .25); }, 110); }
+  else if (type === 'buy') { osc(660, 'triangle', .12, .12); setTimeout(() => { const t2 = a.currentTime; const o = a.createOscillator(); o.type = 'triangle'; o.frequency.value = 990; const gg = a.createGain(); gg.gain.setValueAtTime(.12, t2); gg.gain.exponentialRampToValueAtTime(.0001, t2 + .25); o.connect(gg); gg.connect(aOut(a)); o.start(); o.stop(t2 + .25); }, 110); }
   else if (type === 'jump') osc(300, 'sine', .15, .08, 600);
   else if (type === 'heal') osc(500, 'sine', .5, .1, 1200);
   else if (type === 'hurt') osc(200, 'square', .2, .08, 90);
@@ -2245,7 +2246,7 @@ function sfx(type) {
 let engine = null;
 function engineSound(on, speed) {
   const a = actx; if (!a || a.state !== 'running') return;
-  if (on && !engine) { const o = a.createOscillator(), g = a.createGain(), f = a.createBiquadFilter(); o.type = 'sawtooth'; f.type = 'lowpass'; f.frequency.value = 400; g.gain.value = 0; o.connect(f); f.connect(g); g.connect(a.destination); o.start(); engine = { o, g }; }
+  if (on && !engine) { const o = a.createOscillator(), g = a.createGain(), f = a.createBiquadFilter(); o.type = 'sawtooth'; f.type = 'lowpass'; f.frequency.value = 400; g.gain.value = 0; o.connect(f); f.connect(g); g.connect(aOut(a)); o.start(); engine = { o, g }; }
   if (engine) { engine.o.frequency.setTargetAtTime(on ? 45 + speed * 2.2 : 40, a.currentTime, .1); engine.g.gain.setTargetAtTime(on ? .045 : 0, a.currentTime, .15); }
 }
 
@@ -2424,7 +2425,7 @@ addEventListener('keydown', e => {
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(k)) e.preventDefault();
   if (!e.repeat) {
     if (k === 'KeyE') pressed.add('interact'); else if (k === 'KeyF') pressed.add('vehicle'); else if (k === 'KeyV') pressed.add('view');
-    else if (k === 'KeyM') pressed.add('map'); else if (k === 'KeyK') pressed.add('heroes'); else if (k === 'KeyH') pressed.add('help'); else if (k === 'KeyQ') pressed.add('power'); else if (k === 'KeyX') pressed.add('sheath'); else if (k === 'KeyG') pressed.add('special'); else if (k === 'KeyP') pressed.add('phone'); else if (k === 'KeyN') pressed.add('fleet'); else if (k === 'KeyT') pressed.add('emotes'); else if (k === 'KeyL') pressed.add('flyaim');
+    else if (k === 'KeyM') pressed.add('map'); else if (k === 'KeyK') pressed.add('heroes'); else if (k === 'KeyH') pressed.add('help'); else if (k === 'KeyQ') pressed.add('power'); else if (k === 'KeyX') pressed.add('sheath'); else if (k === 'KeyG') pressed.add('special'); else if (k === 'KeyP') pressed.add('phone'); else if (k === 'KeyN') pressed.add('fleet'); else if (k === 'KeyR') toggleRec(); else if (k === 'KeyT') pressed.add('emotes'); else if (k === 'KeyL') pressed.add('flyaim');
     if (k === 'Space') pressed.add('jumpEdge');
     else if (/^Digit[1-6]$/.test(k)) selectPower(+k.slice(5) - 1);
   }
@@ -4477,6 +4478,40 @@ function villaInteract(consider) {
     else consider(v.pos, 4, `🏝 ${v.name} kaufen: ¥${v.price.toLocaleString('de-DE')}`, () => buyVilla(v));
   }
 }
+/* ---------- Aufnahme: Knopf drücken = das Spiel wird gefilmt, nochmal drücken = Aufnahme beenden und speichern ---------- */
+const REC = { r: null, chunks: [], t0: 0, url: null, timer: null };
+function recMime() { for (const m of ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm']) try { if (window.MediaRecorder && MediaRecorder.isTypeSupported(m)) return m; } catch (e) { } return ''; }
+function toggleRec() { if (REC.r) stopRec(); else startRec(); }
+function startRec() {
+  if (!window.MediaRecorder || !canvas.captureStream) { msg('Dein Browser kann leider keine Aufnahmen machen.', true); return; }
+  try {
+    const st = canvas.captureStream(30); audio();
+    if (actx && actx.createMediaStreamDestination) { const d = actx.createMediaStreamDestination(); aOut(actx).connect(d); REC.dest = d; for (const t of d.stream.getAudioTracks()) st.addTrack(t); }
+    const mime = recMime(), r = new MediaRecorder(st, mime ? { mimeType: mime, videoBitsPerSecond: 5e6 } : undefined);
+    REC.chunks = []; REC.mime = r.mimeType || mime || 'video/webm';
+    r.ondataavailable = e => { if (e.data && e.data.size) REC.chunks.push(e.data); };
+    r.onstop = () => { for (const t of st.getTracks()) t.stop(); if (REC.dest) { try { aOut(actx).disconnect(REC.dest); } catch (e) { } REC.dest = null; } showRec(); };
+    r.start(1000); REC.r = r; REC.t0 = Date.now();
+    $('recBtn').classList.add('on'); recBtnText(); REC.timer = setInterval(() => { recBtnText(); if (Date.now() - REC.t0 > 300000) { stopRec(); msg('Aufnahme nach 5 Minuten automatisch beendet.'); } }, 500);
+    sfx('ding'); msg('⏺ Aufnahme läuft! Drück den Knopf nochmal zum Beenden.');
+  } catch (e) { msg('Aufnahme konnte nicht starten.', true); REC.r = null; }
+}
+function recBtnText() { const s = Math.floor((Date.now() - REC.t0) / 1000); $('recBtn').textContent = REC.r ? `⏹ Stopp ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : '⏺ Aufnahme (R)'; }
+function stopRec() { if (!REC.r) return; const r = REC.r; REC.r = null; clearInterval(REC.timer); $('recBtn').classList.remove('on'); recBtnText(); try { r.stop(); } catch (e) { } }
+function showRec() {
+  if (!REC.chunks.length) { msg('Die Aufnahme war leer.'); return; }
+  const ext = /mp4/.test(REC.mime) ? 'mp4' : 'webm', blob = new Blob(REC.chunks, { type: REC.mime.split(';')[0] });
+  if (REC.url) URL.revokeObjectURL(REC.url); REC.url = URL.createObjectURL(blob); REC.blob = blob;
+  const d = new Date(), name = `japan-empire-${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}-${String(d.getHours()).padStart(2, '0')}${String(d.getMinutes()).padStart(2, '0')}.${ext}`;
+  const file = (() => { try { return new File([blob], name, { type: blob.type }); } catch (e) { return null; } })(), canShare = !!(file && navigator.canShare && navigator.canShare({ files: [file] }));
+  if (G.ui) closeUI();
+  $('liftT').textContent = '🎬 Deine Aufnahme';
+  $('liftB').innerHTML = `<video class="recv" src="${REC.url}" controls playsinline></video><p class="pnote">Die Aufnahme bleibt nur auf deinem Gerät. ${(blob.size / 1048576).toFixed(1)} MB</p><div class="lfloors">${canShare ? '<button class="opt on" data-rec="share">📲 In Fotos sichern / teilen</button>' : ''}<a class="opt ${canShare ? '' : 'on'}" data-rec="dl" href="${REC.url}" download="${name}">💾 Herunterladen</a><button class="opt" data-rec="del">🗑 Löschen</button></div>`;
+  $('liftB').querySelector('[data-rec="share"]') && ($('liftB').querySelector('[data-rec="share"]').onclick = () => navigator.share({ files: [file], title: 'Japan Empire' }).catch(() => { }));
+  $('liftB').querySelector('[data-rec="del"]').onclick = () => { closeUI(); URL.revokeObjectURL(REC.url); REC.url = null; REC.chunks = []; msg('🗑 Aufnahme gelöscht.'); };
+  openUI('lift');
+}
+
 /* ---------- Reisen: U-Bahn (Ziel wählen, man fährt nicht selbst) und Linienflüge, auch zu den Inseln – mit Rückreise ---------- */
 const metroSt = [];
 function freeSpot(x0, z0, r0, r1, need = 3) {
@@ -5559,7 +5594,7 @@ function voiceBlip() {
   const a = actx; if (!a || a.state !== 'running') return;
   const v = S.look ? S.look.voice : 1, f = [520, 330, 190][v], t = a.currentTime, o = a.createOscillator(), g = a.createGain();
   o.type = 'triangle'; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * 1.4, t + .12); o.frequency.exponentialRampToValueAtTime(f * .9, t + .25);
-  g.gain.setValueAtTime(.08, t); g.gain.exponentialRampToValueAtTime(.0001, t + .3); o.connect(g); g.connect(a.destination); o.start(t); o.stop(t + .3);
+  g.gain.setValueAtTime(.08, t); g.gain.exponentialRampToValueAtTime(.0001, t + .3); o.connect(g); g.connect(aOut(a)); o.start(t); o.stop(t + .3);
 }
 const GREET = [['Hm. Nicht schlecht.', 'Zu einfach.', 'Weiter geht\'s.'], ['Juhu, geschafft!', 'Das macht Spaß!', 'Super!'], ['Pflicht erfüllt.', 'Konzentration.', 'Gut.'], ['JAAA! Mehr!', 'Kommt doch alle!', 'Haha!'], ['Oh… hat geklappt.', 'Äh… danke.', 'Uff.']];
 function personaLine() { const p = S.look ? S.look.persona : 0; return pick(GREET[p] || GREET[0], Math.random); }
@@ -6194,6 +6229,7 @@ function startGame(s) {
   save();
 }
 $('heroBtn').addEventListener('click', e => { e.stopPropagation(); if (G.state === 'play' && !G.ui) openHeroes(); });
+$('recBtn').addEventListener('click', e => { e.stopPropagation(); if (G.state === 'play') toggleRec(); });
 $('fleetBtn').addEventListener('click', e => { e.stopPropagation(); if (G.state === 'play' && !G.ui) openPhone('fleet'); });
 $('phoneBtn').addEventListener('click', e => { e.stopPropagation(); if (G.state === 'play' && !G.ui) openPhone(); });
 $('play').addEventListener('click', () => {
@@ -6222,5 +6258,5 @@ async function boot(data) {
 const hot = window.claude?.hot;
 if (hot && hot.ready) hot.ready(d => boot(d)); else boot(null);
 // Test-Hook
-window.__JE = { metroSt, openTravel, travelTo, buyPet, petsLive, homeSpot, PETS, petMesh, villas, islPorts, buyVilla, myProps, updatePlane, fleetList, spawnSky, get mySky() { return mySky; }, spyPhoto, CHARS, ownsChar, ISLANDS, islandAt, islChests, ykPrize, groundAt, heightAt2: (x, z) => heightAt(x, z), YK, ykStart, ykRemove, ykTick, kisLeave, redRoom, renderYokaiBook, buildOkiku, get renderer() { return renderer; }, towerLocal, applyTowerSetup, HELI_SKINS, myProps, sellProp, buyPlot, temples, plots, hForm, hAdm, hapi, applyTune, renderGarage, openPhone, boardPlane, get pboard() { return P.pboard; }, finds, startPick, FIND, enterHotel, leaveHotel, get HT() { return HT; }, hcabs, hChoose, hPanel, hCall, get hotel() { return hotel; }, get figMesh() { return figMesh; }, hInside, hCenter, hFront, get hMaze() { return hMaze; }, F666, snapshot, restoreVeh, planeMesh, get BM() { return BM; }, startBM, endBM, bmHalls, openBadminton, bmFinish, hitEnemy, startBoss, usePortal, get boss() { return boss; }, get portal() { return portal; }, ARENA, etemples, hitTemple, harbors, makeShip, summonVehicle, attachKatana, updatePlane, inp, planes, PLANE_INFO, KATA, buildKatana, KAT, towersList, rideLift, buyTower, openLift, placeBy, towerAt, surfaceBelow, GESTURES, buildHumanoid, animH, playerCfg, scene, camera, NET, others, sendEmote, openPhone, doSpecial: () => doSpecial(stats()), summonVehicle, setWeather, get myRide() { return myRide; }, VEH, STYLES, doLogin, buySkin, buyKatana, KATANAS, get vm() { return vmKatana; }, openShop, usePower, POWERS, selectPower, enemyTarget: () => enemies.find(e => !e.dead), arenas, openDuel, startDuel, DUELS, onRoad, get duel() { return duel; }, S, P, C, G, places, etemples, temples, plots, airports, cars, planes, enemies, startGame, spawnPlane, enterVehicle, heightAt };
+window.__JE = { REC, toggleRec, metroSt, openTravel, travelTo, buyPet, petsLive, homeSpot, PETS, petMesh, villas, islPorts, buyVilla, myProps, updatePlane, fleetList, spawnSky, get mySky() { return mySky; }, spyPhoto, CHARS, ownsChar, ISLANDS, islandAt, islChests, ykPrize, groundAt, heightAt2: (x, z) => heightAt(x, z), YK, ykStart, ykRemove, ykTick, kisLeave, redRoom, renderYokaiBook, buildOkiku, get renderer() { return renderer; }, towerLocal, applyTowerSetup, HELI_SKINS, myProps, sellProp, buyPlot, temples, plots, hForm, hAdm, hapi, applyTune, renderGarage, openPhone, boardPlane, get pboard() { return P.pboard; }, finds, startPick, FIND, enterHotel, leaveHotel, get HT() { return HT; }, hcabs, hChoose, hPanel, hCall, get hotel() { return hotel; }, get figMesh() { return figMesh; }, hInside, hCenter, hFront, get hMaze() { return hMaze; }, F666, snapshot, restoreVeh, planeMesh, get BM() { return BM; }, startBM, endBM, bmHalls, openBadminton, bmFinish, hitEnemy, startBoss, usePortal, get boss() { return boss; }, get portal() { return portal; }, ARENA, etemples, hitTemple, harbors, makeShip, summonVehicle, attachKatana, updatePlane, inp, planes, PLANE_INFO, KATA, buildKatana, KAT, towersList, rideLift, buyTower, openLift, placeBy, towerAt, surfaceBelow, GESTURES, buildHumanoid, animH, playerCfg, scene, camera, NET, others, sendEmote, openPhone, doSpecial: () => doSpecial(stats()), summonVehicle, setWeather, get myRide() { return myRide; }, VEH, STYLES, doLogin, buySkin, buyKatana, KATANAS, get vm() { return vmKatana; }, openShop, usePower, POWERS, selectPower, enemyTarget: () => enemies.find(e => !e.dead), arenas, openDuel, startDuel, DUELS, onRoad, get duel() { return duel; }, S, P, C, G, places, etemples, temples, plots, airports, cars, planes, enemies, startGame, spawnPlane, enterVehicle, heightAt };
 })();

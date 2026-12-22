@@ -70,3 +70,4 @@ Three.js (MIT-Lizenz) liegt in `vendor/`.
 - 🏠 Jeder Spieler hat nur ein Zuhause: Grundstück, Turm, Apartment oder Villa (Admins dürfen 2 haben).
 - 🚇 U-Bahn in 16 Städten: Ziel wählen, bezahlen, hinfahren (man steuert nicht selbst). ✈ Linienflüge an jedem Flughafen – auch zu allen Inseln (Insel-Flughäfen), mit „↩ Zurück“-Rückreise.
 - 🐾 Haustiere (Handy → Haustiere): 10 Tiere, bis zu 6 wohnen bei dir zu Hause, laufen herum und lassen sich streicheln.
+- ⏺ Aufnahme-Knopf (oder Taste R): filmt das Spiel mit Ton, nochmal drücken beendet die Aufnahme. Das Video bleibt auf dem Gerät – ansehen, in Fotos sichern/teilen, herunterladen oder löschen (max. 5 Minuten).
