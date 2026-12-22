@@ -71,3 +71,4 @@ Three.js (MIT-Lizenz) liegt in `vendor/`.
 - 🚇 U-Bahn in 16 Städten: Ziel wählen, bezahlen, hinfahren (man steuert nicht selbst). ✈ Linienflüge an jedem Flughafen – auch zu allen Inseln (Insel-Flughäfen), mit „↩ Zurück“-Rückreise.
 - 🐾 Haustiere (Handy → Haustiere): 10 Tiere, bis zu 6 wohnen bei dir zu Hause, laufen herum und lassen sich streicheln.
 - ⏺ Aufnahme-Knopf (oder Taste R): filmt das Spiel mit Ton, nochmal drücken beendet die Aufnahme. Das Video bleibt auf dem Gerät – ansehen, in Fotos sichern/teilen, herunterladen oder löschen (max. 5 Minuten).
+- 📺 JapanTube (Handy): Aufnahmen aus dem Spiel (max. 60 s) mit festen Titeln hochladen, Videos ansehen, Kanäle abonnieren. ¥25 pro Aufruf, ¥150 pro Abo – nur von echten Spielern (Konto ≥ 2 Tage, ≥ 20 aktive Spielminuten, anderes Internet), nie für eigene Aufrufe. Keine Kommentare, Melden-Knopf, Admins können löschen.

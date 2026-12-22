@@ -4487,7 +4487,7 @@ function startRec() {
   try {
     const st = canvas.captureStream(30); audio();
     if (actx && actx.createMediaStreamDestination) { const d = actx.createMediaStreamDestination(); aOut(actx).connect(d); REC.dest = d; for (const t of d.stream.getAudioTracks()) st.addTrack(t); }
-    const mime = recMime(), r = new MediaRecorder(st, mime ? { mimeType: mime, videoBitsPerSecond: 5e6 } : undefined);
+    const mime = recMime(), r = new MediaRecorder(st, mime ? { mimeType: mime, videoBitsPerSecond: 1.2e6 } : undefined);
     REC.chunks = []; REC.mime = r.mimeType || mime || 'video/webm';
     r.ondataavailable = e => { if (e.data && e.data.size) REC.chunks.push(e.data); };
     r.onstop = () => { for (const t of st.getTracks()) t.stop(); if (REC.dest) { try { aOut(actx).disconnect(REC.dest); } catch (e) { } REC.dest = null; } showRec(); };
@@ -4497,7 +4497,7 @@ function startRec() {
   } catch (e) { msg('Aufnahme konnte nicht starten.', true); REC.r = null; }
 }
 function recBtnText() { const s = Math.floor((Date.now() - REC.t0) / 1000); $('recBtn').textContent = REC.r ? `⏹ Stopp ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : '⏺ Aufnahme (R)'; }
-function stopRec() { if (!REC.r) return; const r = REC.r; REC.r = null; clearInterval(REC.timer); $('recBtn').classList.remove('on'); recBtnText(); try { r.stop(); } catch (e) { } }
+function stopRec() { if (!REC.r) return; const r = REC.r; REC.r = null; REC.dur = (Date.now() - REC.t0) / 1000; clearInterval(REC.timer); $('recBtn').classList.remove('on'); recBtnText(); try { r.stop(); } catch (e) { } }
 function showRec() {
   if (!REC.chunks.length) { msg('Die Aufnahme war leer.'); return; }
   const ext = /mp4/.test(REC.mime) ? 'mp4' : 'webm', blob = new Blob(REC.chunks, { type: REC.mime.split(';')[0] });
@@ -4506,10 +4506,94 @@ function showRec() {
   const file = (() => { try { return new File([blob], name, { type: blob.type }); } catch (e) { return null; } })(), canShare = !!(file && navigator.canShare && navigator.canShare({ files: [file] }));
   if (G.ui) closeUI();
   $('liftT').textContent = '🎬 Deine Aufnahme';
-  $('liftB').innerHTML = `<video class="recv" src="${REC.url}" controls playsinline></video><p class="pnote">Die Aufnahme bleibt nur auf deinem Gerät. ${(blob.size / 1048576).toFixed(1)} MB</p><div class="lfloors">${canShare ? '<button class="opt on" data-rec="share">📲 In Fotos sichern / teilen</button>' : ''}<a class="opt ${canShare ? '' : 'on'}" data-rec="dl" href="${REC.url}" download="${name}">💾 Herunterladen</a><button class="opt" data-rec="del">🗑 Löschen</button></div>`;
+  $('liftB').innerHTML = `<video class="recv" src="${REC.url}" controls playsinline></video><p class="pnote">Die Aufnahme ist auf deinem Gerät. Du kannst sie auf JapanTube hochladen (max. 60 Sekunden), dann können andere Spieler sie ansehen. ${Math.round(REC.dur || 0)} s · ${(blob.size / 1048576).toFixed(1)} MB</p><div class="lfloors">${canShare ? '<button class="opt on" data-rec="share">📲 In Fotos sichern / teilen</button>' : ''}<button class="opt on" data-rec="tube">📺 Auf JapanTube hochladen</button><a class="opt" data-rec="dl" href="${REC.url}" download="${name}">💾 Herunterladen</a><button class="opt" data-rec="del">🗑 Löschen</button></div>`;
   $('liftB').querySelector('[data-rec="share"]') && ($('liftB').querySelector('[data-rec="share"]').onclick = () => navigator.share({ files: [file], title: 'Japan Empire' }).catch(() => { }));
+  $('liftB').querySelector('[data-rec="tube"]').onclick = () => tubeUploadForm();
   $('liftB').querySelector('[data-rec="del"]').onclick = () => { closeUI(); URL.revokeObjectURL(REC.url); REC.url = null; REC.chunks = []; msg('🗑 Aufnahme gelöscht.'); };
   openUI('lift');
+}
+
+/* ---------- JapanTube: Videos aus dem Spiel hochladen, ansehen, Kanäle abonnieren, damit Yen verdienen ---------- */
+// Sicherheit: nur Aufnahmen aus dem Spiel, nur feste Titel, keine Kommentare, Melden-Knopf, Admins können löschen.
+// Geld gibt es nur für Aufrufe/Abos echter Spieler (der Server prüft das) – nie für eigene Aufrufe.
+const TUBE_TITLES = ['Mein Salto mit dem Flugzeug', 'Seitwärtssalto-Show', 'Blackbird-Spionageflug', 'Inseltour', 'Die Palmeninsel', 'Meine Villa', 'Mein Turm', 'Mein Haustier', 'Bosskampf', 'Katana-Kampf', 'Duell im Tempel', 'Kräfte-Show', 'Mein neues Auto', 'Autorennen', 'Car-Tuning', 'Gruselige Mythen', 'Das alte Hotel', 'Kisaragi-Bahnhof', 'Badminton gegen Bertholt', 'Schatzsuche', 'U-Bahn-Fahrt', 'Lustiger Moment', 'Fail-Video', 'Japan von oben', 'Sonnenuntergang', 'Bootsfahrt', 'Militärbasis', 'Neo-Tokio bei Nacht', 'Mein Skin', 'Tutorial: so geht das'];
+const TUBE_ICONS = ['🎬', '✈️', '🔥', '🏝', '👻', '⚔️', '🚗', '🐾', '🏠', '😂', '🌅', '🚤', '🏆', '💰', '🎮', '⭐'];
+const TB = { tab: 'new', list: null, mySubs: [], admin: false, sel: null, ch: null, busy: false, err: '', me: null, viewed: new Set(), claimT: -999 };
+const tapi = (op, body) => hapi(op, body, false, 'tube');
+function tubeUploadForm() {
+  if (!REC.blob) return;
+  if ((REC.dur || 0) > 61) { msg('Das Video ist zu lang – für JapanTube höchstens 60 Sekunden. Nimm ein kürzeres auf!', true); return; }
+  if (!G.user || !G.user.key) { msg('Für JapanTube brauchst du ein Konto (anmelden).', true); return; }
+  if (REC.blob.size > 10.2e6) { msg('Das Video ist zu groß (max. 10 MB).', true); return; }
+  let T = 0, I = 0;
+  const draw = () => {
+    $('liftT').textContent = '📺 Hochladen';
+    $('liftB').innerHTML = `<p class="pnote">Wähle einen Titel und ein Symbol. Eigene Texte gibt es nicht – so bleibt JapanTube für alle sicher.</p><div class="sub2">Titel</div><div class="opts">${TUBE_TITLES.map((t, i) => `<button class="opt ${i === T ? 'on' : ''}" data-tt="${i}">${t}</button>`).join('')}</div><div class="sub2">Symbol</div><div class="opts">${TUBE_ICONS.map((c, i) => `<button class="opt ${i === I ? 'on' : ''}" data-ti="${i}">${c}</button>`).join('')}</div><div class="lfloors"><button class="opt on" data-up="1">⬆️ Jetzt hochladen: ${TUBE_ICONS[I]} ${TUBE_TITLES[T]}</button><button class="opt" data-back="1">Zurück</button></div><p class="pnote" id="tupst"></p>`;
+    $('liftB').querySelectorAll('[data-tt]').forEach(x => x.onclick = () => { T = +x.dataset.tt; draw(); });
+    $('liftB').querySelectorAll('[data-ti]').forEach(x => x.onclick = () => { I = +x.dataset.ti; draw(); });
+    $('liftB').querySelector('[data-back]').onclick = () => { closeUI(); showRec(); };
+    $('liftB').querySelector('[data-up]').onclick = async e => {
+      const bt = e.currentTarget; if (bt.disabled) return; bt.disabled = true; $('tupst').textContent = 'Wird hochgeladen … bitte warten';
+      const thumb = await tubeThumb(REC.url).catch(() => null);
+      const data = await new Promise(res => { const fr = new FileReader(); fr.onload = () => res(String(fr.result).split(',')[1] || ''); fr.onerror = () => res(''); fr.readAsDataURL(REC.blob); });
+      const d = await tapi('upload', { title: T, icon: I, mime: REC.blob.type.split(';')[0] || 'video/webm', dur: REC.dur || 1, thumb, data });
+      if (d.ok) { closeUI(); TB.list = null; TB.sel = null; TB.tab = 'mine'; sfx('buy'); msg('📺 Hochgeladen! Dein Video ist jetzt auf deinem Kanal.', true); openPhone('tube'); }
+      else { bt.disabled = false; $('tupst').textContent = '❌ ' + (d.err || 'Hochladen hat nicht geklappt.'); }
+    };
+  };
+  draw();
+}
+function tubeThumb(url) { // kleines Vorschaubild aus dem Video
+  return new Promise((res, rej) => {
+    const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.src = url; let done = false;
+    const fin = () => { if (done) return; done = true; try { const c = document.createElement('canvas'); c.width = 256; c.height = 144; c.getContext('2d').drawImage(v, 0, 0, 256, 144); res(c.toDataURL('image/jpeg', .6)); } catch (e) { rej(e); } };
+    v.onloadeddata = () => { try { v.currentTime = Math.min(1, (v.duration || 2) / 2); } catch (e) { fin(); } };
+    v.onseeked = fin; v.onerror = () => { done = true; rej(new Error('v')); }; setTimeout(() => { if (!done) fin(); }, 2500);
+  });
+}
+async function tubeLoad() {
+  if (TB.busy) return; TB.busy = true; TB.err = '';
+  const d = await tapi('list', TB.tab === 'ch' ? { ch: TB.ch } : TB.tab === 'mine' ? { ch: G.user && G.user.name } : { feed: TB.tab });
+  TB.busy = false; if (d.ok) { TB.list = d.list; TB.mySubs = d.mySubs || []; TB.admin = !!d.admin; } else { TB.list = []; TB.err = d.err || 'Keine Verbindung'; }
+  if (TB.tab === 'mine') await tubeClaim();
+  if (phoneApp === 'tube' && G.ui === 'phone') renderPhone();
+}
+async function tubeClaim() {
+  if (!G.user || !G.user.key) return; TB.claimT = G.time;
+  const d = await tapi('me'); if (!d.ok) return; TB.me = d;
+  if (d.earn && d.earn.y > 0) { S.yen += d.earn.y; sfx('coin'); msg(`📺 JapanTube: +¥${d.earn.y} (${d.earn.views} Aufrufe, ${d.earn.subs} neue Abos von echten Spielern)`, true); save(); }
+}
+function tubeAgo(t) { const m = Math.max(0, Math.floor((Date.now() - t) / 60000)); return m < 60 ? 'vor ' + m + ' min' : m < 1440 ? 'vor ' + Math.floor(m / 60) + ' h' : 'vor ' + Math.floor(m / 1440) + ' Tagen'; }
+function renderTube() {
+  if (!G.user || !G.user.key) return phoneHead('📺 JapanTube') + '<p class="pnote">Für JapanTube brauchst du ein Konto. Melde dich im Startmenü an.</p>';
+  if (TB.list === null && !TB.busy) tubeLoad();
+  const tabs = [['new', '🆕 Neu'], ['top', '🔥 Beliebt'], ['subs', '⭐ Abos'], ['mine', '👤 Mein Kanal']];
+  let h = phoneHead('📺 JapanTube') + `<div class="opts">${tabs.map(([k, l]) => `<button class="opt ${TB.tab === k ? 'on' : ''}" data-ttab="${k}">${l}</button>`).join('')}</div>`;
+  if (TB.sel) {
+    const v = TB.sel, sub = TB.mySubs.includes(v.ch);
+    h += `<video class="recv" id="tubev" src="${API}/api/tube/video?id=${v.id}" controls playsinline></video><div class="sub2">${TUBE_ICONS[v.icon] || '🎬'} ${esc(TUBE_TITLES[v.title] || 'Video')}</div><p class="pnote">Kanal <b>${esc(v.chN)}</b> · ${v.subs} Abonnenten · ${v.views} Aufrufe · ${tubeAgo(v.t)}</p><div class="opts">` +
+      (v.mine ? '<button class="opt" disabled>Dein eigenes Video</button>' : `<button class="opt ${sub ? '' : 'on'}" data-tsub="${sub ? 0 : 1}">${sub ? '✓ Abonniert – beenden' : '⭐ Abonnieren'}</button>`) +
+      `<button class="opt" data-tch="1">Kanal ansehen</button>${v.mine ? '' : '<button class="opt" data-trep="1">🚩 Melden</button>'}${v.mine || TB.admin ? '<button class="opt" data-tdel="1">🗑 Löschen</button>' : ''}<button class="opt" data-tclose="1">‹ Zurück zur Liste</button></div>`;
+    return h;
+  }
+  if (TB.tab === 'mine') { const me = TB.me; h += `<p class="pnote">Dein Kanal: <b>${esc(G.user.name)}</b>${me ? ` · ${me.subs} Abonnenten · ${me.videos} Videos` : ''}. Neues Video: ⏺ Aufnahme-Knopf drücken, filmen, nochmal drücken, dann „📺 Auf JapanTube hochladen“.<br>💰 Du verdienst ¥25 pro Aufruf und ¥150 pro Abo – aber nur von <b>echten Spielern</b>: Konto mindestens 2 Tage alt, mindestens 20 Minuten wirklich gespielt und nicht vom selben Internet wie du. Bots und eigene Aufrufe bringen nichts.</p>`; }
+  if (TB.tab === 'ch') h += `<p class="pnote">Kanal <b>${esc(TB.ch || '')}</b></p>`;
+  if (TB.err) h += `<p class="pnote">❌ ${esc(TB.err)}</p>`;
+  if (TB.list === null || TB.busy) return h + '<p class="pnote">Lädt …</p>';
+  if (!TB.list.length) return h + `<p class="pnote">${TB.tab === 'subs' ? 'Du hast noch keine Kanäle abonniert.' : TB.tab === 'mine' || TB.tab === 'ch' ? 'Hier gibt es noch keine Videos.' : 'Noch keine Videos – lade das erste hoch!'}</p>`;
+  return h + TB.list.map((v, i) => `<div class="scard tvc" data-tv="${i}"><div class="tthumb" style="${v.thumb ? `background-image:url(${v.thumb})` : ''}">${v.thumb ? '' : TUBE_ICONS[v.icon] || '🎬'}<i>${v.dur}s</i></div><div><b>${TUBE_ICONS[v.icon] || '🎬'} ${esc(TUBE_TITLES[v.title] || 'Video')}</b><p>${esc(v.chN)} · ${v.views} Aufrufe · ${tubeAgo(v.t)}${v.rep ? ' · 🚩' + v.rep : ''}</p></div></div>`).join('');
+}
+function wireTube(b) {
+  b.querySelectorAll('[data-ttab]').forEach(x => x.onclick = () => { TB.tab = x.dataset.ttab; TB.sel = null; TB.list = null; renderPhone(); });
+  b.querySelectorAll('[data-tv]').forEach(x => x.onclick = () => { TB.sel = TB.list[+x.dataset.tv]; renderPhone(); });
+  const v = TB.sel; if (!v) return;
+  const vid = b.querySelector('#tubev'); if (vid) vid.onplay = () => { if (!v.mine && !TB.viewed.has(v.id)) { TB.viewed.add(v.id); tapi('view', { id: v.id }).then(d => { if (d.ok && d.views) v.views = d.views; }); } };
+  const q = s2 => b.querySelector(s2);
+  q('[data-tclose]').onclick = () => { TB.sel = null; renderPhone(); };
+  q('[data-tch]').onclick = () => { TB.tab = 'ch'; TB.ch = v.chN; TB.sel = null; TB.list = null; renderPhone(); };
+  if (q('[data-tsub]')) q('[data-tsub]').onclick = async () => { const on = q('[data-tsub]').dataset.tsub === '1', d = await tapi('sub', { ch: v.ch, on }); if (d.ok) { v.subs = d.subs; TB.mySubs = TB.mySubs.filter(c => c !== v.ch).concat(d.on ? [v.ch] : []); msg(on ? '⭐ Du hast ' + v.chN + ' abonniert!' : 'Abo beendet.'); } else msg(d.err || 'Hat nicht geklappt.'); renderPhone(); };
+  if (q('[data-trep]')) q('[data-trep]').onclick = async () => { if (!confirm('Dieses Video melden? Admins schauen es sich an.')) return; await tapi('report', { id: v.id }); msg('🚩 Danke! Das Video wurde gemeldet.'); };
+  if (q('[data-tdel]')) q('[data-tdel]').onclick = async () => { if (!confirm('Video wirklich löschen?')) return; const d = await tapi('del', { id: v.id }); if (d.ok) { TB.sel = null; TB.list = null; msg('🗑 Video gelöscht.'); renderPhone(); } };
 }
 
 /* ---------- Reisen: U-Bahn (Ziel wählen, man fährt nicht selbst) und Linienflüge, auch zu den Inseln – mit Rückreise ---------- */
@@ -5430,7 +5514,7 @@ let phoneApp = 'home', phoneArg = null;
 function openPhone(app = 'home', arg = null) { phoneApp = app; phoneArg = arg; if (app === 'map') { closeUI(); openUI('map'); return; } renderPhone(); if (G.ui !== 'phone') openUI('phone'); }
 const APPS = [
   ['map', '🗺', 'Karte', '#2f7a43'], ['style', '⚔', 'Kampfstil', '#c62f2f'], ['wardrobe', '👕', 'Kleider-schrank', '#7a3fb0'], ['skins', '🦸', 'Skins', '#e0a020'],
-  ['fleet', '🚘', 'Meine Fahr-zeuge', '#c2410c'], ['pets', '🐾', 'Haus-tiere', '#b8743a'], ['garage', '🚗', 'Garage', '#1f4e9c'], ['weather', '⛅', 'Wetter', '#2fa6b5'], ['profile', '📊', 'Profil', '#5a5a64'], ['online', '🌐', 'Online', '#2f8f5b'], ['rank', '🏆', 'Rangliste', '#d4a017'], ['house', '🏠', 'Mein Haus', '#8a5a2a'], ['yokai', '👻', 'Yōkai-Buch', '#4a1a5a'], ['admin', '🛡', 'Admin', '#111'], ['hreq', '📨', 'Haus-Anträge', '#3a2a5a']];
+  ['tube', '📺', 'Japan-Tube', '#d42424'], ['fleet', '🚘', 'Meine Fahr-zeuge', '#c2410c'], ['pets', '🐾', 'Haus-tiere', '#b8743a'], ['garage', '🚗', 'Garage', '#1f4e9c'], ['weather', '⛅', 'Wetter', '#2fa6b5'], ['profile', '📊', 'Profil', '#5a5a64'], ['online', '🌐', 'Online', '#2f8f5b'], ['rank', '🏆', 'Rangliste', '#d4a017'], ['house', '🏠', 'Mein Haus', '#8a5a2a'], ['yokai', '👻', 'Yōkai-Buch', '#4a1a5a'], ['admin', '🛡', 'Admin', '#111'], ['hreq', '📨', 'Haus-Anträge', '#3a2a5a']];
 function phoneHead(title) { return `<div class="phd"><button class="pback" data-app="home">‹</button><h3>${title}</h3></div>`; }
 function chips(list, cur, attr) { return `<div class="opts">${list.map(([v, l]) => `<button class="opt ${String(v) === String(cur) ? 'on' : ''}" ${attr}="${esc(v)}">${l}</button>`).join('')}</div>`; }
 function swatches(list, cur, attr) { return `<div class="opts">${list.map(c => `<button class="sw ${c === cur ? 'on' : ''}" ${attr}="${c}" style="background:${c}" aria-label="${c}"></button>`).join('')}</div>`; }
@@ -5443,14 +5527,14 @@ function myProps() {
   for (const v of villas) if (v.owned) l.push({ kind: v.kind, ref: v, name: v.name, price: v.price });
   return l;
 }
-async function hapi(op, body, retry) {
+async function hapi(op, body, retry, base = 'house') {
   if (!G.user || !G.user.key || !/^[0-9a-f]{20,80}$/.test(G.user.key)) return { ok: false, err: 'Melde dich mit einem Konto an.' };
   try {
-    const r = await fetch(API + '/api/house/' + op, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(Object.assign({ name: G.user.name, key: G.user.key }, body || {})) });
+    const r = await fetch(API + '/api/' + base + '/' + op, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(Object.assign({ name: G.user.name, key: G.user.key }, body || {})) });
     const d = await r.json().catch(() => ({ ok: false }));
     if (!d.ok && d.err === 'kein Konto' && !retry) { // Konto zuerst in der Cloud anlegen (Spielstand speichern), dann nochmal
       await fetch(API + '/api/save', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: G.user.name, key: G.user.key, data: JSON.stringify(snapshot()) }) }).catch(() => { });
-      return hapi(op, body, true);
+      return hapi(op, body, true, base);
     }
     return d;
   } catch (e) { return { ok: false, err: 'Keine Verbindung zum Server.' }; }
@@ -5539,6 +5623,7 @@ function renderPhone() {
   else if (phoneApp === 'style') h = renderStyles();
   else if (phoneApp === 'garage') h = renderGarage();
   else if (phoneApp === 'fleet') h = renderFleet();
+  else if (phoneApp === 'tube') h = renderTube();
   else if (phoneApp === 'pets') h = phoneHead('🐾 Haustiere') + petsHTML();
   else if (phoneApp === 'weather') h = phoneHead('Wetter & Zeit') + `<div class="pwall"><div class="pbig">${clockText()}</div><div>${weatherName()}</div></div><p class="pnote">Ein Tag dauert 16 Minuten. Das Wetter wechselt von selbst: Sonne, Regen, Gewitter, Nebel und im Norden und auf hohen Bergen Schneestürme.</p>`;
   else if (phoneApp === 'profile') h = renderProfile();
@@ -5553,7 +5638,7 @@ function renderPhone() {
   b.querySelectorAll('[data-app]').forEach(x => x.onclick = () => openPhone(x.dataset.app));
   b.querySelectorAll('[data-buy]').forEach(x => x.onclick = () => { buySkin(+x.dataset.buy); renderPhone(); });
   b.querySelectorAll('[data-play]').forEach(x => x.onclick = () => { S.look = null; closeUI(); switchChar(+x.dataset.play); });
-  wireWardrobe(b); wireStyles(b); wireGarage(b); if (phoneApp === 'fleet') wireFleet(b); if (phoneApp === 'pets') wirePets(b); wireAdmin(b); wireOnline(b); wireHouse(b); wireHouseAdmin(b); if (phoneApp === 'yokai') wireYokaiBook(b);
+  wireWardrobe(b); wireStyles(b); wireGarage(b); if (phoneApp === 'fleet') wireFleet(b); if (phoneApp === 'tube') wireTube(b); if (phoneApp === 'pets') wirePets(b); wireAdmin(b); wireOnline(b); wireHouse(b); wireHouseAdmin(b); if (phoneApp === 'yokai') wireYokaiBook(b);
 }
 function renderWardrobe() {
   const L = ensureLook(), owned = CHARS.map((c, i) => i).filter(ownsChar);
@@ -6091,7 +6176,7 @@ function update(dt) {
       }
     }
     for (const sp of spinners) sp.mesh.rotation.y += sp.speed * dt;
-    updateEnemies(dt); updateBossState(dt); hotelTick(dt); updateFinds(dt); ykTick(dt); islandTick(dt); petsTick(dt); updateDuel(); updateProjectiles(dt); updateEffects(dt); updateClones(dt); updateNPCs(dt);
+    updateEnemies(dt); updateBossState(dt); hotelTick(dt); updateFinds(dt); ykTick(dt); islandTick(dt); petsTick(dt); if (G.time - TB.claimT > 180 && G.user && G.user.key) tubeClaim(); updateDuel(); updateProjectiles(dt); updateEffects(dt); updateClones(dt); updateNPCs(dt);
     // Münzen
     let ci = 0; const spin = G.time * 3;
     for (const c of coins) {
@@ -6258,5 +6343,5 @@ async function boot(data) {
 const hot = window.claude?.hot;
 if (hot && hot.ready) hot.ready(d => boot(d)); else boot(null);
 // Test-Hook
-window.__JE = { REC, toggleRec, metroSt, openTravel, travelTo, buyPet, petsLive, homeSpot, PETS, petMesh, villas, islPorts, buyVilla, myProps, updatePlane, fleetList, spawnSky, get mySky() { return mySky; }, spyPhoto, CHARS, ownsChar, ISLANDS, islandAt, islChests, ykPrize, groundAt, heightAt2: (x, z) => heightAt(x, z), YK, ykStart, ykRemove, ykTick, kisLeave, redRoom, renderYokaiBook, buildOkiku, get renderer() { return renderer; }, towerLocal, applyTowerSetup, HELI_SKINS, myProps, sellProp, buyPlot, temples, plots, hForm, hAdm, hapi, applyTune, renderGarage, openPhone, boardPlane, get pboard() { return P.pboard; }, finds, startPick, FIND, enterHotel, leaveHotel, get HT() { return HT; }, hcabs, hChoose, hPanel, hCall, get hotel() { return hotel; }, get figMesh() { return figMesh; }, hInside, hCenter, hFront, get hMaze() { return hMaze; }, F666, snapshot, restoreVeh, planeMesh, get BM() { return BM; }, startBM, endBM, bmHalls, openBadminton, bmFinish, hitEnemy, startBoss, usePortal, get boss() { return boss; }, get portal() { return portal; }, ARENA, etemples, hitTemple, harbors, makeShip, summonVehicle, attachKatana, updatePlane, inp, planes, PLANE_INFO, KATA, buildKatana, KAT, towersList, rideLift, buyTower, openLift, placeBy, towerAt, surfaceBelow, GESTURES, buildHumanoid, animH, playerCfg, scene, camera, NET, others, sendEmote, openPhone, doSpecial: () => doSpecial(stats()), summonVehicle, setWeather, get myRide() { return myRide; }, VEH, STYLES, doLogin, buySkin, buyKatana, KATANAS, get vm() { return vmKatana; }, openShop, usePower, POWERS, selectPower, enemyTarget: () => enemies.find(e => !e.dead), arenas, openDuel, startDuel, DUELS, onRoad, get duel() { return duel; }, S, P, C, G, places, etemples, temples, plots, airports, cars, planes, enemies, startGame, spawnPlane, enterVehicle, heightAt };
+window.__JE = { TB, tapi, renderTube, tubeUploadForm, REC, toggleRec, metroSt, openTravel, travelTo, buyPet, petsLive, homeSpot, PETS, petMesh, villas, islPorts, buyVilla, myProps, updatePlane, fleetList, spawnSky, get mySky() { return mySky; }, spyPhoto, CHARS, ownsChar, ISLANDS, islandAt, islChests, ykPrize, groundAt, heightAt2: (x, z) => heightAt(x, z), YK, ykStart, ykRemove, ykTick, kisLeave, redRoom, renderYokaiBook, buildOkiku, get renderer() { return renderer; }, towerLocal, applyTowerSetup, HELI_SKINS, myProps, sellProp, buyPlot, temples, plots, hForm, hAdm, hapi, applyTune, renderGarage, openPhone, boardPlane, get pboard() { return P.pboard; }, finds, startPick, FIND, enterHotel, leaveHotel, get HT() { return HT; }, hcabs, hChoose, hPanel, hCall, get hotel() { return hotel; }, get figMesh() { return figMesh; }, hInside, hCenter, hFront, get hMaze() { return hMaze; }, F666, snapshot, restoreVeh, planeMesh, get BM() { return BM; }, startBM, endBM, bmHalls, openBadminton, bmFinish, hitEnemy, startBoss, usePortal, get boss() { return boss; }, get portal() { return portal; }, ARENA, etemples, hitTemple, harbors, makeShip, summonVehicle, attachKatana, updatePlane, inp, planes, PLANE_INFO, KATA, buildKatana, KAT, towersList, rideLift, buyTower, openLift, placeBy, towerAt, surfaceBelow, GESTURES, buildHumanoid, animH, playerCfg, scene, camera, NET, others, sendEmote, openPhone, doSpecial: () => doSpecial(stats()), summonVehicle, setWeather, get myRide() { return myRide; }, VEH, STYLES, doLogin, buySkin, buyKatana, KATANAS, get vm() { return vmKatana; }, openShop, usePower, POWERS, selectPower, enemyTarget: () => enemies.find(e => !e.dead), arenas, openDuel, startDuel, DUELS, onRoad, get duel() { return duel; }, S, P, C, G, places, etemples, temples, plots, airports, cars, planes, enemies, startGame, spawnPlane, enterVehicle, heightAt };
 })();

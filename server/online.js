@@ -40,7 +40,8 @@ export class Room {
       if (!HEX.test(key)) return new Response('Bitte neu anmelden', { status: 401 });
       const kh = await sha('jeo|' + lname + '|' + key), stored = await this.ctx.storage.get('acc:' + lname);
       if (stored && stored !== kh) return new Response('Name gehört jemand anderem', { status: 403 });
-      if (!stored) await this.ctx.storage.put('acc:' + lname, kh);
+      if (!stored) { await this.ctx.storage.put('acc:' + lname, kh); await this.ctx.storage.put('accT:' + lname, Date.now()); }
+      else if (!(await this.ctx.storage.get('accT:' + lname))) await this.ctx.storage.put('accT:' + lname, Date.now() - 3 * 864e5); // alte Konten gelten als alt
       const pair = new WebSocketPair(), c = pair[0], s = pair[1]; s.accept();
       const id = this.nextId++, me = { id, name, ws: s, state: null, cfg: null, le: 0, admin: ADMINS.includes(lname) };
       for (const p of this.socks.values()) if (p.name.toLowerCase() === name.toLowerCase()) { try { p.ws.close(4000, 'neu verbunden'); } catch (e) { } this.socks.delete(p.id); this.bc({ t: 'leave', id: p.id }); }
@@ -51,6 +52,7 @@ export class Room {
         if (typeof ev.data !== 'string' || ev.data.length > 3000) return;
         let m; try { m = JSON.parse(ev.data); } catch (e) { return; }
         if (m.t === 's' && Array.isArray(m.s) && m.s.length <= 10) {
+          { const x = +m.s[0] || 0, z = +m.s[2] || 0, mi = Math.floor(Date.now() / 60000); if (me.px != null && Math.hypot(x - me.px, z - me.pz) > 1.5 && mi !== me.actM) { me.actM = mi; me.act = (me.act || 0) + 1; } me.px = x; me.pz = z; } // aktive Spielminuten (gegen Bots)
           me.state = m.s.map(v => typeof v === 'number' && isFinite(v) ? Math.round(v * 100) / 100 : typeof v === 'string' && WORD.test(v) ? v : 0);
           this.bc({ t: 's', id, s: me.state }, id);
         } else if (m.t === 'cfg') { me.cfg = cleanCfg(m.cfg); this.bc({ t: 'cfg', id, cfg: me.cfg }, id); }
@@ -72,7 +74,7 @@ export class Room {
           }
         }
       });
-      const bye = () => { if (this.socks.get(id) === me) { this.socks.delete(id); this.bc({ t: 'leave', id }); } };
+      const bye = () => { if (me.act) { const a = me.act; me.act = 0; this.ctx.storage.get('play:' + lname).then(v => this.ctx.storage.put('play:' + lname, (v || 0) + a)).catch(() => { }); } if (this.socks.get(id) === me) { this.socks.delete(id); this.bc({ t: 'leave', id }); } };
       s.addEventListener('close', bye); s.addEventListener('error', bye);
       return new Response(null, { status: 101, webSocket: c });
     }
@@ -92,7 +94,7 @@ export class Room {
       if (typeof d.data !== 'string' || d.data.length > 100000) return json({ ok: false, err: 'zu groß' }, 400);
       if (now - (this.saved.get(lname) || 0) < 3000) return json({ ok: false, err: 'zu oft' }, 429);
       this.saved.set(lname, now);
-      if (!stored) await this.ctx.storage.put('acc:' + lname, kh);
+      if (!stored) { await this.ctx.storage.put('acc:' + lname, kh); await this.ctx.storage.put('accT:' + lname, Date.now()); }
       await this.ctx.storage.put('save:' + lname, { t: now, data: d.data });
       return json({ ok: true, t: now });
     }
@@ -136,6 +138,86 @@ export class Room {
         else if (['neu', 'arbeit', 'ok', 'nein'].includes(d.st)) r.st = d.st; else return json({ ok: false }, 400);
         await this.ctx.storage.put('hreq', idx); return json({ ok: true });
       }
+      return json({ ok: false }, 404);
+    }
+    // JapanTube: Videos, die IM SPIEL aufgenommen wurden – feste Titel, keine Kommentare, melden + Admin-Löschen
+    if (url.pathname === '/api/tube/video' && req.method === 'GET') {
+      const id = url.searchParams.get('id') || ''; if (!/^v[0-9a-z]{6,20}$/.test(id)) return new Response('x', { status: 400 });
+      const idx = (await this.ctx.storage.get('tube')) || [], v = idx.find(x => x.id === id); if (!v) return new Response('weg', { status: 404 });
+      const keys = []; for (let i = 0; i < v.n; i++) keys.push('tv:' + id + ':' + i);
+      const got = await this.ctx.storage.get(keys), parts = keys.map(k => got.get(k)).filter(Boolean), out = new Uint8Array(parts.reduce((a, b) => a + b.byteLength, 0));
+      let o = 0; for (const b of parts) { out.set(new Uint8Array(b), o); o += b.byteLength; }
+      return new Response(out, { headers: { 'content-type': v.mime, 'cache-control': 'public, max-age=86400', 'access-control-allow-origin': '*' } });
+    }
+    if (url.pathname.startsWith('/api/tube/') && req.method === 'POST') {
+      let d; try { d = await req.json(); } catch (e) { return json({ ok: false }, 400); }
+      if (!d || !okName(d.name) || !HEX.test(d.key || '')) return json({ ok: false, err: 'daten' }, 400);
+      const lname = d.name.toLowerCase(), now = Date.now();
+      const fl = this.fails.get(lname) || { n: 0, t: 0 }; if (fl.n >= 6 && now - fl.t < 60000) return json({ ok: false, err: 'zu oft' }, 429);
+      const kh = await sha('jeo|' + lname + '|' + d.key), stored = await this.ctx.storage.get('acc:' + lname);
+      if (!stored) return json({ ok: false, err: 'kein Konto' }, 403);
+      if (stored !== kh) { this.fails.set(lname, { n: (now - fl.t < 60000 ? fl.n : 0) + 1, t: now }); return json({ ok: false, err: 'passwort' }, 403); }
+      const admin = ADMINS.includes(lname), op = url.pathname.slice(10);
+      const idx = (await this.ctx.storage.get('tube')) || [], subs = (await this.ctx.storage.get('tsubs')) || {}; // subs[kanal] = [abonnenten]
+      // Gegen Bots: Geld gibt es nur für echte Spieler – Konto mind. 2 Tage alt, mind. 20 Minuten wirklich gespielt, nicht vom selben Internet-Anschluss wie der Kanal
+      const ipH = (await sha('tip|' + (req.headers.get('cf-connecting-ip') || '?'))).slice(0, 16);
+      const live = [...this.socks.values()].find(p => p.name.toLowerCase() === lname), playMin = ((await this.ctx.storage.get('play:' + lname)) || 0) + (live && live.act || 0);
+      const accT = (await this.ctx.storage.get('accT:' + lname)) || now, real = now - accT > 2 * 864e5 && playMin >= 20;
+      const ownerIps = async ch => (await this.ctx.storage.get('tips:' + ch)) || [];
+      const noteIp = async () => { const l = await ownerIps(lname); if (!l.includes(ipH)) { l.push(ipH); await this.ctx.storage.put('tips:' + lname, l.slice(-20)); } };
+      const earn = async (who, y, what) => { const k = 'tearn:' + who, e = (await this.ctx.storage.get(k)) || { y: 0, views: 0, subs: 0 }; e.y += y; e[what]++; await this.ctx.storage.put(k, e); };
+      await noteIp();
+      const pub = v => ({ id: v.id, ch: v.ch, chN: v.chN, title: v.title, icon: v.icon, t: v.t, dur: v.dur, views: v.views, thumb: v.thumb, subs: (subs[v.ch] || []).length, mine: v.ch === lname });
+      const del = async v => { const keys = []; for (let i = 0; i < v.n; i++) keys.push('tv:' + v.id + ':' + i); await this.ctx.storage.delete(keys); await this.ctx.storage.delete('tvw:' + v.id); idx.splice(idx.indexOf(v), 1); };
+      if (op === 'upload') {
+        const T = Number(d.title), b64 = typeof d.data === 'string' ? d.data : '', mime = /^video\/(mp4|webm)$/.test(d.mime) ? d.mime : null;
+        if (!Number.isInteger(T) || T < 0 || T > 40 || !mime || !b64 || b64.length > 14e6) return json({ ok: false, err: 'Video zu groß oder ungültig (max. 60 Sekunden).' }, 400);
+        const thumb = typeof d.thumb === 'string' && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(d.thumb) && d.thumb.length < 60000 ? d.thumb : null;
+        const mine = idx.filter(v => v.ch === lname), today = mine.filter(v => now - v.t < 864e5).length;
+        if (today >= 5 && !admin) return json({ ok: false, err: 'Du kannst höchstens 5 Videos pro Tag hochladen.' }, 429);
+        if (mine.length >= 12) await del(mine.sort((a, b) => a.t - b.t)[0]); // höchstens 12 Videos pro Kanal: das älteste fliegt raus
+        let bin; try { const s2 = atob(b64); bin = new Uint8Array(s2.length); for (let i = 0; i < s2.length; i++) bin[i] = s2.charCodeAt(i); } catch (e) { return json({ ok: false, err: 'kaputt' }, 400); }
+        const id = 'v' + now.toString(36) + Math.floor(Math.random() * 1e4).toString(36), CH = 120000, n = Math.ceil(bin.length / CH), put = {};
+        for (let i = 0; i < n; i++) put['tv:' + id + ':' + i] = bin.slice(i * CH, (i + 1) * CH).buffer;
+        const ks = Object.keys(put); for (let i = 0; i < ks.length; i += 100) { const o2 = {}; for (const k of ks.slice(i, i + 100)) o2[k] = put[k]; await this.ctx.storage.put(o2); }
+        idx.push({ id, ch: lname, chN: d.name, title: T, icon: Math.max(0, Math.min(15, Number(d.icon) || 0)), t: now, dur: Math.max(1, Math.min(60, Math.round(Number(d.dur) || 1))), views: 0, n, mime, thumb, rep: [] });
+        while (idx.length > 400) await del(idx.slice().sort((a, b) => a.t - b.t)[0]);
+        await this.ctx.storage.put('tube', idx); return json({ ok: true, id });
+      }
+      if (op === 'list') {
+        const vis = idx.filter(v => (v.rep || []).length < 3 || admin);
+        let l = vis;
+        if (d.ch) l = vis.filter(v => v.ch === String(d.ch).toLowerCase());
+        else if (d.feed === 'subs') l = vis.filter(v => (subs[v.ch] || []).includes(lname));
+        else if (d.feed === 'top') l = vis.slice().sort((a, b) => b.views - a.views);
+        if (d.feed !== 'top') l = l.slice().sort((a, b) => b.t - a.t);
+        const mySubs = Object.keys(subs).filter(c => subs[c].includes(lname));
+        return json({ ok: true, list: l.slice(0, 40).map(v => Object.assign(pub(v), admin ? { rep: (v.rep || []).length } : {})), mySubs, admin });
+      }
+      const v = d.id ? idx.find(x => x.id === d.id) : null;
+      if (op === 'view') {
+        if (!v) return json({ ok: false }, 404);
+        if (v.ch === lname) return json({ ok: true, own: true }); // eigene Aufrufe zählen nicht
+        const w = (await this.ctx.storage.get('tvw:' + v.id)) || []; if (w.includes(lname)) return json({ ok: true, again: true });
+        const wi = (await this.ctx.storage.get('tvi:' + v.id)) || [], pays = real && !(await ownerIps(v.ch)).includes(ipH) && !wi.includes(ipH);
+        w.push(lname); await this.ctx.storage.put('tvw:' + v.id, w.slice(-2000)); v.views++; await this.ctx.storage.put('tube', idx);
+        if (pays) { wi.push(ipH); await this.ctx.storage.put('tvi:' + v.id, wi.slice(-2000)); await earn(v.ch, 25, 'views'); }
+        return json({ ok: true, views: v.views, paid: pays });
+      }
+      if (op === 'sub') {
+        const ch = String(d.ch || '').toLowerCase(); if (!okName(ch) || ch === lname) return json({ ok: false, err: 'Du kannst dich nicht selbst abonnieren.' }, 400);
+        if (!idx.some(x => x.ch === ch) && !subs[ch]) return json({ ok: false }, 404);
+        const l = subs[ch] || (subs[ch] = []), i = l.indexOf(lname);
+        if (d.on && i < 0) { l.push(lname); const paid = (await this.ctx.storage.get('tpaid:' + ch)) || []; if (real && !paid.includes(lname) && !paid.includes('ip:' + ipH) && !(await ownerIps(ch)).includes(ipH)) { paid.push(lname, 'ip:' + ipH); await this.ctx.storage.put('tpaid:' + ch, paid.slice(-5000)); await earn(ch, 150, 'subs'); } }
+        if (!d.on && i >= 0) l.splice(i, 1);
+        await this.ctx.storage.put('tsubs', subs); return json({ ok: true, subs: l.length, on: l.includes(lname) });
+      }
+      if (op === 'me') { // verdiente Yen abholen
+        const k = 'tearn:' + lname, e = (await this.ctx.storage.get(k)) || { y: 0, views: 0, subs: 0 }; if (e.y) await this.ctx.storage.put(k, { y: 0, views: 0, subs: 0 });
+        return json({ ok: true, earn: e, subs: (subs[lname] || []).length, videos: idx.filter(x => x.ch === lname).length, real, playMin, ageDays: Math.floor((now - accT) / 864e5) });
+      }
+      if (op === 'report') { if (!v) return json({ ok: false }, 404); v.rep = v.rep || []; if (!v.rep.includes(lname) && v.ch !== lname) v.rep.push(lname); await this.ctx.storage.put('tube', idx); return json({ ok: true }); }
+      if (op === 'del') { if (!v || (v.ch !== lname && !admin)) return json({ ok: false }, 403); await del(v); await this.ctx.storage.put('tube', idx); return json({ ok: true }); }
       return json({ ok: false }, 404);
     }
     if (url.pathname === '/api/top') {
