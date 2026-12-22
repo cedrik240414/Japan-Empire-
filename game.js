@@ -3126,7 +3126,7 @@ function enterVehicle(v) {
   P.veh = v; v.ai = false; P.model.root.visible = !!(CAR_KINDS[v.kind] && (CAR_KINDS[v.kind].bike || isSeatCar(v))); P.fly = false;
   if (v.type === 'car') msg(CAR_KINDS[v.kind].boat ? 'Leinen los! W/S Gas, A/D lenken' : 'W/S Gas & Bremse, A/D lenken, Shift Turbo, F aussteigen');
   else if (v.kind === 'heli') msg(isTouch ? 'Joystick: fliegen und drehen · Steigen / Sinken: hoch und runter' : 'W/S vor/zurück, A/D drehen, Leertaste steigen, C sinken', true);
-  else msg(isTouch ? 'GAS + halten · ab ' + Math.round(PLANE_INFO[v.kind].stall * 3.6) + ' km/h Joystick hoch = abheben · Joystick runter = sinken, links/rechts = lenken · BOOST = extra schnell · 🔄 Salto, ↪️ Rolle, 🎥 Kamera' : 'Leertaste = GAS +, C = GAS − · ab ' + Math.round(PLANE_INFO[v.kind].stall * 3.6) + ' km/h W = hoch (abheben), S = runter, A/D = lenken · Shift = BOOST · X = Salto, Q = Seitwärtssalto, V = Kamera', true);
+  else msg(isTouch ? 'GAS + halten · ab ' + Math.round(PLANE_INFO[v.kind].stall * 3.6) + ' km/h Joystick hoch = abheben · Joystick runter = sinken, links/rechts = lenken · BOOST = extra schnell · 🔄 Salto, ↪️ Rolle · Wischen = Kamera drehen' : 'Leertaste = GAS +, C = GAS − · ab ' + Math.round(PLANE_INFO[v.kind].stall * 3.6) + ' km/h W = hoch (abheben), S = runter, A/D = lenken · Shift = BOOST · X = Salto, Q = Seitwärtssalto, V = Kamera', true);
   if (v.type === 'plane') { setFlightButtons(v); C.yaw = v.yaw; C.pitch = .04; }
 }
 let flyAim = false; // Flugzeuge: Kamera fest hinter dem Flugzeug, Joystick hoch/runter = steigen/sinken (wie im Video)
@@ -3141,10 +3141,11 @@ function setFlightButtons(v) {
       if (a === 'sprint') t = v.kind === 'heli' ? 'Rennen' : 'BOOST';
       if (a === 'attack' && v.kind === 'fighter') t = 'Raketen';
       if (a === 'attack' && v.kind === 'blackbird') t = '📸 Foto';
-      if (v.type === 'plane' && v.kind !== 'heli') { if (a === 'sheath') t = '🔄 Salto'; if (a === 'power') t = '↪️ Rolle'; if (a === 'view') t = '🎥 Kamera'; }
+      if (v.type === 'plane' && v.kind !== 'heli') { if (a === 'sheath') t = '🔄 Salto'; if (a === 'power') t = '↪️ Rolle'; }
       if (a === 'vehicle') t = 'Aussteigen';
     }
     b.textContent = t;
+    if (a === 'view') b.style.display = v && v.type === 'plane' && v.kind !== 'heli' ? 'none' : ''; // Kamera-Knopf beim Fliegen ausgeblendet
   });
 }
 function exitVehicle() {

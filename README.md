@@ -64,4 +64,4 @@ Three.js (MIT-Lizenz) liegt in `vendor/`.
 - 💰 Skins kosten Yen: 10 Start-Skins sind gratis, alle anderen kauft man im Handy unter „Skins kaufen“.
 - 🕶️ Blackbird Spionagejet (¥25.000, Tempel-Shop → Flugzeuge): schnellster Jet, fliegt bis 1500 m hoch, Spionagekamera fotografiert Feind-Tempel für ¥800.
 - 🚘 Fahrzeug-Menü (Taste N oder Knopf „Fahrzeuge“): alle eigenen Autos, Boote, Flugzeuge und Helis an einem Ort und direkt neben dir spawnen.
-- 🔄 Kunstflug: X / „Salto“ = Looping, Q / „Rolle“ = Seitwärtssalto. 🎥 V wechselt beim Fliegen die Kamera (Hinten, Weit, Seite, Vorne, Oben, Cockpit), auf dem Handy auch per Wischen.
+- 🔄 Kunstflug: X / „Salto“ = Looping, Q / „Rolle“ = Seitwärtssalto. 🎥 V wechselt beim Fliegen die Kamera (Hinten, Weit, Seite, Vorne, Oben, Cockpit), auf dem Handy per Wischen (kein Kamera-Knopf).
