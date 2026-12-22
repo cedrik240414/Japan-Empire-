@@ -5007,7 +5007,8 @@ function findVehicle() {
   return best;
 }
 function propCount() { return S.owned.length + S.towers.length + (S.villas || []).length; }
-function propBlock() { const pr = myProps(); if (!pr.length) return false; msg('Du kannst nur ein Zuhause haben (Grundstück, Turm, Apartment oder Villa) – du hast schon: ' + pr[0].name + '. Verkaufe es zuerst (Handy → 🏠 Mein Haus).', true); return true; }
+function propMax() { return isAdmin() ? 2 : 1; } // Admins dürfen 2 Zuhause haben
+function propBlock() { const pr = myProps(), mx = propMax(); if (pr.length < mx) return false; msg(mx > 1 ? 'Als Admin kannst du 2 Zuhause haben – du hast schon: ' + pr.map(p => p.name).join(' und ') + '. Verkaufe zuerst eins (Handy → 🏠 Mein Haus).' : 'Du kannst nur ein Zuhause haben (Grundstück, Turm, Apartment oder Villa) – du hast schon: ' + pr[0].name + '. Verkaufe es zuerst (Handy → 🏠 Mein Haus).', true); return true; }
 function removeCollider(c) {
   const i = colliders.indexOf(c); if (i >= 0) colliders.splice(i, 1);
   for (let x = Math.floor((c.x - c.hw) / CG); x <= Math.floor((c.x + c.hw) / CG); x++) for (let z = Math.floor((c.z - c.hd) / CG); z <= Math.floor((c.z + c.hd) / CG); z++) { const l = colGrid.get(x * 100000 + z); if (l) { const j = l.indexOf(c); if (j >= 0) l.splice(j, 1); } }
@@ -5436,7 +5437,7 @@ function renderHouse() {
   if (hForm.mine === null) { hForm.mine = []; hapi('mine').then(d => { if (d.ok) { hForm.mine = d.list; if (phoneApp === 'house') renderPhone(); } }); }
   let h = phoneHead('🏠 Mein Haus');
   const own = myProps();
-  if (own.length) h += `<div class="sub2">Dein Besitz</div>` + own.map((p, i) => `<div class="scard"><div class="t">${p.kind === 'tower' ? '🏙' : p.kind === 'villa' ? '🏝' : p.kind === 'apt' ? '🏢' : '⛩'} ${esc(p.name)}</div><p>Gekauft für ¥${p.price.toLocaleString('de-DE')}. Du kannst nur ein Grundstück oder einen Turm gleichzeitig haben.</p><button class="opt" data-hsell="${i}">🏷 Verkaufen für ¥${(Math.round(p.price * .75 / 10) * 10).toLocaleString('de-DE')}</button></div>`).join('');
+  if (own.length) h += `<div class="sub2">Dein Besitz</div>` + own.map((p, i) => `<div class="scard"><div class="t">${p.kind === 'tower' ? '🏙' : p.kind === 'villa' ? '🏝' : p.kind === 'apt' ? '🏢' : '⛩'} ${esc(p.name)}</div><p>Gekauft für ¥${p.price.toLocaleString('de-DE')}. ${isAdmin() ? 'Als Admin kannst du 2 Zuhause gleichzeitig haben.' : 'Du kannst nur ein Zuhause gleichzeitig haben (Grundstück, Turm, Apartment oder Villa).'}</p><button class="opt" data-hsell="${i}">🏷 Verkaufen für ¥${(Math.round(p.price * .75 / 10) * 10).toLocaleString('de-DE')}</button></div>`).join('');
   const ot = own.find(p => p.kind === 'tower'); if (ot) h += `<div class="sub2">Turm einrichten</div>` + towerSetupHTML(ot.ref);
   if (!props.length) return h + `<p class="pnote">Du hast noch kein Haus. Kaufe ein Grundstück (weiße Punkte auf der Karte) oder einen Wolkenkratzer in Neo-Tokio – dann kannst du hier einen Antrag für ein Custom-Haus stellen.</p>`;
   h += `<p class="pnote">Wünsch dir ein eigenes Haus! Beschreibe es einfach mit Text – und wenn du willst, lade noch ein Bild dazu hoch (z. B. ein gemaltes Haus, ein Lego-Haus oder ein Haus aus dem Internet). Der Antrag geht direkt an die Admins.</p>` +

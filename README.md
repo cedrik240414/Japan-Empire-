@@ -67,6 +67,6 @@ Three.js (MIT-Lizenz) liegt in `vendor/`.
 - 🔄 Kunstflug: X / „Salto“ = Looping, Q / „Rolle“ = Seitwärtssalto. 🎥 V wechselt beim Fliegen die Kamera (Hinten, Weit, Seite, Vorne, Oben, Cockpit), auf dem Handy per Wischen (kein Kamera-Knopf).
 - ☁️ Im Fahrzeug-Menü können Flugzeuge und Hubschrauber auch direkt in der Luft gespawnt werden – man sitzt sofort am Steuer.
 - 🌴 Palmeninsel (größte Insel, südlich von Tokio): riesiger Palmenwald, weißer Strand, Stege mit Booten, 7 Villen mit Pool und eigenem Steg und 3 Apartmenthäuser zum Kaufen (bringen Miete, dort kann man sich ausruhen).
-- 🏠 Jeder Spieler hat nur ein Zuhause: Grundstück, Turm, Apartment oder Villa.
+- 🏠 Jeder Spieler hat nur ein Zuhause: Grundstück, Turm, Apartment oder Villa (Admins dürfen 2 haben).
 - 🚇 U-Bahn in 16 Städten: Ziel wählen, bezahlen, hinfahren (man steuert nicht selbst). ✈ Linienflüge an jedem Flughafen – auch zu allen Inseln (Insel-Flughäfen), mit „↩ Zurück“-Rückreise.
 - 🐾 Haustiere (Handy → Haustiere): 10 Tiere, bis zu 6 wohnen bei dir zu Hause, laufen herum und lassen sich streicheln.
