@@ -184,6 +184,7 @@ const ISLANDS = [
   { id: 'wueste', name: '🏜️ Wüsteninsel', type: 'desert', lon: 141.2, lat: 33.0, r: 85 },
   { id: 'vulkan', name: '🌋 Vulkaninsel', type: 'volcano', lon: 128.9, lat: 32.3, r: 80 },
   { id: 'sakura', name: '🌸 Kirschblüteninsel', type: 'sakura', lon: 135.0, lat: 39.1, r: 60 },
+  { id: 'palmen', name: '🌴 Palmeninsel', type: 'paradise', lon: 139.0, lat: 31.6, r: 140 },
 ].map(i => Object.assign(i, { x: gx(i.lon), z: gz(i.lat) }));
 function islandAt(x, z, pad = 0) { for (const i of ISLANDS) if ((x - i.x) ** 2 + (z - i.z) ** 2 < (i.r + pad) ** 2) return i; return null; }
 /* Orte */
@@ -283,6 +284,7 @@ async function buildWorld() {
         if (is.type === 'pirate') { h += t * t * 7; const dh = Math.hypot(x - is.x - is.r * .25, z - is.z + is.r * .2); h += Math.exp(-dh * dh / 500) * 9; }
         else if (is.type === 'snow') h += t * 6 + n * 4 * t;
         else if (is.type === 'desert') h += t * 3 + (Math.sin(x * .13) + Math.sin(z * .09 + x * .05)) * 1.3 * t;
+        else if (is.type === 'paradise') { h = 1.25 + smooth(.08, .3, t) * 2.6 + t * 2.5 + n * 2.2 * smooth(.3, .6, t); }
         else if (is.type === 'volcano') { h += 55 * Math.pow(Math.min(t, .74) / .74, 1.5) * .9; if (t > .74) h -= Math.min(1, (t - .74) / .08) * 9; }
         else h += t * 4 + n * 2 * t;
       } else h = Math.max(h, -1.2 - clamp((d - is.r * .8) / 35, 0, 1) * 16);
@@ -363,6 +365,11 @@ function buildTerrain() {
     const x = pos[i * 3], h = pos[i * 3 + 1], z = pos[i * 3 + 2], ny = nrm[i * 3 + 1];
     const n = fbm(x * .02, z * .02, 2);
     const isl = islandAt(x, z, 12);
+    if (isl && isl.type === 'paradise' && h >= 0) { // weißer Strand außen, sattgrünes Palmenland innen
+      const t = 1 - Math.hypot(x - isl.x, z - isl.z) / isl.r;
+      c.copy(tmp.set(0xeadcae)).lerp(tmp.set(0x4f9a3a).lerp(GRASS2, n * .6), smooth(.16, .26, t + (n - .5) * .06));
+      tmp.copy(c).multiplyScalar(.94 + n * .12); col[i * 3] = tmp.r; col[i * 3 + 1] = tmp.g; col[i * 3 + 2] = tmp.b; continue;
+    }
     if (isl && h >= 1.6 && isl.type !== 'pirate' && isl.type !== 'sakura') {
       if (isl.type === 'desert') c.copy(SAND).lerp(tmp.set(0xd9a85a), clamp(n * 1.3, 0, 1));
       else if (isl.type === 'snow') c.copy(SNOW).lerp(tmp.set(0xcfe0f0), clamp(n, 0, 1) * .6).lerp(SAND, smooth(2.6, 1.6, h));
@@ -450,7 +457,7 @@ function updateGrass() {
     if ((x - grassCX) ** 2 + (z - grassCZ) ** 2 > GR * GR) continue;
     const h = heightAt(x, z);
     if (h < 2.3 || h > 62 || onRoad(x, z) || insideBuilding(_v.set(x, h, z))) continue;
-    const gi = islandAt(x, z); if (gi && gi.type !== 'pirate' && gi.type !== 'sakura') continue;
+    const gi = islandAt(x, z); if (gi && gi.type !== 'pirate' && gi.type !== 'sakura' && (gi.type !== 'paradise' || Math.hypot(x - gi.x, z - gi.z) > gi.r * .76)) continue;
     const s = .55 + r1 * .8;
     _m4.compose(_v.set(x, h - .05, z), _q.setFromAxisAngle(_v2.set(0, 1, 0), r2 * TAU), _s.set(s, s * (.7 + r2 * .8), s));
     grass.setMatrixAt(k, _m4); col.setHSL(.2 + r2 * .08, .42 + r1 * .2, .2 + r1 * .12); grass.setColorAt(k, col); k++;
@@ -2352,7 +2359,7 @@ const manaOf = id => Math.round(POW[id].mana * (1 - (lvlOf(id) - 1) * .06));
 /* ================= Spielzustand ================= */
 let SAVE_KEY = 'japanEmpire.save.v1';
 const BASE_SAVE = 'japanEmpire.save.v1', USERS_KEY = 'japanEmpire.users';
-const S = { twSetup: {}, towers: [], yen: 300, skins: [], look: null, style: 'samurai', sxp: {}, xp: 0, vehicles: [], tune: {}, katanas: [], katana: null, powers: [], equip: [], lvl: {}, planes: [], owned: [], destroyed: [], char: 0, sel: 0, kills: 0 };
+const S = { villas: [], pets: [], twSetup: {}, towers: [], yen: 300, skins: [], look: null, style: 'samurai', sxp: {}, xp: 0, vehicles: [], tune: {}, katanas: [], katana: null, powers: [], equip: [], lvl: {}, planes: [], owned: [], destroyed: [], char: 0, sel: 0, kills: 0 };
 const P = { slash: 0, sheathed: true, shield: 0, regen: 0, rage: 0, pos: new T.Vector3(), vel: new T.Vector3(), face: 0, onGround: false, hp: 100, maxHp: 100, mana: 100, maxMana: 100, fly: false, dash: 0, punch: 0, side: 0, cast: 0, atkCd: 0, cds: {}, model: null, veh: null, dead: 0, swim: false, inv: 0, cfg: null };
 const C = { yaw: Math.PI, pitch: .22, mode: 'tps', shake: 0, lastMouse: 0 };
 const G = { clock: 9, state: 'loading', ui: null, time: 0 };
@@ -2360,7 +2367,7 @@ const enemies = [], projectiles = [], effects = [], clones = [];
 let selChar = 0;
 
 function loadSave() { try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); return s && s.v === 1 ? s : null; } catch (e) { return null; } }
-function snapshot() { return { v: 1, spyPics: S.spyPics || [], islChest: S.islChest || {}, islFound: S.islFound || [], yokaiPrize: !!S.yokaiPrize, yokai: S.yokai, okikuHair: S.okikuHair, twSetup: S.twSetup, towers: S.towers, skins: S.skins, look: S.look, style: S.style, sxp: S.sxp, xp: S.xp, vehicles: S.vehicles, tune: S.tune, clock: G.clock, katanas: S.katanas, katana: S.katana, yen: S.yen, powers: S.powers, equip: S.equip, lvl: S.lvl, planes: S.planes, owned: S.owned, destroyed: S.destroyed, char: S.char, sel: S.sel, kills: S.kills, pos: HT && hotel ? [hotel.out.x, hotel.out.y, hotel.out.z] : YK.kis ? [YK.kis.back.x, YK.kis.back.y, YK.kis.back.z] : [P.pos.x, P.pos.y, P.pos.z], hp: P.hp, bossWon: !!S.bossWon, hotelWon: !!S.hotelWon, found: S.found || 0, veh: vehSnap(), saved: Date.now() }; }
+function snapshot() { return { v: 1, villas: S.villas || [], pets: S.pets || [], spyPics: S.spyPics || [], islChest: S.islChest || {}, islFound: S.islFound || [], yokaiPrize: !!S.yokaiPrize, yokai: S.yokai, okikuHair: S.okikuHair, twSetup: S.twSetup, towers: S.towers, skins: S.skins, look: S.look, style: S.style, sxp: S.sxp, xp: S.xp, vehicles: S.vehicles, tune: S.tune, clock: G.clock, katanas: S.katanas, katana: S.katana, yen: S.yen, powers: S.powers, equip: S.equip, lvl: S.lvl, planes: S.planes, owned: S.owned, destroyed: S.destroyed, char: S.char, sel: S.sel, kills: S.kills, pos: HT && hotel ? [hotel.out.x, hotel.out.y, hotel.out.z] : YK.kis ? [YK.kis.back.x, YK.kis.back.y, YK.kis.back.z] : [P.pos.x, P.pos.y, P.pos.z], hp: P.hp, bossWon: !!S.bossWon, hotelWon: !!S.hotelWon, found: S.found || 0, veh: vehSnap(), saved: Date.now() }; }
 // Fahrzeug, in dem man sitzt, mitspeichern (damit es nach einem Update / Weiterspielen noch da ist)
 function vehSnap() {
   const v = P.veh; if (!v || BM) return null;
@@ -3352,7 +3359,7 @@ function findInteract() {
   const consider = (pos, r, label, act) => { const d = Math.hypot(pos.x - P.pos.x, pos.z - P.pos.z); if (d < r && d < bd) { bd = d; best = { label, act }; } };
   if (!P.veh) {
     findInteractAll(consider); hotelInteract(consider); if (HT) return best;
-    toiletInteract(consider); okikuInteract(consider); islandInteract(consider); if (YK.zone) return best;
+    toiletInteract(consider); okikuInteract(consider); islandInteract(consider); villaInteract(consider); if (YK.zone) return best;
     for (const t of temples) if (t.kind === 'owned') consider(_v4h.set(t.front.x + Math.cos(t.yaw) * 7, t.front.y, t.front.z - Math.sin(t.yaw) * 7).clone(), 4, '🏠 Haus-Menü (Antrag für Custom-Haus)', () => openPhone('house'));
     for (const t of temples) consider(t.front, 9, (t.kind === 'owned' ? 'Dein Tempel – Shop öffnen' : 'Tempel-Shop öffnen'), () => openShop(t));
     for (const p of plots) if (!p.owned) consider(p, 13, 'Grundstück kaufen (¥' + p.price + ')', () => buyPlot(p));
@@ -4384,6 +4391,92 @@ function chestAt(b, x, h, z, yaw) {
   b.box('#6a3a1a', x, h + .35, z, 1.4, .7, .9, yaw).box('#8a5a2a', x, h + .8, z, 1.45, .25, .95, yaw).box('#e0b030', x, h + .55, z, 1.46, .08, .1, yaw).box('#e0b030', x, h + .55, z, .2, .3, .96, yaw);
   for (let i = 0; i < 6; i++) b.cyl('#f5c24c', x + Math.cos(i) * 1.1, h + .05, z + Math.sin(i) * 1.1, .18, .06);
 }
+/* ---------- Palmeninsel: großer Palmenwald, Apartments und Villen zum Kaufen, Stege, Strand ---------- */
+const villas = [], islPorts = [];
+function buildParadise(is, b, col, R) {
+  const occ = []; // belegte Flächen, damit Palmen nicht in Häusern wachsen
+  const free = (x, z, r) => occ.every(o => Math.hypot(o[0] - x, o[1] - z) > o[2] + r);
+  const Lw = (o, lx, lz) => [o.x + lx * Math.cos(o.yaw) + lz * Math.sin(o.yaw), o.z - lx * Math.sin(o.yaw) + lz * Math.cos(o.yaw)];
+  const jetty = (o, lz0, w = 2.2) => { // Holzsteg bis ins Wasser
+    let len = 0; for (let L = lz0; L < lz0 + 70; L += 2) { const [x, z] = Lw(o, 0, L); len = L - lz0; if (heightAt(x, z) < -1.2 && L - lz0 > 10) break; }
+    for (let L = 0; L <= len + 8; L += 2) { const [x, z] = Lw(o, 0, lz0 + L); b.box('#a7825a', x, 1.75, z, w, .16, 2.05, o.yaw); if (L % 4 === 0) for (const sd of [-1, 1]) { const [px, pz] = Lw(o, sd * (w / 2 - .1), lz0 + L); b.cyl('#6a4c30', px, .4, pz, .13, 3.2); } }
+    const [ex, ez] = Lw(o, 2.6, lz0 + len + 6); // Boot am Steg
+    b.box('#f4f4f4', ex, 1.05, ez, 2, .9, 6, o.yaw).box('#1f4e9c', ex, .7, ez, 2.05, .35, 6.05, o.yaw).box('#cfe6f2', ex, 1.8, ez, 1.6, .7, 1.6, o.yaw);
+    return len;
+  };
+  // Villen am Südstrand, jede mit Pool und eigenem Steg
+  const VNAMES = ['Villa Coral', 'Villa Lagune', 'Villa Sonnenuntergang', 'Villa Perle', 'Villa Brise', 'Villa Paradies', 'Villa Azur'];
+  const VPRICE = [90000, 105000, 120000, 135000, 150000, 175000, 220000];
+  const WOOD = ['#a0714a', '#8a5a3a', '#c09060', '#6a4a32'];
+  for (let i = 0; i < 7; i++) {
+    const ang = -.95 + i * .32, base = iSpot(is, ang, .7); if (base.h < 1.6) continue;
+    const o = { x: base.x, z: base.z, yaw: ang }, hb = Math.max(base.h, 2.2), big = i === 6;
+    const at = (lx, lz) => Lw(o, lx, lz), put = (c, lx, y, lz, w, h, d) => { const [x, z] = at(lx, lz); b.box(c, x, y, z, w, h, d, o.yaw); };
+    put('#e9e3d6', 0, hb - .3, 0, big ? 20 : 17, 1.4, 17);
+    put('#f6f4ef', 0, hb + 2.1, -2, big ? 14 : 12, 3.4, 9);
+    put('#8fc8e0', 0, hb + 2, 2.56, big ? 13 : 11, 2.6, .12);
+    put(WOOD[i % 4], -4.2, hb + 5.3, -2.5, 4, 3, 7.4);
+    put('#f6f4ef', 1.8, hb + 5.3, -2.5, 6.6, 3, 7.4);
+    put('#8fc8e0', 1.8, hb + 5.2, 1.3, 6.4, 2.2, .12);
+    put('#3a3a40', 0, hb + 3.95, -1.6, big ? 15 : 13, .3, 10.2); put('#3a3a40', -.6, hb + 6.95, -2.5, 11.6, .3, 8.4);
+    put('#2aa8e0', -2.6, hb + .45, 5.4, 7, .12, 3.4); put('#d8d2c4', -2.6, hb + .38, 5.4, 7.8, .1, 4.2);
+    for (const lx of [2.6, 4.2]) put('#f2f2f2', lx, hb + .6, 5.6, .9, .25, 2.2);
+    { const [x, z] = at(4.2, 7.2); b.add(GEO.cone, '#ff6a5a', x, hb + 2.6, z, 1.6, .7, 1.6).cyl('#eeeeee', x, hb + 1.4, z, .06, 2.4); }
+    for (const [lx, lz] of [[-7.5, -6], [7.6, 3], [-7.2, 6.5]]) { const [x, z] = at(lx, lz); palm(b, x, heightAt(x, z) - .1, z, 1.1 + R() * .3, R() * TAU); }
+    const [cx, cz] = at(0, -2); col(cx, cz, 4.6, 4.6, hb + 7.2); occ.push([base.x, base.z, 14]);
+    jetty(o, 8.6);
+    const [ix, iz] = at(0, 7.4);
+    villas.push({ id: 'villa' + i, kind: 'villa', name: VNAMES[i], price: VPRICE[i], rent: 120 + i * 25, pos: new T.Vector3(ix, hb, iz), lab: null, owned: false, top: hb + 9 });
+  }
+  // Apartmenthäuser im Norden
+  const ANAMES = ['Palm Residences A', 'Palm Residences B', 'Palm Residences C'];
+  for (let i = 0; i < 3; i++) {
+    const ang = Math.PI - .5 + i * .5, base = iSpot(is, ang, .42); if (base.h < 1.6) continue;
+    const o = { x: base.x, z: base.z, yaw: ang }, hb = Math.max(base.h, 2.4), NF = 7 + i * 2, FH = 3.2, Ht = NF * FH;
+    const at = (lx, lz) => Lw(o, lx, lz), put = (c, lx, y, lz, w, h, d) => { const [x, z] = at(lx, lz); b.box(c, x, y, z, w, h, d, o.yaw); };
+    put('#f7f5f0', 0, hb + Ht / 2, 0, 18, Ht, 12);
+    for (let f = 0; f < NF; f++) { const y = hb + f * FH; put('#7fb8d4', 0, y + 1.7, 6.04, 16.4, 1.7, .1); if (f) { put('#ffffff', 0, y + .1, 7, 18.4, .22, 2.2); put('#a8d8ea', 0, y + .65, 8.05, 18.4, .9, .06); } for (const sd of [-1, 1]) put('#7fb8d4', sd * 9.04, y + 1.7, 0, .1, 1.6, 9); }
+    put('#d9d4c8', 0, hb + Ht + .3, 0, 18.6, .6, 12.6); put('#2aa8e0', -3, hb + Ht + .7, 0, 8, .15, 6); put('#e0b030', 0, hb + 3.6, 7.6, 6, .3, 3.6);
+    { const [x, z] = at(5.5, 0); palm(b, x, hb + Ht + .5, z, .7, 0); }
+    const [cx, cz] = at(0, 0); col(cx, cz, 8.2, 8.2, hb + Ht + 1); occ.push([base.x, base.z, 16]);
+    const [ix, iz] = at(0, 11.5);
+    villas.push({ id: 'apt' + i, kind: 'apt', name: ANAMES[i], price: 50000 + i * 12000, rent: 70 + i * 20, pos: new T.Vector3(ix, hb, iz), lab: null, owned: false, top: hb + Ht + 4 });
+  }
+  // langer öffentlicher Steg im Osten + Insel-Flughafen (Hubschrauber-Platz) im Westen
+  { const e = iSpot(is, Math.PI / 2, .78); jetty({ x: e.x, z: e.z, yaw: Math.PI / 2 }, 0, 3); occ.push([e.x, e.z, 6]); }
+  const hp = iSpot(is, -Math.PI / 2, .5); b.cyl('#4a4a50', hp.x, hp.h + .1, hp.z, 9, .3).cyl('#f2f2f2', hp.x, hp.h + .27, hp.z, 6.5, .05).cyl('#4a4a50', hp.x, hp.h + .29, hp.z, 6, .05);
+  b.box('#f2f2f2', hp.x - 1.6, hp.h + .31, hp.z, .7, .04, 5).box('#f2f2f2', hp.x + 1.6, hp.h + .31, hp.z, .7, .04, 5).box('#f2f2f2', hp.x, hp.h + .31, hp.z, 3.2, .04, .7);
+  b.box('#f6f4ef', hp.x, hp.h + 1.5, hp.z - 12, 6, 3, 3.6).box('#1f6fd0', hp.x, hp.h + 3.2, hp.z - 12, 6.4, .4, 4).box('#8fc8e0', hp.x, hp.h + 1.6, hp.z - 10.15, 4, 1.6, .1);
+  col(hp.x, hp.z - 12, 3, 1.8, hp.h + 3.3); occ.push([hp.x, hp.z, 12], [hp.x, hp.z - 12, 6]);
+  islPorts.push({ is, name: 'Insel-Flughafen Palmeninsel', pos: new T.Vector3(hp.x, hp.h, hp.z - 9.3) });
+  // Strand: Sonnenschirme, Liegen, Beachvolleyball
+  for (let i = 0; i < 26; i++) { const a = R() * TAU, p = iSpot(is, a, .82 + R() * .06); if (p.h < 1.3 || p.h > 3 || !free(p.x, p.z, 3)) continue;
+    b.cyl('#eeeeee', p.x, p.h + 1.2, p.z, .05, 2.4).add(GEO.cone, pick(['#ff5a5a', '#ffd23f', '#3d8bff', '#3dd68c', '#ff8ad8'], R), p.x, p.h + 2.5, p.z, 1.5, .6, 1.5).box('#ffffff', p.x + 1.2, p.h + .3, p.z, .8, .2, 2, a); occ.push([p.x, p.z, 3]); }
+  { const v = iSpot(is, 2.2, .8); if (v.h > 1) { for (const sd of [-1, 1]) b.cyl('#dddddd', v.x + sd * 4, v.h + 1.2, v.z, .07, 2.4); b.box('#ffffff', v.x, v.h + 2.1, v.z, 8, .8, .04); occ.push([v.x, v.z, 6]); } }
+  // großer Palmenwald
+  let n = 0; for (let k = 0; k < 2600 && n < 330; k++) { const a = R() * TAU, f = Math.sqrt(R()) * .86, p = iSpot(is, a, f); if (p.h < 1.5 || !free(p.x, p.z, 2.2)) continue; palm(b, p.x, p.h - .15, p.z, .9 + R() * .55, R() * TAU); occ.push([p.x, p.z, f < .7 ? 2.6 : 4.5]); n++; }
+  return iSpot(is, 0, 0);
+}
+function villaLabel(v) {
+  if (v.lab) scene.remove(v.lab);
+  v.lab = makeLabel(v.owned ? (v.kind === 'apt' ? 'Dein Apartment: ' : 'Deine ') + v.name : v.name + '  ¥' + v.price.toLocaleString('de-DE'), 2, v.owned ? { color: '#ffd23f', bg: 'rgba(20,14,26,.85)', stroke: null } : { color: '#fff', bg: 'rgba(31,140,120,.9)', stroke: null });
+  v.lab.position.copy(v.pos).setY(v.pos.y + 4.2); scene.add(v.lab);
+}
+function ownVilla(v, fx) {
+  v.owned = true; S.villas = S.villas || []; if (!S.villas.includes(v.id)) S.villas.push(v.id); villaLabel(v);
+  if (fx) { particles.emit(v.pos.clone().setY(v.pos.y + 3), 140, '#ffd23f', { speed: 12, size: 2, life: 1.2, up: 4 }); msg('🌴 ' + v.name + ' gehört jetzt dir! Sie bringt dir Miete – und hier kannst du dich ausruhen.', true); }
+}
+function buyVilla(v) {
+  if (v.owned) return; if (propBlock()) return; if (S.yen < v.price) { msg('Dir fehlen noch ¥' + (v.price - S.yen).toLocaleString('de-DE')); return; }
+  S.yen -= v.price; sfx('buy'); ownVilla(v, true); save();
+}
+function villaInteract(consider) {
+  for (const v of villas) {
+    if (Math.abs(v.pos.x - P.pos.x) > 10 || Math.abs(v.pos.z - P.pos.z) > 10) continue;
+    if (v.owned) consider(v.pos, 4, '🛋 ' + v.name + ': ausruhen', () => { P.hp = P.maxHp; P.mana = P.maxMana; sfx('heal'); msg('😌 Du ruhst dich in deiner ' + (v.kind === 'apt' ? 'Wohnung' : 'Villa') + ' aus – volle Gesundheit!'); });
+    else consider(v.pos, 4, `🏝 ${v.name} kaufen: ¥${v.price.toLocaleString('de-DE')}`, () => buyVilla(v));
+  }
+}
 const islChests = [];
 function buildIslands() {
   for (const is of ISLANDS) {
@@ -4436,15 +4529,18 @@ function buildIslands() {
       const to = iSpot(is, 0, 1.12); for (const s of [-1, 1]) b.cyl('#d22c1c', to.x + s * 2.6, 3, to.z, .32, 8); b.box('#1a1a1a', to.x, 7.2, to.z, 7.8, .5, .7).box('#d22c1c', to.x, 6.2, to.z, 6.6, .35, .5);
       for (let i = 0; i < 6; i++) { const p = iSpot(is, i * 1.05, .5); b.box('#9a9690', p.x, p.h + .5, p.z, .5, 1, .5).box('#b8b4ac', p.x, p.h + 1.15, p.z, .8, .35, .8).pyr('#8a8680', p.x, p.h + 1.35, p.z, 1, .5, 1); }
       ch = iSpot(is, 3.1, .2);
+    } else if (is.type === 'paradise') {
+      lab = buildParadise(is, b, col, R); ch = iSpot(is, 4.6, .2);
     }
     chestAt(b, ch.x, ch.h, ch.z, 0); col(ch.x, ch.z, .75, .5, ch.h + 1);
     islChests.push({ is, pos: new T.Vector3(ch.x, ch.h, ch.z) });
     const m = b.mesh(); scene.add(m);
     for (const c of cols) addCollider(c);
+    if (is.type === 'paradise') for (const v of villas) villaLabel(v);
     const lb = makeLabel(is.name, 3.4, { color: '#fff3c0' }); lb.position.set(lab.x, lab.h + (is.type === 'volcano' ? 8 : 14), lab.z); scene.add(lb);
   }
 }
-const ISL_PRIZE = { pirate: 3000, snow: 1800, desert: 1800, volcano: 2200, sakura: 1500 };
+const ISL_PRIZE = { paradise: 2500, pirate: 3000, snow: 1800, desert: 1800, volcano: 2200, sakura: 1500 };
 function islandInteract(consider) {
   for (const c of islChests) {
     if (Math.abs(c.pos.x - P.pos.x) > 8 || Math.abs(c.pos.z - P.pos.z) > 8) continue;
@@ -4759,8 +4855,8 @@ function findVehicle() {
   for (const p of planes) { const d = p.pos.distanceTo(P.pos); if (d < 8 && d < bd) { bd = d; best = p; } }
   return best;
 }
-function propCount() { return S.owned.length + S.towers.length; }
-function propBlock() { const pr = myProps(); if (!pr.length) return false; msg('Du kannst nur ein Grundstück oder einen Turm haben – du hast schon: ' + pr[0].name + '. Verkaufe es zuerst (Handy → 🏠 Mein Haus).', true); return true; }
+function propCount() { return S.owned.length + S.towers.length + (S.villas || []).length; }
+function propBlock() { const pr = myProps(); if (!pr.length) return false; msg('Du kannst nur ein Zuhause haben (Grundstück, Turm, Apartment oder Villa) – du hast schon: ' + pr[0].name + '. Verkaufe es zuerst (Handy → 🏠 Mein Haus).', true); return true; }
 function removeCollider(c) {
   const i = colliders.indexOf(c); if (i >= 0) colliders.splice(i, 1);
   for (let x = Math.floor((c.x - c.hw) / CG); x <= Math.floor((c.x + c.hw) / CG); x++) for (let z = Math.floor((c.z - c.hd) / CG); z <= Math.floor((c.z + c.hd) / CG); z++) { const l = colGrid.get(x * 100000 + z); if (l) { const j = l.indexOf(c); if (j >= 0) l.splice(j, 1); } }
@@ -4771,6 +4867,8 @@ function sellProp(pr) {
     const p = pr.ref, t = temples.find(q => q.plotId === p.id);
     if (t) { scene.remove(t.mesh); if (t.lab) scene.remove(t.lab); for (const c of t.cols || []) removeCollider(c); temples.splice(temples.indexOf(t), 1); }
     p.owned = false; S.owned = S.owned.filter(id => id !== p.id); scene.add(p.mesh); p.label.visible = true; p.label.userData.off = false;
+  } else if (pr.kind === 'villa' || pr.kind === 'apt') {
+    const v = pr.ref; v.owned = false; S.villas = (S.villas || []).filter(id => id !== v.id); villaLabel(v);
   } else {
     const t = pr.ref; t.owned = false; S.towers = S.towers.filter(id => id !== t.id);
     scene.remove(t.label); t.label = makeLabel(t.name + '  ¥' + t.price.toLocaleString('de-DE'), 2.2, { color: '#fff', bg: 'rgba(31,111,208,.9)', stroke: null }); t.label.position.copy(t.front).setY(t.y0 + 7.4); scene.add(t.label);
@@ -5153,6 +5251,7 @@ function myProps() {
   const l = [];
   for (const id of S.owned) { const p = plots.find(q => q.id === id); if (p) l.push({ kind: 'plot', ref: p, name: 'Grundstück in ' + p.place.name, price: p.price }); }
   for (const t of towersList) if (t.owned) l.push({ kind: 'tower', ref: t, name: t.name, price: t.price });
+  for (const v of villas) if (v.owned) l.push({ kind: v.kind, ref: v, name: v.name, price: v.price });
   return l;
 }
 async function hapi(op, body, retry) {
@@ -5184,7 +5283,7 @@ function renderHouse() {
   if (hForm.mine === null) { hForm.mine = []; hapi('mine').then(d => { if (d.ok) { hForm.mine = d.list; if (phoneApp === 'house') renderPhone(); } }); }
   let h = phoneHead('🏠 Mein Haus');
   const own = myProps();
-  if (own.length) h += `<div class="sub2">Dein Besitz</div>` + own.map((p, i) => `<div class="scard"><div class="t">${p.kind === 'tower' ? '🏙' : '⛩'} ${esc(p.name)}</div><p>Gekauft für ¥${p.price.toLocaleString('de-DE')}. Du kannst nur ein Grundstück oder einen Turm gleichzeitig haben.</p><button class="opt" data-hsell="${i}">🏷 Verkaufen für ¥${(Math.round(p.price * .75 / 10) * 10).toLocaleString('de-DE')}</button></div>`).join('');
+  if (own.length) h += `<div class="sub2">Dein Besitz</div>` + own.map((p, i) => `<div class="scard"><div class="t">${p.kind === 'tower' ? '🏙' : p.kind === 'villa' ? '🏝' : p.kind === 'apt' ? '🏢' : '⛩'} ${esc(p.name)}</div><p>Gekauft für ¥${p.price.toLocaleString('de-DE')}. Du kannst nur ein Grundstück oder einen Turm gleichzeitig haben.</p><button class="opt" data-hsell="${i}">🏷 Verkaufen für ¥${(Math.round(p.price * .75 / 10) * 10).toLocaleString('de-DE')}</button></div>`).join('');
   const ot = own.find(p => p.kind === 'tower'); if (ot) h += `<div class="sub2">Turm einrichten</div>` + towerSetupHTML(ot.ref);
   if (!props.length) return h + `<p class="pnote">Du hast noch kein Haus. Kaufe ein Grundstück (weiße Punkte auf der Karte) oder einen Wolkenkratzer in Neo-Tokio – dann kannst du hier einen Antrag für ein Custom-Haus stellen.</p>`;
   h += `<p class="pnote">Wünsch dir ein eigenes Haus! Beschreibe es einfach mit Text – und wenn du willst, lade noch ein Bild dazu hoch (z. B. ein gemaltes Haus, ein Lego-Haus oder ein Haus aus dem Internet). Der Antrag geht direkt an die Admins.</p>` +
@@ -5817,7 +5916,7 @@ function update(dt) {
     coinMesh.instanceMatrix.needsUpdate = true;
     // Einkommen eigener Tempel
     incomeT += dt;
-    if (incomeT > 10) { incomeT = 0; const n = temples.filter(t => t.kind === 'owned').length; if (n) { S.yen += n * 25; msg('Tempel-Einnahmen: +¥' + (n * 25)); } const tw = towersList.filter(t => t.owned); if (tw.length) { const r = tw.reduce((a, t) => a + (t.sky ? 400 : 40 + t.NF * 6), 0); S.yen += r; msg('Miete aus deinen Türmen: +¥' + r); } }
+    if (incomeT > 10) { incomeT = 0; const n = temples.filter(t => t.kind === 'owned').length; if (n) { S.yen += n * 25; msg('Tempel-Einnahmen: +¥' + (n * 25)); } const tw = towersList.filter(t => t.owned); if (tw.length) { const r = tw.reduce((a, t) => a + (t.sky ? 400 : 40 + t.NF * 6), 0); S.yen += r; msg('Miete aus deinen Türmen: +¥' + r); } const vl = villas.filter(v => v.owned); if (vl.length) { const r = vl.reduce((a, v) => a + v.rent, 0); S.yen += r; msg('Miete von der Palmeninsel: +¥' + r); } }
     saveT += dt; if (saveT > 8) { saveT = 0; save(); }
   }
   pressed.clear();
@@ -5907,8 +6006,9 @@ function toMenu() {
 }
 function applySave(s) {
   Object.assign(S, { skins: (s.skins || []).concat(s.skins && s.skins.includes(s.char || 0) ? [] : [s.char || 0]), look: s.look || null, style: s.style || 'samurai', sxp: s.sxp || {}, xp: s.xp || 0, vehicles: s.vehicles || [], tune: s.tune || {}, katanas: s.katanas || [], katana: s.katana || null, equip: s.equip || (s.powers || []).slice(0, SLOTS), lvl: s.lvl || {}, yen: s.yen, powers: s.powers || [], planes: s.planes || [], owned: s.owned || [], destroyed: s.destroyed || [], char: s.char || 0, sel: s.sel || 0, kills: s.kills || 0 });
-  S.towers = s.towers || []; S.bossWon = !!s.bossWon; S.hotelWon = !!s.hotelWon; S.found = s.found || 0; S.twSetup = s.twSetup || {}; S.yokai = s.yokai || {}; S.yokaiPrize = !!s.yokaiPrize; S.islChest = s.islChest || {}; S.islFound = s.islFound || []; S.spyPics = s.spyPics || []; S.okikuHair = s.okikuHair || null;
+  S.towers = s.towers || []; S.bossWon = !!s.bossWon; S.hotelWon = !!s.hotelWon; S.found = s.found || 0; S.twSetup = s.twSetup || {}; S.yokai = s.yokai || {}; S.yokaiPrize = !!s.yokaiPrize; S.islChest = s.islChest || {}; S.islFound = s.islFound || []; S.spyPics = s.spyPics || []; S.villas = s.villas || []; S.pets = s.pets || []; S.okikuHair = s.okikuHair || null;
   for (const id of S.towers) { const t = towersList.find(t => t.id === id); if (t && !t.owned) ownTower(t, false); }
+  for (const id of S.villas) { const v = villas.find(v => v.id === id); if (v && !v.owned) ownVilla(v, false); }
   for (const id of S.owned) { const p = plots.find(p => p.id === id); if (p && !p.owned) ownPlot(p, false); }
   for (const id of S.destroyed) { const t = etemples.find(t => t.id === id); if (t && t.alive) destroyTemple(t, false); }
 }
@@ -5919,7 +6019,7 @@ function startGame(s) {
   if (s) applySave(s);
   else {
     let k = null; try { k = JSON.parse(sessionStorage.getItem('je.keep')); sessionStorage.removeItem('je.keep'); } catch (e) { }
-    k = k || {}; S.bossWon = !!k.bossWon; S.hotelWon = !!k.hotelWon; S.found = k.found || 0; S.twSetup = k.twSetup || {}; S.yokai = k.yokai || {}; S.yokaiPrize = !!k.yokaiPrize; S.islChest = k.islChest || {}; S.islFound = k.islFound || []; S.spyPics = k.spyPics || []; S.okikuHair = k.okikuHair || null;
+    k = k || {}; S.bossWon = !!k.bossWon; S.hotelWon = !!k.hotelWon; S.found = k.found || 0; S.twSetup = k.twSetup || {}; S.yokai = k.yokai || {}; S.yokaiPrize = !!k.yokaiPrize; S.islChest = k.islChest || {}; S.islFound = k.islFound || []; S.spyPics = k.spyPics || []; S.villas = []; S.pets = k.pets || []; S.okikuHair = k.okikuHair || null;
     Object.assign(S, { skins: k.skins || (k.char != null ? [k.char] : []), look: k.look || null, style: k.style || 'samurai', sxp: k.sxp || {}, xp: k.xp || 0, vehicles: k.vehicles || [], tune: k.tune || {}, katanas: k.katanas || [], katana: k.katana || null,
       equip: k.equip || (k.powers || []).slice(0, SLOTS), lvl: k.lvl || {}, yen: selChar === 0 ? 800 : 300, powers: k.powers || [], planes: k.planes || [], towers: [], owned: [], destroyed: [], char: selChar, sel: 0, kills: k.kills || 0 });
   }
@@ -5967,5 +6067,5 @@ async function boot(data) {
 const hot = window.claude?.hot;
 if (hot && hot.ready) hot.ready(d => boot(d)); else boot(null);
 // Test-Hook
-window.__JE = { updatePlane, fleetList, spawnSky, get mySky() { return mySky; }, spyPhoto, CHARS, ownsChar, ISLANDS, islandAt, islChests, ykPrize, groundAt, heightAt2: (x, z) => heightAt(x, z), YK, ykStart, ykRemove, ykTick, kisLeave, redRoom, renderYokaiBook, buildOkiku, get renderer() { return renderer; }, towerLocal, applyTowerSetup, HELI_SKINS, myProps, sellProp, buyPlot, temples, plots, hForm, hAdm, hapi, applyTune, renderGarage, openPhone, boardPlane, get pboard() { return P.pboard; }, finds, startPick, FIND, enterHotel, leaveHotel, get HT() { return HT; }, hcabs, hChoose, hPanel, hCall, get hotel() { return hotel; }, get figMesh() { return figMesh; }, hInside, hCenter, hFront, get hMaze() { return hMaze; }, F666, snapshot, restoreVeh, planeMesh, get BM() { return BM; }, startBM, endBM, bmHalls, openBadminton, bmFinish, hitEnemy, startBoss, usePortal, get boss() { return boss; }, get portal() { return portal; }, ARENA, etemples, hitTemple, harbors, makeShip, summonVehicle, attachKatana, updatePlane, inp, planes, PLANE_INFO, KATA, buildKatana, KAT, towersList, rideLift, buyTower, openLift, placeBy, towerAt, surfaceBelow, GESTURES, buildHumanoid, animH, playerCfg, scene, camera, NET, others, sendEmote, openPhone, doSpecial: () => doSpecial(stats()), summonVehicle, setWeather, get myRide() { return myRide; }, VEH, STYLES, doLogin, buySkin, buyKatana, KATANAS, get vm() { return vmKatana; }, openShop, usePower, POWERS, selectPower, enemyTarget: () => enemies.find(e => !e.dead), arenas, openDuel, startDuel, DUELS, onRoad, get duel() { return duel; }, S, P, C, G, places, etemples, temples, plots, airports, cars, planes, enemies, startGame, spawnPlane, enterVehicle, heightAt };
+window.__JE = { villas, islPorts, buyVilla, myProps, updatePlane, fleetList, spawnSky, get mySky() { return mySky; }, spyPhoto, CHARS, ownsChar, ISLANDS, islandAt, islChests, ykPrize, groundAt, heightAt2: (x, z) => heightAt(x, z), YK, ykStart, ykRemove, ykTick, kisLeave, redRoom, renderYokaiBook, buildOkiku, get renderer() { return renderer; }, towerLocal, applyTowerSetup, HELI_SKINS, myProps, sellProp, buyPlot, temples, plots, hForm, hAdm, hapi, applyTune, renderGarage, openPhone, boardPlane, get pboard() { return P.pboard; }, finds, startPick, FIND, enterHotel, leaveHotel, get HT() { return HT; }, hcabs, hChoose, hPanel, hCall, get hotel() { return hotel; }, get figMesh() { return figMesh; }, hInside, hCenter, hFront, get hMaze() { return hMaze; }, F666, snapshot, restoreVeh, planeMesh, get BM() { return BM; }, startBM, endBM, bmHalls, openBadminton, bmFinish, hitEnemy, startBoss, usePortal, get boss() { return boss; }, get portal() { return portal; }, ARENA, etemples, hitTemple, harbors, makeShip, summonVehicle, attachKatana, updatePlane, inp, planes, PLANE_INFO, KATA, buildKatana, KAT, towersList, rideLift, buyTower, openLift, placeBy, towerAt, surfaceBelow, GESTURES, buildHumanoid, animH, playerCfg, scene, camera, NET, others, sendEmote, openPhone, doSpecial: () => doSpecial(stats()), summonVehicle, setWeather, get myRide() { return myRide; }, VEH, STYLES, doLogin, buySkin, buyKatana, KATANAS, get vm() { return vmKatana; }, openShop, usePower, POWERS, selectPower, enemyTarget: () => enemies.find(e => !e.dead), arenas, openDuel, startDuel, DUELS, onRoad, get duel() { return duel; }, S, P, C, G, places, etemples, temples, plots, airports, cars, planes, enemies, startGame, spawnPlane, enterVehicle, heightAt };
 })();
