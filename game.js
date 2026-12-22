@@ -5563,16 +5563,21 @@ function fleetList() {
 }
 function renderFleet() {
   const L = fleetList(), grp = [['car', '🚗 Autos'], ['boat', '⛵ Boote'], ['plane', '✈️ Flugzeuge'], ['heli', '🚁 Hubschrauber']];
-  return phoneHead('🚘 Meine Fahrzeuge') + `<p class="pnote">Alle deine Fahrzeuge. Tippe auf <b>Spawnen</b> und es erscheint direkt neben dir. Boote erscheinen im Wasser in der Nähe, Flugzeuge brauchen etwas Platz. Neue Fahrzeuge kaufst du in der 🚗 Garage, Flugzeuge im Tempel-Shop. Taste: <b>N</b></p>` +
+  return phoneHead('🚘 Meine Fahrzeuge') + `<p class="pnote">Alle deine Fahrzeuge. Tippe auf <b>Spawnen</b> und es erscheint direkt neben dir. Boote erscheinen im Wasser in der Nähe, Flugzeuge brauchen etwas Platz – oder du spawnst sie mit ☁️ direkt in der Luft und sitzt sofort drin. Neue Fahrzeuge kaufst du in der 🚗 Garage, Flugzeuge im Tempel-Shop. Taste: <b>N</b></p>` +
     grp.map(([t, title]) => { const l = L.filter(f => f.t === t); if (!l.length) return ''; return `<div class="sub2">${title} (${l.length})</div>` + l.map(f =>
-      `<div class="scard"><div class="t"><b style="background:${f.col}">${f.icon}</b>${esc(f.name)}</div><p>max. ${Math.round(f.max * 3.6)} km/h</p><div class="opts"><button class="opt on" data-spawn="${t === 'car' || t === 'boat' ? 'v' : 'p'}|${f.k}">Spawnen</button></div></div>`).join(''); }).join('') +
+      `<div class="scard"><div class="t"><b style="background:${f.col}">${f.icon}</b>${esc(f.name)}</div><p>max. ${Math.round(f.max * 3.6)} km/h</p><div class="opts"><button class="opt on" data-spawn="${t === 'car' || t === 'boat' ? 'v' : 'p'}|${f.k}">Spawnen</button>${t === 'plane' || t === 'heli' ? `<button class="opt" data-spawn="a|${f.k}">☁️ In der Luft spawnen</button>` : ''}</div></div>`).join(''); }).join('') +
     (S.vehicles.length ? '' : '<p class="pnote">Du hast noch kein Auto – kauf eins in der 🚗 Garage!</p>');
 }
-function spawnSky(kind) {
+function spawnSky(kind, air) {
   if (P.veh) { msg('Steig zuerst aus.'); return; }
   if (HT || YK.zone) { msg('Hier kannst du kein Flugzeug rufen.'); return; }
   const heli = PLANE_INFO[kind].heli, fx = -Math.sin(C.yaw), fz = -Math.cos(C.yaw);
   let pos = null; const need = heli ? 6 : 12;
+  if (air) { // in der Luft: über dir, du sitzt sofort am Steuer und fliegst los
+    pos = new T.Vector3(P.pos.x, 0, P.pos.z); let top = 0;
+    for (let r = 0; r <= 120; r += 30) top = Math.max(top, heightAt(P.pos.x + fx * r, P.pos.z + fz * r), surfaceBelow(P.pos.x + fx * r, P.pos.z + fz * r, 2000) || 0);
+    pos.y = Math.max(top, 0) + (heli ? 45 : 140);
+  } else
   outer: for (let r = heli ? 10 : 18; r < 200; r += 6) for (let k = 0; k < 16; k++) {
     const a = Math.atan2(fx, fz) + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * TAU / 16, x = P.pos.x + Math.sin(a) * r, z = P.pos.z + Math.cos(a) * r;
     if (heightAt(x, z) < .3 || onRoad(x, z) && !heli) continue;
@@ -5581,15 +5586,21 @@ function spawnSky(kind) {
   if (!pos) { msg('Hier ist kein Platz – geh auf eine freie Fläche!'); return; }
   if (mySky) { scene.remove(mySky.mesh); const i = planes.indexOf(mySky); if (i >= 0) planes.splice(i, 1); }
   const m = planeMesh(kind); scene.add(m);
-  const yaw = Math.atan2(fx, fz) + Math.PI;
-  pos.y += PLANE_INFO[kind].gear;
+  const yaw = Math.atan2(fx, fz) + (air ? 0 : Math.PI);
+  if (!air) pos.y += PLANE_INFO[kind].gear;
   const v = { type: 'plane', kind, mesh: m, prop: m.userData.prop, pos, yaw, pitch: 0, roll: 0, speed: 0, throttle: 0, mine: true };
   m.position.copy(pos); m.rotation.set(0, yaw, 0); planes.push(v); mySky = v;
   particles.emit(_v.copy(pos).setY(pos.y + 1), 40, '#ffffff', { speed: 5, size: 1.4, life: .6 }); sfx('buy');
-  msg(PLANE_INFO[kind].name + ' ist da! Geh hin und drück F.'); closeUI();
+  closeUI();
+  if (air) {
+    if (S.katana && !P.sheathed) { P.sheathed = true; attachKatana(); }
+    enterVehicle(v); v.throttle = heli ? 0 : .8; v.speed = heli ? 0 : PLANE_INFO[kind].stall * 1.6; v.landed = false;
+    msg('☁️ ' + PLANE_INFO[kind].name + ' in der Luft – du fliegst schon!', true); return;
+  }
+  msg(PLANE_INFO[kind].name + ' ist da! Geh hin und drück F.');
 }
 function wireFleet(b) {
-  b.querySelectorAll('[data-spawn]').forEach(x => x.onclick = () => { const [t, k] = x.dataset.spawn.split('|'); if (t === 'v') summonVehicle(k); else spawnSky(k); });
+  b.querySelectorAll('[data-spawn]').forEach(x => x.onclick = () => { const [t, k] = x.dataset.spawn.split('|'); if (t === 'v') summonVehicle(k); else spawnSky(k, t === 'a'); });
 }
 function renderGarage() {
   const shop = phoneArg === 'boats', list = Object.entries(VEH).filter(([k, v]) => shop ? v.boat : (!v.boat || S.vehicles.includes(k)));

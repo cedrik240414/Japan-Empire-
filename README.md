@@ -65,3 +65,4 @@ Three.js (MIT-Lizenz) liegt in `vendor/`.
 - 🕶️ Blackbird Spionagejet (¥25.000, Tempel-Shop → Flugzeuge): schnellster Jet, fliegt bis 1500 m hoch, Spionagekamera fotografiert Feind-Tempel für ¥800.
 - 🚘 Fahrzeug-Menü (Taste N oder Knopf „Fahrzeuge“): alle eigenen Autos, Boote, Flugzeuge und Helis an einem Ort und direkt neben dir spawnen.
 - 🔄 Kunstflug: X / „Salto“ = Looping, Q / „Rolle“ = Seitwärtssalto. 🎥 V wechselt beim Fliegen die Kamera (Hinten, Weit, Seite, Vorne, Oben, Cockpit), auf dem Handy per Wischen (kein Kamera-Knopf).
+- ☁️ Im Fahrzeug-Menü können Flugzeuge und Hubschrauber auch direkt in der Luft gespawnt werden – man sitzt sofort am Steuer.
