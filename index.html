@@ -135,6 +135,7 @@ h2{margin:0 0 8px;font-size:24px}
 #who{font-size:13px;opacity:.9;margin-bottom:6px}#who a{color:var(--gold)}.adm{background:#ffd23f;color:#111;border-radius:6px;padding:1px 6px;font-weight:900;font-size:11px}
 .ch.locked img{filter:grayscale(.85) brightness(.55)}.ch.locked span::before{content:'🔒 '}
 button:disabled{opacity:.45;cursor:not-allowed}
+#fleetBtn{position:absolute;left:14px;top:288px;pointer-events:auto;background:rgba(23,18,28,.85);border:2px solid #ff8a3d;font-size:13px}
 #phoneBtn{position:absolute;left:14px;top:240px;pointer-events:auto;background:rgba(23,18,28,.85);border:2px solid #4ff6ff;font-size:13px}
 #clock{font-size:12px;opacity:.85;margin-top:2px}
 #combo{position:absolute;right:30px;top:42%;font-size:42px;font-weight:900;color:#ffd23f;text-shadow:0 3px 0 #b3201f,0 0 18px rgba(255,180,40,.6);opacity:0;transition:opacity .4s;pointer-events:none;font-style:italic}
@@ -160,7 +161,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .scard{background:#2a2231;border-radius:14px;padding:12px;margin-bottom:10px;border:2px solid transparent}.scard .t{display:flex;align-items:center;gap:8px;font-weight:800}.scard .t b{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;font-size:20px}.scard .t small{opacity:.7;margin-left:auto}.scard p{font-size:13px;margin:6px 0}
 .lvl{display:grid;grid-template-columns:120px 1fr auto;gap:8px;align-items:center;font-size:13px;margin:8px 0}.lvl i{height:10px;background:#0006;border-radius:5px;overflow:hidden}.lvl s{display:block;height:100%;background:var(--gold)}
 #tbtns button[data-b=special]{background:rgba(122,63,176,.9)}
-@media(max-width:700px){#phone{place-items:center;padding:0}#phoneBtn{top:auto;bottom:300px;left:22px;min-height:40px;font-size:12px}#combo{font-size:28px;right:12px}}
+@media(max-width:700px){#phone{place-items:center;padding:0}#phoneBtn{top:auto;bottom:300px;left:22px;min-height:40px;font-size:12px}#fleetBtn{top:auto;bottom:348px;left:22px;min-height:40px;font-size:12px}#combo{font-size:28px;right:12px}}
 .rank{width:100%;border-collapse:collapse;font-size:13px}.rank th,.rank td{padding:6px 4px;text-align:left;border-bottom:1px solid #ffffff14}.rank tr.me td{color:var(--gold);font-weight:800}
 #noseMark{position:absolute;width:26px;height:26px;margin:-13px 0 0 -13px;border:3px solid #ffe08a;border-radius:50%;pointer-events:none;display:none;box-shadow:0 0 6px #0008}
 *{touch-action:manipulation}#game,#game canvas,#joy,#tbtns button{touch-action:none}
@@ -232,6 +233,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
   </div>
   <button id="heroBtn">Held wechseln (K)</button>
   <button id="phoneBtn">📱 Handy (P)</button>
+  <button id="fleetBtn">🚘 Fahrzeuge (N)</button>
   <div id="combo"></div>
   <canvas id="mini" width="170" height="170"></canvas>
   <div id="cross"></div>
