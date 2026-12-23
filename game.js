@@ -128,7 +128,7 @@ const worldLabels = []; let labelT = 0;
 function updateLabels(dt) {
   if ((labelT -= dt) > 0) return; labelT = .25;
   const px = camera.position.x, pz = camera.position.z;
-  for (const l of worldLabels) { if (l.userData.off) { l.visible = false; continue; } const dx = l.position.x - px, dz = l.position.z - pz; l.visible = dx * dx + dz * dz < 95 * 95; }
+  for (const l of worldLabels) { if (l.userData.off) { l.visible = false; continue; } const dx = l.position.x - px, dz = l.position.z - pz; const fr = l.userData.far || 95; l.visible = dx * dx + dz * dz < fr * fr; }
 }
 
 /* ================= Geografie Japan ================= */
@@ -337,7 +337,7 @@ async function buildWorld() {
   await progress(.62, 'Reisfelder und Strommasten …');
   buildScenery();
   await progress(.68, 'Wälder werden gepflanzt …');
-  buildTrees(); buildIslands(); buildMetro();
+  buildTrees(); buildIslands(); buildMetro(); buildSights();
   await progress(.76, 'Wolken ziehen auf …');
   buildClouds();
   buildCoins();
@@ -2368,7 +2368,7 @@ const enemies = [], projectiles = [], effects = [], clones = [];
 let selChar = 0;
 
 function loadSave() { try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); return s && s.v === 1 ? s : null; } catch (e) { return null; } }
-function snapshot() { return { v: 1, trip: S.trip || null, villas: S.villas || [], pets: S.pets || [], spyPics: S.spyPics || [], islChest: S.islChest || {}, islFound: S.islFound || [], yokaiPrize: !!S.yokaiPrize, yokai: S.yokai, okikuHair: S.okikuHair, twSetup: S.twSetup, towers: S.towers, skins: S.skins, look: S.look, style: S.style, sxp: S.sxp, xp: S.xp, vehicles: S.vehicles, tune: S.tune, clock: G.clock, katanas: S.katanas, katana: S.katana, yen: S.yen, powers: S.powers, equip: S.equip, lvl: S.lvl, planes: S.planes, owned: S.owned, destroyed: S.destroyed, char: S.char, sel: S.sel, kills: S.kills, pos: HT && hotel ? [hotel.out.x, hotel.out.y, hotel.out.z] : YK.kis ? [YK.kis.back.x, YK.kis.back.y, YK.kis.back.z] : [P.pos.x, P.pos.y, P.pos.z], hp: P.hp, bossWon: !!S.bossWon, hotelWon: !!S.hotelWon, found: S.found || 0, veh: vehSnap(), saved: Date.now() }; }
+function snapshot() { return { v: 1, sights: S.sights || [], sightPics: S.sightPics || [], trip: S.trip || null, villas: S.villas || [], pets: S.pets || [], spyPics: S.spyPics || [], islChest: S.islChest || {}, islFound: S.islFound || [], yokaiPrize: !!S.yokaiPrize, yokai: S.yokai, okikuHair: S.okikuHair, twSetup: S.twSetup, towers: S.towers, skins: S.skins, look: S.look, style: S.style, sxp: S.sxp, xp: S.xp, vehicles: S.vehicles, tune: S.tune, clock: G.clock, katanas: S.katanas, katana: S.katana, yen: S.yen, powers: S.powers, equip: S.equip, lvl: S.lvl, planes: S.planes, owned: S.owned, destroyed: S.destroyed, char: S.char, sel: S.sel, kills: S.kills, pos: HT && hotel ? [hotel.out.x, hotel.out.y, hotel.out.z] : YK.kis ? [YK.kis.back.x, YK.kis.back.y, YK.kis.back.z] : [P.pos.x, P.pos.y, P.pos.z], hp: P.hp, bossWon: !!S.bossWon, hotelWon: !!S.hotelWon, found: S.found || 0, veh: vehSnap(), saved: Date.now() }; }
 // Fahrzeug, in dem man sitzt, mitspeichern (damit es nach einem Update / Weiterspielen noch da ist)
 function vehSnap() {
   const v = P.veh; if (!v || BM) return null;
@@ -2425,7 +2425,7 @@ addEventListener('keydown', e => {
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(k)) e.preventDefault();
   if (!e.repeat) {
     if (k === 'KeyE') pressed.add('interact'); else if (k === 'KeyF') pressed.add('vehicle'); else if (k === 'KeyV') pressed.add('view');
-    else if (k === 'KeyM') pressed.add('map'); else if (k === 'KeyK') pressed.add('heroes'); else if (k === 'KeyH') pressed.add('help'); else if (k === 'KeyQ') pressed.add('power'); else if (k === 'KeyX') pressed.add('sheath'); else if (k === 'KeyG') pressed.add('special'); else if (k === 'KeyP') pressed.add('phone'); else if (k === 'KeyN') pressed.add('fleet'); else if (k === 'KeyR') toggleRec(); else if (k === 'KeyT') pressed.add('emotes'); else if (k === 'KeyL') pressed.add('flyaim');
+    else if (k === 'KeyM') pressed.add('map'); else if (k === 'KeyK') pressed.add('heroes'); else if (k === 'KeyH') pressed.add('help'); else if (k === 'KeyQ') pressed.add('power'); else if (k === 'KeyX') pressed.add('sheath'); else if (k === 'KeyG') pressed.add('special'); else if (k === 'KeyP') pressed.add('phone'); else if (k === 'KeyN') pressed.add('fleet'); else if (k === 'KeyR') toggleRec(); else if (k === 'KeyO') { if (PH.on) photoClose(); else photoOpen(); } else if (k === 'Enter' && PH.on) PH.snap = true; else if (k === 'KeyT') pressed.add('emotes'); else if (k === 'KeyL') pressed.add('flyaim');
     if (k === 'Space') pressed.add('jumpEdge');
     else if (/^Digit[1-6]$/.test(k)) selectPower(+k.slice(5) - 1);
   }
@@ -4520,28 +4520,32 @@ const TUBE_TITLES = ['Mein Salto mit dem Flugzeug', 'Seitwärtssalto-Show', 'Bla
 const TUBE_ICONS = ['🎬', '✈️', '🔥', '🏝', '👻', '⚔️', '🚗', '🐾', '🏠', '😂', '🌅', '🚤', '🏆', '💰', '🎮', '⭐'];
 const TB = { tab: 'new', list: null, mySubs: [], admin: false, sel: null, ch: null, busy: false, err: '', me: null, viewed: new Set(), claimT: -999 };
 const tapi = (op, body) => hapi(op, body, false, 'tube');
-function tubeUploadForm() {
-  if (!REC.blob) return;
-  if ((REC.dur || 0) > 61) { msg('Das Video ist zu lang – für JapanTube höchstens 60 Sekunden. Nimm ein kürzeres auf!', true); return; }
+function tubeUploadForm(opt = {}) {
+  const ph = opt.photo || null;
+  if (!ph && !REC.blob) return;
+  if (!ph && (REC.dur || 0) > 61) { msg('Das Video ist zu lang – für JapanTube höchstens 60 Sekunden. Nimm ein kürzeres auf!', true); return; }
   if (!G.user || !G.user.key) { msg('Für JapanTube brauchst du ein Konto (anmelden).', true); return; }
-  if (REC.blob.size > 10.2e6) { msg('Das Video ist zu groß (max. 10 MB).', true); return; }
-  let T = 0, I = 0;
+  if (!ph && REC.blob.size > 10.2e6) { msg('Das Video ist zu groß (max. 10 MB).', true); return; }
+  let T = ph ? (ph.selfie ? 28 : 23) : 0, I = ph ? 0 : 0, txt = '';
+  if (G.ui) closeUI();
   const draw = () => {
-    $('liftT').textContent = '📺 Hochladen';
-    $('liftB').innerHTML = `<p class="pnote">Wähle einen Titel und ein Symbol. Eigene Texte gibt es nicht – so bleibt JapanTube für alle sicher.</p><div class="sub2">Titel</div><div class="opts">${TUBE_TITLES.map((t, i) => `<button class="opt ${i === T ? 'on' : ''}" data-tt="${i}">${t}</button>`).join('')}</div><div class="sub2">Symbol</div><div class="opts">${TUBE_ICONS.map((c, i) => `<button class="opt ${i === I ? 'on' : ''}" data-ti="${i}">${c}</button>`).join('')}</div><div class="lfloors"><button class="opt on" data-up="1">⬆️ Jetzt hochladen: ${TUBE_ICONS[I]} ${TUBE_TITLES[T]}</button><button class="opt" data-back="1">Zurück</button></div><p class="pnote" id="tupst"></p>`;
+    $('liftT').textContent = ph ? '📺 Foto hochladen' : '📺 Video hochladen';
+    $('liftB').innerHTML = (ph ? `<img class="recv" src="${ph.data}" alt="">` : '') + `<div class="sub2">Eigener Titel (optional)</div><input id="tutxt" class="chinp" maxlength="40" placeholder="z. B. Mein bester Salto!" value="${esc(txt)}" autocomplete="off"><p class="pnote">Keine Schimpfwörter, keine Namen von echten Orten, wo du wohnst, keine Nummern, Links oder Social-Media-Namen – sonst wird der Titel abgelehnt. Ohne eigenen Titel nehmen wir den ausgewählten:</p><div class="opts">${TUBE_TITLES.map((t, i) => `<button class="opt ${i === T ? 'on' : ''}" data-tt="${i}">${t}</button>`).join('')}</div><div class="sub2">Symbol</div><div class="opts">${TUBE_ICONS.map((c, i) => `<button class="opt ${i === I ? 'on' : ''}" data-ti="${i}">${c}</button>`).join('')}</div><div class="lfloors"><button class="opt on" data-up="1">⬆️ Jetzt hochladen</button><button class="opt" data-back="1">Abbrechen</button></div><p class="pnote" id="tupst"></p>`;
+    const ti = $('liftB').querySelector('#tutxt'); ti.oninput = () => { txt = ti.value; }; ti.onkeydown = e => e.stopPropagation();
     $('liftB').querySelectorAll('[data-tt]').forEach(x => x.onclick = () => { T = +x.dataset.tt; draw(); });
     $('liftB').querySelectorAll('[data-ti]').forEach(x => x.onclick = () => { I = +x.dataset.ti; draw(); });
-    $('liftB').querySelector('[data-back]').onclick = () => { closeUI(); showRec(); };
+    $('liftB').querySelector('[data-back]').onclick = () => { closeUI(); if (!ph) showRec(); else openPhone('gallery'); };
     $('liftB').querySelector('[data-up]').onclick = async e => {
       const bt = e.currentTarget; if (bt.disabled) return; bt.disabled = true; $('tupst').textContent = 'Wird hochgeladen … bitte warten';
-      const thumb = await tubeThumb(REC.url).catch(() => null);
-      const data = await new Promise(res => { const fr = new FileReader(); fr.onload = () => res(String(fr.result).split(',')[1] || ''); fr.onerror = () => res(''); fr.readAsDataURL(REC.blob); });
-      const d = await tapi('upload', { title: T, icon: I, mime: REC.blob.type.split(';')[0] || 'video/webm', dur: REC.dur || 1, thumb, data });
-      if (d.ok) { closeUI(); TB.list = null; TB.sel = null; TB.tab = 'mine'; sfx('buy'); msg('📺 Hochgeladen! Dein Video ist jetzt auf deinem Kanal.', true); openPhone('tube'); }
+      let body;
+      if (ph) { const big = await shrinkJpeg(ph.data, 1280, .82), th = await shrinkJpeg(ph.data, 256, .6); body = { mime: 'image/jpeg', dur: 0, thumb: th, data: (big || ph.data).split(',')[1] }; }
+      else { const thumb = await tubeThumb(REC.url).catch(() => null); const data = await new Promise(res => { const fr = new FileReader(); fr.onload = () => res(String(fr.result).split(',')[1] || ''); fr.onerror = () => res(''); fr.readAsDataURL(REC.blob); }); body = { mime: REC.blob.type.split(';')[0] || 'video/webm', dur: REC.dur || 1, thumb, data }; }
+      const d = await tapi('upload', Object.assign({ title: T, icon: I, text: txt.trim() || null }, body));
+      if (d.ok) { closeUI(); TB.list = null; TB.sel = null; TB.tab = 'mine'; sfx('buy'); msg(ph ? '📺 Foto hochgeladen!' : '📺 Video hochgeladen!', true); openPhone('tube'); }
       else { bt.disabled = false; $('tupst').textContent = '❌ ' + (d.err || 'Hochladen hat nicht geklappt.'); }
     };
   };
-  draw();
+  draw(); openUI('lift');
 }
 function tubeThumb(url) { // kleines Vorschaubild aus dem Video
   return new Promise((res, rej) => {
@@ -4571,7 +4575,7 @@ function renderTube() {
   let h = phoneHead('📺 JapanTube') + `<div class="opts">${tabs.map(([k, l]) => `<button class="opt ${TB.tab === k ? 'on' : ''}" data-ttab="${k}">${l}</button>`).join('')}</div>`;
   if (TB.sel) {
     const v = TB.sel, sub = TB.mySubs.includes(v.ch);
-    h += `<video class="recv" id="tubev" src="${API}/api/tube/video?id=${v.id}" controls playsinline></video><div class="sub2">${TUBE_ICONS[v.icon] || '🎬'} ${esc(TUBE_TITLES[v.title] || 'Video')}</div><p class="pnote">Kanal <b>${esc(v.chN)}</b> · ${v.subs} Abonnenten · ${v.views} Aufrufe · ${tubeAgo(v.t)}</p><div class="opts">` +
+    h += (v.photo ? `<img class="recv" id="tubei" src="${API}/api/tube/video?id=${v.id}" alt="">` : `<video class="recv" id="tubev" src="${API}/api/tube/video?id=${v.id}" controls playsinline></video>`) + `<div class="sub2">${TUBE_ICONS[v.icon] || '🎬'} ${esc(v.text || TUBE_TITLES[v.title] || 'Video')}</div><p class="pnote">Kanal <b>${esc(v.chN)}</b> · ${v.subs} Abonnenten · ${v.views} Aufrufe · ❤️ ${v.likes || 0} · ${tubeAgo(v.t)}</p><div class="opts"><button class="opt ${v.liked ? 'on' : ''}" data-tlike="1">${v.liked ? '❤️ Gefällt mir' : '🤍 Gefällt mir'}</button>` +
       (v.mine ? '<button class="opt" disabled>Dein eigenes Video</button>' : `<button class="opt ${sub ? '' : 'on'}" data-tsub="${sub ? 0 : 1}">${sub ? '✓ Abonniert – beenden' : '⭐ Abonnieren'}</button>`) +
       `<button class="opt" data-tch="1">Kanal ansehen</button>${v.mine ? '' : '<button class="opt" data-trep="1">🚩 Melden</button>'}${v.mine || TB.admin ? '<button class="opt" data-tdel="1">🗑 Löschen</button>' : ''}<button class="opt" data-tclose="1">‹ Zurück zur Liste</button></div>`;
     return h;
@@ -4581,12 +4585,15 @@ function renderTube() {
   if (TB.err) h += `<p class="pnote">❌ ${esc(TB.err)}</p>`;
   if (TB.list === null || TB.busy) return h + '<p class="pnote">Lädt …</p>';
   if (!TB.list.length) return h + `<p class="pnote">${TB.tab === 'subs' ? 'Du hast noch keine Kanäle abonniert.' : TB.tab === 'mine' || TB.tab === 'ch' ? 'Hier gibt es noch keine Videos.' : 'Noch keine Videos – lade das erste hoch!'}</p>`;
-  return h + TB.list.map((v, i) => `<div class="scard tvc" data-tv="${i}"><div class="tthumb" style="${v.thumb ? `background-image:url(${v.thumb})` : ''}">${v.thumb ? '' : TUBE_ICONS[v.icon] || '🎬'}<i>${v.dur}s</i></div><div><b>${TUBE_ICONS[v.icon] || '🎬'} ${esc(TUBE_TITLES[v.title] || 'Video')}</b><p>${esc(v.chN)} · ${v.views} Aufrufe · ${tubeAgo(v.t)}${v.rep ? ' · 🚩' + v.rep : ''}</p></div></div>`).join('');
+  return h + TB.list.map((v, i) => `<div class="scard tvc" data-tv="${i}"><div class="tthumb" style="${v.thumb ? `background-image:url(${v.thumb})` : ''}">${v.thumb ? '' : TUBE_ICONS[v.icon] || '🎬'}<i>${v.photo ? 'Foto' : v.dur + 's'}</i></div><div><b>${v.photo ? '📷' : TUBE_ICONS[v.icon] || '🎬'} ${esc(v.text || TUBE_TITLES[v.title] || 'Video')}</b><p>${esc(v.chN)} · ${v.views} Aufrufe · ❤️ ${v.likes || 0} · ${tubeAgo(v.t)}${v.rep ? ' · 🚩' + v.rep : ''}</p></div></div>`).join('');
 }
 function wireTube(b) {
   b.querySelectorAll('[data-ttab]').forEach(x => x.onclick = () => { TB.tab = x.dataset.ttab; TB.sel = null; TB.list = null; renderPhone(); });
   b.querySelectorAll('[data-tv]').forEach(x => x.onclick = () => { TB.sel = TB.list[+x.dataset.tv]; renderPhone(); });
   const v = TB.sel; if (!v) return;
+  const countView = () => { if (!v.mine && !TB.viewed.has(v.id)) { TB.viewed.add(v.id); tapi('view', { id: v.id }).then(d => { if (d.ok && d.views) v.views = d.views; }); } };
+  const im = b.querySelector('#tubei'); if (im) im.onload = countView;
+  b.querySelector('[data-tlike]').onclick = async () => { const d = await tapi('like', { id: v.id, on: !v.liked }); if (d.ok) { v.likes = d.likes; v.liked = d.liked; renderPhone(); } };
   const vid = b.querySelector('#tubev'); if (vid) vid.onplay = () => { if (!v.mine && !TB.viewed.has(v.id)) { TB.viewed.add(v.id); tapi('view', { id: v.id }).then(d => { if (d.ok && d.views) v.views = d.views; }); } };
   const q = s2 => b.querySelector(s2);
   q('[data-tclose]').onclick = () => { TB.sel = null; renderPhone(); };
@@ -4594,6 +4601,246 @@ function wireTube(b) {
   if (q('[data-tsub]')) q('[data-tsub]').onclick = async () => { const on = q('[data-tsub]').dataset.tsub === '1', d = await tapi('sub', { ch: v.ch, on }); if (d.ok) { v.subs = d.subs; TB.mySubs = TB.mySubs.filter(c => c !== v.ch).concat(d.on ? [v.ch] : []); msg(on ? '⭐ Du hast ' + v.chN + ' abonniert!' : 'Abo beendet.'); } else msg(d.err || 'Hat nicht geklappt.'); renderPhone(); };
   if (q('[data-trep]')) q('[data-trep]').onclick = async () => { if (!confirm('Dieses Video melden? Admins schauen es sich an.')) return; await tapi('report', { id: v.id }); msg('🚩 Danke! Das Video wurde gemeldet.'); };
   if (q('[data-tdel]')) q('[data-tdel]').onclick = async () => { if (!confirm('Video wirklich löschen?')) return; const d = await tapi('del', { id: v.id }); if (d.ok) { TB.sel = null; TB.list = null; msg('🗑 Video gelöscht.'); renderPhone(); } };
+}
+
+/* ---------- Kamera: Fotos und Selfies (das Handy in der Hand macht das Foto) + Galerie ---------- */
+const PH = { on: false, selfie: true, ang: 0, pose: 0, yo: 0, snap: false, phone: null, stick: null };
+const PH_ANG = [['🤳 Normal', -1.75, -.25, .7], ['⬆️ Von oben', -2.55, -.2, .75], ['⬇️ Von unten', -1.05, -.3, .7], ['↔️ Seitlich', -1.6, -.95, .7], ['🦯 Selfie-Stick', -2.1, -.3, 1.9]];
+const PH_CAM = [[.95, .25, .12], [.85, .2, .75], [.85, .22, -.4], [.7, .8, .1], [2.1, .35, .8]]; // vorne, seitlich, hoch
+const PH_POSE = ['✌️ Peace', '👋 Winken', '😎 Cool', '💪 Stark', '🙂 Normal'];
+function photoOpen() {
+  if (G.state !== 'play' || G.ui || P.veh || P.dead > 0 || HT) { if (P.veh) msg('Steig zuerst aus, um Fotos zu machen.'); return; }
+  PH.on = true; PH.yo = 0; YK.freeze = true; $('photoui').classList.remove('hide'); photoUI();
+}
+function photoClose() { PH.on = false; YK.freeze = false; $('photoui').classList.add('hide'); if (PH.phone) { PH.phone.parent && PH.phone.parent.remove(PH.phone); } camera.fov = 70; camera.updateProjectionMatrix(); }
+function photoUI() {
+  const u = $('photoui');
+  u.querySelector('.phmode').innerHTML = `<button class="opt ${PH.selfie ? 'on' : ''}" data-phm="1">🤳 Selfie</button><button class="opt ${PH.selfie ? '' : 'on'}" data-phm="0">📷 Normal</button>`;
+  u.querySelector('.phopts').innerHTML = PH.selfie ? `<div>${PH_ANG.map((a, i) => `<button class="opt ${PH.ang === i ? 'on' : ''}" data-pha="${i}">${a[0]}</button>`).join('')}</div><div>${PH_POSE.map((a, i) => `<button class="opt ${PH.pose === i ? 'on' : ''}" data-php="${i}">${a}</button>`).join('')}</div><small>Wischen / Maus = Blickwinkel drehen</small>` : '<small>Das Foto zeigt genau, was du gerade siehst.</small>';
+  u.querySelectorAll('[data-phm]').forEach(b => b.onclick = e => { e.stopPropagation(); PH.selfie = b.dataset.phm === '1'; photoUI(); });
+  u.querySelectorAll('[data-pha]').forEach(b => b.onclick = e => { e.stopPropagation(); PH.ang = +b.dataset.pha; photoUI(); });
+  u.querySelectorAll('[data-php]').forEach(b => b.onclick = e => { e.stopPropagation(); PH.pose = +b.dataset.php; photoUI(); });
+}
+function phoneMesh() { const b = new PB(); b.box('#15151a', 0, 0, 0, .075, .15, .012).box('#3a6ea5', 0, 0, .007, .065, .13, .002).cyl('#333', .022, .055, -.008, .008, .006, Math.PI / 2); return b.mesh(); }
+function photoTick(dt) { // nach update(): Pose und Kamera für das Selfie
+  if (!PH.on) return;
+  const h = P.model;
+  if (PH.selfie && h) {
+    if (PH.dx) { PH.yo = clamp(PH.yo - PH.dx * .004, -1.4, 1.4); PH.dx = 0; }
+    const a = PH_ANG[PH.ang];
+    h.root.rotation.y = P.face;
+    h.sR.rotation.x = a[1]; h.sR.rotation.z = a[2] + PH.yo * .35; h.eR.rotation.x = -.05;
+    const p = PH.pose; // linke Hand
+    if (p === 0) { h.sL.rotation.x = -2.5; h.sL.rotation.z = .35; h.eL.rotation.x = -1.7; }
+    else if (p === 1) { h.sL.rotation.x = -2.8; h.sL.rotation.z = .5 + Math.sin(G.time * 9) * .25; h.eL.rotation.x = -.4; }
+    else if (p === 2) { h.sL.rotation.x = -.3; h.sL.rotation.z = .1; h.eL.rotation.x = -1.9; h.head.rotation.x = -.15; }
+    else if (p === 3) { h.sL.rotation.x = -1.3; h.sL.rotation.z = 1.2; h.eL.rotation.x = -2.1; }
+    else { h.sL.rotation.x = 0; h.sL.rotation.z = .07; h.eL.rotation.x = -.12; }
+    if (!PH.phone) PH.phone = phoneMesh();
+    if (PH.phone.parent !== h.eR) { h.eR.add(PH.phone); }
+    if (!PH.stick) { const sb = new PB(); sb.cyl('#222', 0, -.55, 0, .012, 1.1); PH.stick = sb.mesh(); }
+    if (PH.ang === 4) { if (PH.stick.parent !== h.eR) h.eR.add(PH.stick); } else if (PH.stick.parent) PH.stick.parent.remove(PH.stick);
+    h.root.updateMatrixWorld(true);
+    const head = new T.Vector3(); h.head.getWorldPosition(head); head.y += .1 * (h.scale || 1);
+    const sh = new T.Vector3(); h.sR.getWorldPosition(sh); const side = sh.sub(head).setY(0).normalize();
+    const cam = PH_CAM[PH.ang], yaw = P.face + PH.yo, fw = new T.Vector3(Math.sin(yaw), 0, Math.cos(yaw)), sc = h.scale || 1;
+    camera.position.copy(head).addScaledVector(fw, cam[0] * sc).addScaledVector(side, cam[1] * sc).add(_v.set(0, cam[2] * sc, 0));
+    PH.phone.position.set(0, -(PH.ang === 4 ? 1.1 : .42), .02); PH.phone.rotation.set(Math.PI / 2, 0, 0);
+    camera.lookAt(head.x, head.y - (PH.ang === 4 ? .45 : .08) * sc, head.z);
+    camera.fov = PH.ang === 4 ? 70 : 78; camera.updateProjectionMatrix();
+  } else if (PH.phone && PH.phone.parent) PH.phone.parent.remove(PH.phone);
+}
+function photoSnapNow() { // direkt nach renderer.render aufgerufen
+  PH.snap = false;
+  try {
+    const W = canvas.width, Hh = canvas.height, sc = Math.min(1, 1280 / Math.max(W, Hh)), c = document.createElement('canvas'); c.width = Math.round(W * sc); c.height = Math.round(Hh * sc);
+    c.getContext('2d').drawImage(canvas, 0, 0, c.width, c.height);
+    const data = c.toDataURL('image/jpeg', .85);
+    const f = $('phflash'); f.classList.remove('go'); void f.offsetWidth; f.classList.add('go'); sfx('beep');
+    const sight = nearSight(P.pos, 130);
+    galAdd({ id: 'p' + Date.now().toString(36), t: Date.now(), data, selfie: PH.selfie, sight: sight ? sight.name : null }).then(() => msg('📸 Foto gespeichert! Handy → 🖼 Galerie'));
+    if (sight) sightPhoto(sight);
+  } catch (e) { msg('Foto hat nicht geklappt.'); }
+}
+// Galerie im Gerät (IndexedDB), höchstens 30 Fotos
+function galDB() { return new Promise((res, rej) => { const r = indexedDB.open('japanEmpirePhotos', 1); r.onupgradeneeded = () => r.result.createObjectStore('p', { keyPath: 'id' }); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); }
+async function galAll() { try { const db = await galDB(); return await new Promise(res => { const q = db.transaction('p').objectStore('p').getAll(); q.onsuccess = () => res(q.result.sort((a, b) => b.t - a.t)); q.onerror = () => res([]); }); } catch (e) { return []; } }
+async function galAdd(ph) { try { const db = await galDB(), all = await galAll(); const tx = db.transaction('p', 'readwrite'), st = tx.objectStore('p'); st.put(ph); for (const o of all.slice(29)) st.delete(o.id); await new Promise(r => { tx.oncomplete = r; tx.onerror = r; }); } catch (e) { } }
+async function galDel(id) { try { const db = await galDB(), tx = db.transaction('p', 'readwrite'); tx.objectStore('p').delete(id); await new Promise(r => { tx.oncomplete = r; tx.onerror = r; }); } catch (e) { } }
+const GAL = { list: null, sel: null };
+function shrinkJpeg(dataUrl, max, q) { return new Promise(res => { const im = new Image(); im.onload = () => { const sc = Math.min(1, max / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.round(im.width * sc); c.height = Math.round(im.height * sc); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); res(c.toDataURL('image/jpeg', q)); }; im.onerror = () => res(null); im.src = dataUrl; }); }
+function renderGallery() {
+  if (GAL.list === null) { galAll().then(l => { GAL.list = l; if (phoneApp === 'gallery') renderPhone(); }); return phoneHead('🖼 Galerie') + '<p class="pnote">Lädt …</p>'; }
+  if (GAL.sel) {
+    const p = GAL.sel;
+    return phoneHead('🖼 Foto') + `<img class="recv" src="${p.data}" alt="">${p.sight ? `<p class="pnote">📍 ${esc(p.sight)}</p>` : ''}<div class="lfloors"><button class="opt on" data-gup="1">📺 Auf JapanTube hochladen</button><button class="opt" data-gsend="1">💬 An einen Freund schicken</button><a class="opt" href="${p.data}" download="japan-empire-foto.jpg">💾 Herunterladen</a><button class="opt" data-gdel="1">🗑 Löschen</button><button class="opt" data-gback="1">‹ Zurück</button></div>`;
+  }
+  return phoneHead('🖼 Galerie') + `<p class="pnote">Deine Fotos aus dem Spiel (bleiben auf deinem Gerät, max. 30). Neue Fotos: Knopf „📷 Kamera“.</p>` +
+    (GAL.list.length ? `<div class="galg">${GAL.list.map((p, i) => `<img src="${p.data}" data-gi="${i}" alt="">`).join('')}</div>` : '<p class="pnote">Noch keine Fotos.</p>');
+}
+function wireGallery(b) {
+  b.querySelectorAll('[data-gi]').forEach(x => x.onclick = () => { GAL.sel = GAL.list[+x.dataset.gi]; renderPhone(); });
+  const q = s2 => b.querySelector(s2); if (!GAL.sel) return;
+  q('[data-gback]').onclick = () => { GAL.sel = null; renderPhone(); };
+  q('[data-gdel]').onclick = async () => { if (!confirm('Foto löschen?')) return; await galDel(GAL.sel.id); GAL.sel = null; GAL.list = null; renderPhone(); };
+  q('[data-gup]').onclick = () => tubeUploadForm({ photo: GAL.sel });
+  q('[data-gsend]').onclick = () => { const back = CH.backTo; CH.backTo = null; CH.pickPhoto = GAL.sel; CH.conv = null; openPhone('chat'); if (back) chatOpenConv(back); else msg('Wähle einen Freund, dem du das Foto schicken willst.'); };
+}
+
+/* ---------- JapanChat: Freunden schreiben (feste Sätze + Emojis) und Spiel-Fotos schicken ---------- */
+// Sicherheit: nur Freunde (beide müssen zustimmen), kein freier Text, Blockieren jederzeit.
+const CHAT_PHRASES = ['Hallo! 👋', 'Wie geht\'s?', 'Mir geht\'s gut!', 'Wo bist du?', 'Ich bin in Tokio', 'Ich bin auf der Palmeninsel', 'Komm zu mir!', 'Ich komme!', 'Warte auf mich!', 'Lass uns ein Rennen fahren!', 'Lass uns zusammen fliegen!', 'Duell? ⚔️', 'Badminton? 🏸', 'Komm in mein Haus!', 'Schau dir mein Video an! 📺', 'Cooles Foto!', 'Wow! 😮', 'Haha 😂', 'GG! 🏆', 'Gut gemacht!', 'Danke! 🙏', 'Bitte!', 'Ja ✅', 'Nein ❌', 'Vielleicht 🤔', 'Hilfe! 🆘', 'Ich hab einen Mythos gesehen! 👻', 'Bis später!', 'Ich muss los 👋', 'Gute Nacht 🌙'];
+const CHAT_EMO = ['😀', '😂', '😎', '🥳', '😮', '😢', '😡', '👍', '👎', '❤️', '🔥', '⭐', '🏆', '🎉', '👻', '🐱', '🐶', '🌴', '✈️', '🚗', '⚔️', '💰', '🏯', '🗻'];
+const CH = { st: null, conv: null, msgs: null, busy: false, pickPhoto: null, add: '', err: '', pollT: 0, tab: 'emo' };
+const capi = (op, body) => hapi(op, body, false, 'chat');
+async function chatState() { const d = await capi('state'); if (d.ok) { CH.st = d; chatBadge(); } else CH.err = d.err || 'Keine Verbindung'; return d; }
+function chatBadge() { const n = CH.st ? CH.st.fr.reduce((a, f) => a + (f.un || 0), 0) + CH.st.req.length : 0; const ic = document.querySelector('[data-app="chat"]'); if (ic) ic.dataset.badge = n || ''; CH.unread = n; }
+async function chatOpenConv(f) { CH.conv = f; CH.msgs = null; renderPhone(); const d = await capi('conv', { who: f.n }); CH.msgs = d.ok ? d.msgs : []; f.un = 0; chatBadge(); if (phoneApp === 'chat') { renderPhone(); chatScroll(); } }
+function chatScroll() { const b = document.querySelector('.chlog'); if (b) b.scrollTop = b.scrollHeight; }
+function chatMsgHTML(m) {
+  const mine = m.f === (G.user && G.user.name.toLowerCase());
+  const body = m.k === 'p' ? esc(CHAT_PHRASES[m.v] || '…') : m.k === 'e' ? `<span class="chemo">${CHAT_EMO[m.v] || '❓'}</span>` : m.k === 'img' ? `<img src="${API}/api/chat/img?id=${m.img}" alt="Foto" loading="lazy">` : '';
+  return `<div class="chm ${mine ? 'me' : ''}"><div>${body}</div><small>${new Date(m.t).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })}</small></div>`;
+}
+function renderChat() {
+  if (!G.user || !G.user.key) return phoneHead('💬 JapanChat') + '<p class="pnote">Für JapanChat brauchst du ein Konto. Melde dich im Startmenü an.</p>';
+  if (!CH.st && !CH.busy) { CH.busy = true; chatState().then(() => { CH.busy = false; if (phoneApp === 'chat') renderPhone(); }); }
+  if (CH.conv) {
+    const f = CH.conv;
+    let h = phoneHead('💬 ' + esc(f.N)) + `<div class="chlog">${CH.msgs === null ? '<p class="pnote">Lädt …</p>' : CH.msgs.length ? CH.msgs.map(chatMsgHTML).join('') : '<p class="pnote">Noch keine Nachrichten. Sag hallo!</p>'}</div>`;
+    if (CH.pickPhoto) h += `<div class="lfloors"><button class="opt on" data-csph="1">📷 Foto an ${esc(f.N)} schicken</button><button class="opt" data-cnoph="1">Abbrechen</button></div>`;
+    h += `<div class="opts"><button class="opt ${CH.tab === 'emo' ? 'on' : ''}" data-ctab="emo">😀 Emojis</button><button class="opt ${CH.tab === 'txt' ? 'on' : ''}" data-ctab="txt">💬 Sätze</button><button class="opt" data-cph="1">🖼 Foto</button></div>`;
+    h += CH.tab === 'emo' ? `<div class="chemos">${CHAT_EMO.map((e, i) => `<button data-ce="${i}">${e}</button>`).join('')}</div>` : `<div class="opts">${CHAT_PHRASES.map((p, i) => `<button class="opt" data-cp="${i}">${esc(p)}</button>`).join('')}</div>`;
+    h += `<div class="opts"><button class="opt" data-cback="1">‹ Zurück</button><button class="opt" data-crem="1">Freund entfernen</button><button class="opt" data-cblock="1">🚫 Blockieren</button></div>`;
+    return h;
+  }
+  let h = phoneHead('💬 JapanChat') + `<p class="pnote">Schreib deinen Freunden mit Sätzen und Emojis und schick ihnen deine Spiel-Fotos. Freund werden geht nur, wenn ihr beide zustimmt.${CH.pickPhoto ? '<br><b>📷 Wähle einen Freund für dein Foto.</b>' : ''}</p>`;
+  h += `<div class="sub2">Freund hinzufügen</div><div class="opts"><input id="chadd" class="chinp" maxlength="20" placeholder="Spielername" value="${esc(CH.add)}" autocomplete="off"><button class="opt on" data-cadd="1">Anfrage senden</button></div>`;
+  if (CH.err) h += `<p class="pnote">❌ ${esc(CH.err)}</p>`;
+  if (!CH.st) return h + '<p class="pnote">Lädt …</p>';
+  if (CH.st.req.length) h += `<div class="sub2">Freundschaftsanfragen</div>` + CH.st.req.map(r => `<div class="scard"><div class="t">👤 ${esc(r.N)}</div><div class="opts"><button class="opt on" data-cyes="${esc(r.n)}">✅ Annehmen</button><button class="opt" data-cno="${esc(r.n)}">❌ Ablehnen</button><button class="opt" data-cbl="${esc(r.n)}">🚫 Blockieren</button></div></div>`).join('');
+  h += `<div class="sub2">Freunde (${CH.st.fr.length})</div>` + (CH.st.fr.length ? CH.st.fr.map((f, i) => `<div class="scard tvc" data-cf="${i}"><div class="chav">${esc(f.N[0] || '?').toUpperCase()}<i class="${f.on ? 'on' : ''}"></i></div><div><b>${esc(f.N)}</b>${f.un ? ` <span class="chun">${f.un}</span>` : ''}<p>${f.on ? '🟢 online' : 'offline'}</p></div></div>`).join('') : '<p class="pnote">Noch keine Freunde. Gib oben den Namen eines Mitspielers ein.</p>');
+  if (CH.st.bl.length) h += `<div class="sub2">Blockiert</div><div class="opts">${CH.st.bl.map(n => `<button class="opt" data-cunbl="${esc(n)}">🚫 ${esc(n)} – entblocken</button>`).join('')}</div>`;
+  return h;
+}
+function wireChat(b) {
+  const q = s2 => b.querySelector(s2), act = async (op, who, extra) => { const d = await capi(op, Object.assign({ who }, extra || {})); if (!d.ok) msg(d.err || 'Hat nicht geklappt.'); await chatState(); renderPhone(); return d; };
+  if (CH.conv) {
+    const f = CH.conv, send = async body => { const d = await capi('send', Object.assign({ who: f.n }, body)); if (d.ok) { (CH.msgs = CH.msgs || []).push(d.m); sfx('ding'); renderPhone(); chatScroll(); } else msg(d.err || 'Senden hat nicht geklappt.'); return d; };
+    b.querySelectorAll('[data-ctab]').forEach(x => x.onclick = () => { CH.tab = x.dataset.ctab; renderPhone(); chatScroll(); });
+    b.querySelectorAll('[data-ce]').forEach(x => x.onclick = () => send({ k: 'e', v: +x.dataset.ce }));
+    b.querySelectorAll('[data-cp]').forEach(x => x.onclick = () => send({ k: 'p', v: +x.dataset.cp }));
+    q('[data-cph]').onclick = () => { GAL.sel = null; GAL.list = null; CH.pickPhoto = null; CH.backTo = f; openPhone('gallery'); msg('Tippe ein Foto an und dann „An einen Freund schicken“.'); };
+    if (q('[data-csph]')) q('[data-csph]').onclick = async () => { const ph = CH.pickPhoto; CH.pickPhoto = null; const small = await shrinkJpeg(ph.data, 720, .72); if (!small) return; const d = await send({ k: 'img', img: small.split(',')[1] }); if (d.ok) msg('📷 Foto geschickt!'); };
+    if (q('[data-cnoph]')) q('[data-cnoph]').onclick = () => { CH.pickPhoto = null; renderPhone(); };
+    q('[data-cback]').onclick = () => { CH.conv = null; renderPhone(); };
+    q('[data-crem]').onclick = () => { if (confirm(f.N + ' als Freund entfernen?')) { CH.conv = null; act('remove', f.n); } };
+    q('[data-cblock]').onclick = () => { if (confirm(f.N + ' blockieren? Ihr könnt euch dann nicht mehr schreiben.')) { CH.conv = null; act('block', f.n); } };
+    chatScroll(); return;
+  }
+  const inp2 = q('#chadd'); if (inp2) { inp2.oninput = () => { CH.add = inp2.value; }; inp2.onkeydown = e => e.stopPropagation(); }
+  if (q('[data-cadd]')) q('[data-cadd]').onclick = async () => { const n = (CH.add || '').trim(); if (!n) return; const d = await capi('add', { who: n }); if (d.ok) { CH.add = ''; msg(d.friends ? '🤝 Ihr seid jetzt Freunde!' : d.already ? 'Ihr seid schon Freunde.' : '📨 Anfrage an ' + n + ' gesendet.'); } else msg(d.err || 'Hat nicht geklappt.'); await chatState(); renderPhone(); };
+  b.querySelectorAll('[data-cyes]').forEach(x => x.onclick = () => act('answer', x.dataset.cyes, { yes: true }));
+  b.querySelectorAll('[data-cno]').forEach(x => x.onclick = () => act('answer', x.dataset.cno, { yes: false }));
+  b.querySelectorAll('[data-cbl]').forEach(x => x.onclick = () => act('block', x.dataset.cbl));
+  b.querySelectorAll('[data-cunbl]').forEach(x => x.onclick = () => act('unblock', x.dataset.cunbl));
+  b.querySelectorAll('[data-cf]').forEach(x => x.onclick = () => chatOpenConv(CH.st.fr[+x.dataset.cf]));
+}
+function chatTick() { // alle 30 s (offenes Gespräch: alle 5 s) nach neuen Nachrichten schauen
+  if (!G.user || !G.user.key) return;
+  const open = G.ui === 'phone' && phoneApp === 'chat' && CH.conv, every = open ? 5 : 30;
+  if (G.time - CH.pollT < every) return; CH.pollT = G.time;
+  if (open) { const f = CH.conv; capi('conv', { who: f.n }).then(d => { if (d.ok && CH.conv === f && (!CH.msgs || d.msgs.length !== CH.msgs.length)) { CH.msgs = d.msgs; renderPhone(); chatScroll(); } }); }
+  else { const before = CH.unread || 0; chatState().then(() => { if ((CH.unread || 0) > before) { sfx('ding'); msg('💬 Neue Nachricht in JapanChat!', true); } if (G.ui === 'phone' && phoneApp === 'chat' && !CH.conv) renderPhone(); }); }
+}
+
+/* ---------- Sehenswürdigkeiten: berühmte Orte Japans zum Entdecken und Fotografieren ---------- */
+const SIGHT_DEF = [
+  { id: 'tokyotower', name: 'Tokyo Tower', lon: 139.745, lat: 35.66, kind: 'tower', desc: 'Der rot-weiße Fernsehturm von Tokio.' },
+  { id: 'skytree', name: 'Tokyo Skytree', lon: 139.81, lat: 35.71, kind: 'skytree', desc: 'Der höchste Turm Japans.' },
+  { id: 'kinkaku', name: 'Kinkaku-ji (Goldener Pavillon)', lon: 135.73, lat: 35.04, kind: 'kinkaku', desc: 'Ein Tempel ganz aus Gold an einem Teich in Kyoto.' },
+  { id: 'inari', name: 'Fushimi Inari (1000 Tore)', lon: 135.79, lat: 34.97, kind: 'inari', desc: 'Ein Weg durch hunderte rote Torii.' },
+  { id: 'osakajo', name: 'Burg Osaka', lon: 135.53, lat: 34.72, kind: 'castle', desc: 'Die große Burg mit grünen Dächern.' },
+  { id: 'himeji', name: 'Burg Himeji (Weißer Reiher)', lon: 134.69, lat: 34.84, kind: 'himeji', desc: 'Die schönste weiße Burg Japans.' },
+  { id: 'itsuku', name: 'Itsukushima-Torii', lon: 132.3, lat: 34.28, kind: 'torii', desc: 'Das große rote Tor steht im Meer.' },
+  { id: 'daibutsu', name: 'Großer Buddha von Kamakura', lon: 139.54, lat: 35.32, kind: 'buddha', desc: 'Eine riesige Bronzefigur.' },
+  { id: 'fuji', name: 'Gipfel des Fuji', lon: 138.73, lat: 35.36, kind: 'peak', desc: 'Der höchste Berg Japans.' },
+  { id: 'clock', name: 'Uhrturm von Sapporo', lon: 141.38, lat: 43.08, kind: 'clock', desc: 'Ein altes Holzhaus mit Uhrturm.' },
+];
+const sights = [];
+function nearSight(pos, r) { let b = null, bd = r; for (const s of sights) { const d = Math.hypot(s.x - pos.x, s.z - pos.z); if (d < bd) { bd = d; b = s; } } return b; }
+function sightSpot(def) {
+  const x0 = gx(def.lon), z0 = gz(def.lat);
+  if (def.kind === 'peak') { let best = null; for (let r = 0; r < 30; r += 2) for (let k = 0; k < 12; k++) { const x = x0 + Math.sin(k) * r, z = z0 + Math.cos(k) * r, h = heightAt(x, z); if (!best || h > best.h) best = { x, z, h }; } return best; }
+  if (def.kind === 'torii') { for (let r = 0; r < 200; r += 6) for (let k = 0; k < 24; k++) { const a = k / 24 * TAU, x = x0 + Math.sin(a) * r, z = z0 + Math.cos(a) * r, h = heightAt(x, z); if (h < -1.2 && h > -4 && heightAt(x + Math.sin(a) * 25, z + Math.cos(a) * 25) > 1) return { x, z, h: 0, face: a }; } return null; }
+  const need = { tower: 9, skytree: 8, kinkaku: 20, inari: 6, castle: 18, himeji: 20, buddha: 9, clock: 7 }[def.kind] || 8;
+  return freeSpot(x0, z0, 0, 260, need);
+}
+function buildSights() {
+  const b = new PB();
+  for (const def of SIGHT_DEF) {
+    const sp = sightSpot(def); if (!sp) continue;
+    const { x, z } = sp, h = def.kind === 'torii' ? 0 : def.kind === 'peak' ? sp.h : sp.h; let top = 12, cols = [];
+    const C2 = (hw, hd, t, ox = 0, oz = 0) => cols.push({ x: x + ox, z: z + oz, hw, hd, top: t });
+    if (def.kind === 'tower') { // Gitterturm rot/weiß
+      for (let i = 0; i < 12; i++) { const y = h + i * 6, w = 2 + 15 * Math.pow(1 - i / 12, 1.8), c = i % 2 ? '#f2f2f2' : '#e8452c';
+        for (const [sx, sz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) b.box(c, x + sx * w / 2, y + 3, z + sz * w / 2, .7, 6.2, .7);
+        for (const s2 of [-1, 1]) { b.box(c, x, y + 5.8, z + s2 * w / 2, w, .45, .45); b.box(c, x + s2 * w / 2, y + 5.8, z, .45, .45, w); b.box(c, x, y + 3, z + s2 * w / 2, w * 1.12, .25, .25, 0, 0, s2 * .78); b.box(c, x + s2 * w / 2, y + 3, z, .25, .25, w * 1.12, 0, s2 * .78); } }
+      b.box('#f6f2e8', x, h + 24.5, z, 12, 3, 12).box('#7fb8d4', x, h + 24.6, z, 12.2, 1.6, 12.2).box('#f6f2e8', x, h + 43, z, 6, 2.4, 6).cyl('#e8452c', x, h + 80, z, .4, 10).cyl('#f2f2f2', x, h + 88, z, .25, 8);
+      top = 92; C2(9, 9, h + 30);
+    } else if (def.kind === 'skytree') {
+      for (let i = 0; i < 20; i++) { const y = h + i * 6, r = 7 - i * .27; b.cyl(i % 2 ? '#e8f0f6' : '#cfe0ec', x, y + 3, z, r, 6.1); }
+      b.cyl('#9fc8e0', x, h + 66, z, 7.5, 5).cyl('#f2f6fa', x, h + 69, z, 7.8, .8).cyl('#9fc8e0', x, h + 92, z, 5, 3.5).cyl('#f2f6fa', x, h + 125, z, .9, 20).cyl('#e8f0f6', x, h + 140, z, .4, 10);
+      top = 145; C2(7, 7, h + 120);
+    } else if (def.kind === 'kinkaku') {
+      b.cyl('#3a7aa8', x, h + .1, z + 6, 20, .25).cyl('#5a8a3a', x - 8, h + .25, z + 12, 3, .4);
+      const G2 = '#e0b030', R2 = '#3a2a1e';
+      b.box('#d8c8a0', x, h + .5, z - 4, 11, 1, 9).box(G2, x, h + 2.6, z - 4, 9, 3.2, 7).box(R2, x, h + 4.4, z - 4, 11, .5, 9).box(G2, x, h + 6.3, z - 4, 8, 3, 6).box(R2, x, h + 8, z - 4, 9.6, .5, 7.6).box(G2, x, h + 9.8, z - 4, 5.4, 2.8, 4.4);
+      b.pyr(R2, x, h + 11.2, z - 4, 7, 2.4, 6).sph(G2, x, h + 14, z - 4, .5, .7, .5);
+      top = 15; C2(5.5, 4.5, h + 12, 0, -4);
+    } else if (def.kind === 'inari') {
+      const yaw = R0(); for (let i = 0; i < 40; i++) { const ox = Math.sin(yaw) * i * 1.6, oz = Math.cos(yaw) * i * 1.6, hh = heightAt(x + ox, z + oz);
+        for (const s2 of [-1, 1]) { const px = x + ox + Math.cos(yaw) * s2 * 1.4, pz = z + oz - Math.sin(yaw) * s2 * 1.4; b.cyl('#e8501c', px, hh + 1.8, pz, .17, 3.6).cyl('#1a1a1a', px, hh + .2, pz, .2, .4); }
+        b.box('#1a1a1a', x + ox, hh + 3.75, z + oz, 3.8, .3, .4, yaw).box('#e8501c', x + ox, hh + 3.3, z + oz, 3.2, .22, .3, yaw); }
+      top = 6;
+    } else if (def.kind === 'castle' || def.kind === 'himeji') {
+      const wall = def.kind === 'himeji' ? '#f4f4f0' : '#f2f0ea', roof = def.kind === 'himeji' ? '#5a6a72' : '#3a7a5a', S2 = def.kind === 'himeji' ? 1.15 : 1;
+      b.box('#8a8478', x, h + 4, z, 30 * S2, 8, 30 * S2).box('#6a6458', x, h + 8.2, z, 31 * S2, .4, 31 * S2);
+      let y = h + 8.4; for (let i = 0; i < 5; i++) { const w = (22 - i * 3.6) * S2, hh = 3.4; b.box(wall, x, y + hh / 2, z, w, hh, w * .82); b.pyr(roof, x, y + hh, z, w + 3, 2.2, w * .82 + 3); y += hh + 1.6; }
+      b.sph('#e0b030', x - 2, y + .4, z, .4, .8, .4).sph('#e0b030', x + 2, y + .4, z, .4, .8, .4);
+      top = y + 3; C2(15 * S2, 15 * S2, h + 8.4); C2(11 * S2, 9 * S2, y);
+    } else if (def.kind === 'torii') {
+      const a = sp.face || 0, ca = Math.cos(a), sa = Math.sin(a);
+      for (const s2 of [-1, 1]) { b.cyl('#d8301c', x + ca * s2 * 6, 6, z - sa * s2 * 6, .9, 16); b.cyl('#1a1a1a', x + ca * s2 * 6, -1, z - sa * s2 * 6, 1.05, 3); for (const t2 of [-1, 1]) b.cyl('#d8301c', x + ca * s2 * 6 + sa * t2 * 2.4, 4, z - sa * s2 * 6 + ca * t2 * 2.4, .45, 10); }
+      b.box('#1a1a1a', x, 14.6, z, 19, 1, 1.6, a).box('#d8301c', x, 13.6, z, 17, .9, 1.3, a).box('#d8301c', x, 11.3, z, 14.5, .8, 1, a).box('#e8d8a0', x, 12.4, z, 1.6, 1.6, .3, a);
+      top = 16; C2(7, 7, 16);
+    } else if (def.kind === 'buddha') {
+      const BR = '#5e7a6a'; b.box('#8a8478', x, h + 1, z, 12, 2, 10).sph(BR, x, h + 4.5, z, 5, 3, 4).sph(BR, x, h + 8.5, z - .5, 3.6, 4.5, 3).sph(BR, x, h + 13.2, z, 2.2, 2.5, 2.2).sph('#4e6a5a', x, h + 14.8, z, 1.2, .9, 1.2);
+      for (const s2 of [-1, 1]) b.sph(BR, x + s2 * 2, h + 13.4, z, .4, 1.1, .4); b.sph(BR, x, h + 6.8, z + 2.8, 2.6, .8, 1);
+      top = 17; C2(5.5, 4.5, h + 15);
+    } else if (def.kind === 'clock') {
+      b.box('#f4f0e8', x, h + 3, z, 12, 6, 8).pyr('#8a2a2a', x, h + 6, z, 13, 3, 9).box('#f4f0e8', x, h + 9.5, z + 2, 3.4, 7, 3.4).box('#2a2a30', x, h + 10.5, z + 3.75, 2.2, 2.2, .1).box('#f8f8f8', x, h + 10.5, z + 3.8, 1.8, 1.8, .05).pyr('#8a2a2a', x, h + 13, z + 2, 4, 2.6, 4);
+      top = 16; C2(6, 4, h + 6);
+    } else if (def.kind === 'peak') { b.box('#c8a868', x, h + 1, z, 3, 2, 2).box('#d22c1c', x, h + 2.4, z, .2, 1.2, 1.6); top = 6; }
+    for (const c of cols) addCollider(c);
+    const s = { id: def.id, name: def.name, desc: def.desc, x, z, y: h, top };
+    sights.push(s);
+    const lb = makeLabel('📍 ' + def.name, 2.4, { color: '#ffe9a8', bg: 'rgba(90,40,120,.85)', stroke: null }); lb.position.set(x, Math.max(h, 0) + top + 4, z); lb.userData.far = 400; scene.add(lb);
+  }
+  scene.add(b.mesh());
+}
+function R0() { return (sights.length * 1.7) % TAU; }
+let sightT = 0;
+function sightTick(dt) {
+  if ((sightT -= dt) > 0) return; sightT = .5;
+  const s = nearSight(P.pos, 45); if (!s) return; const f = S.sights || (S.sights = []);
+  if (!f.includes(s.id)) { f.push(s.id); S.yen += 300; addXp(150); sfx('buy'); msg(`📍 Sehenswürdigkeit entdeckt: ${s.name}! +¥300 · Mach ein Foto für einen Bonus (📷)`, true); save(); }
+}
+function sightPhoto(s) { const f = S.sightPics || (S.sightPics = []); if (f.includes(s.id)) return; f.push(s.id); S.yen += 200; addXp(100); msg(`📸 Foto von ${s.name}! +¥200 · ${f.length}/${sights.length} Sehenswürdigkeiten fotografiert`, true); save(); }
+function renderSights() {
+  const f = S.sights || [], p = S.sightPics || [];
+  return phoneHead('📍 Sehenswürdigkeiten') + `<p class="pnote">Entdecke berühmte Orte Japans: +¥300 beim ersten Besuch und +¥200 für das erste Foto dort. ${f.length}/${sights.length} entdeckt.</p>` +
+    sights.map(s => { const ok = f.includes(s.id); return `<div class="scard"><div class="t">${ok ? '📍' : '❔'} ${ok ? esc(s.name) : '???'}</div><p>${esc(s.desc)}${ok ? (p.includes(s.id) ? ' · 📸 fotografiert' : ' · noch kein Foto') : ''}</p></div>`; }).join('');
 }
 
 /* ---------- Reisen: U-Bahn (Ziel wählen, man fährt nicht selbst) und Linienflüge, auch zu den Inseln – mit Rückreise ---------- */
@@ -5362,7 +5609,7 @@ function drawBigMap() {
 /* ================= Kamera ================= */
 const camPos = new T.Vector3(), camLook = new T.Vector3();
 function updateCamera(dt) {
-  const sens = .0024;
+  const sens = .0024; if (PH.on) { PH.dx = inp.lx; if (PH.selfie) { inp.lx = inp.ly = 0; } }
   const aimFly = P.veh && P.veh.type === 'plane' && flyAim;
   if (!P.veh || P.veh.type === 'car' || C.mode === 'fps' || aimFly) { C.yaw -= inp.lx * sens; C.pitch = clamp(C.pitch + inp.ly * sens, -1.3, 1.35); }
   if (aimFly) { C.yaw -= inp.mx * 1.3 * dt; if (!PLANE_INFO[P.veh.kind].heli) C.pitch = clamp(C.pitch + ((inp.down ? 1 : 0) - (inp.jump ? 1 : 0)) * 1.1 * dt, -1.2, 1.2); }
@@ -5511,10 +5758,10 @@ function buySkin(i) {
 
 /* ================= Handy ================= */
 let phoneApp = 'home', phoneArg = null;
-function openPhone(app = 'home', arg = null) { phoneApp = app; phoneArg = arg; if (app === 'map') { closeUI(); openUI('map'); return; } renderPhone(); if (G.ui !== 'phone') openUI('phone'); }
+function openPhone(app = 'home', arg = null) { if (app === 'gallery' && phoneApp !== 'gallery') GAL.list = null; phoneApp = app; phoneArg = arg; if (app === 'map') { closeUI(); openUI('map'); return; } renderPhone(); if (G.ui !== 'phone') openUI('phone'); }
 const APPS = [
   ['map', '🗺', 'Karte', '#2f7a43'], ['style', '⚔', 'Kampfstil', '#c62f2f'], ['wardrobe', '👕', 'Kleider-schrank', '#7a3fb0'], ['skins', '🦸', 'Skins', '#e0a020'],
-  ['tube', '📺', 'Japan-Tube', '#d42424'], ['fleet', '🚘', 'Meine Fahr-zeuge', '#c2410c'], ['pets', '🐾', 'Haus-tiere', '#b8743a'], ['garage', '🚗', 'Garage', '#1f4e9c'], ['weather', '⛅', 'Wetter', '#2fa6b5'], ['profile', '📊', 'Profil', '#5a5a64'], ['online', '🌐', 'Online', '#2f8f5b'], ['rank', '🏆', 'Rangliste', '#d4a017'], ['house', '🏠', 'Mein Haus', '#8a5a2a'], ['yokai', '👻', 'Yōkai-Buch', '#4a1a5a'], ['admin', '🛡', 'Admin', '#111'], ['hreq', '📨', 'Haus-Anträge', '#3a2a5a']];
+  ['tube', '📺', 'Japan-Tube', '#d42424'], ['chat', '💬', 'Japan-Chat', '#25a85a'], ['gallery', '🖼', 'Galerie', '#7a5ac8'], ['sights', '📍', 'Sehens-würdig.', '#8a3aa8'], ['fleet', '🚘', 'Meine Fahr-zeuge', '#c2410c'], ['pets', '🐾', 'Haus-tiere', '#b8743a'], ['garage', '🚗', 'Garage', '#1f4e9c'], ['weather', '⛅', 'Wetter', '#2fa6b5'], ['profile', '📊', 'Profil', '#5a5a64'], ['online', '🌐', 'Online', '#2f8f5b'], ['rank', '🏆', 'Rangliste', '#d4a017'], ['house', '🏠', 'Mein Haus', '#8a5a2a'], ['yokai', '👻', 'Yōkai-Buch', '#4a1a5a'], ['admin', '🛡', 'Admin', '#111'], ['hreq', '📨', 'Haus-Anträge', '#3a2a5a']];
 function phoneHead(title) { return `<div class="phd"><button class="pback" data-app="home">‹</button><h3>${title}</h3></div>`; }
 function chips(list, cur, attr) { return `<div class="opts">${list.map(([v, l]) => `<button class="opt ${String(v) === String(cur) ? 'on' : ''}" ${attr}="${esc(v)}">${l}</button>`).join('')}</div>`; }
 function swatches(list, cur, attr) { return `<div class="opts">${list.map(c => `<button class="sw ${c === cur ? 'on' : ''}" ${attr}="${c}" style="background:${c}" aria-label="${c}"></button>`).join('')}</div>`; }
@@ -5613,7 +5860,7 @@ function renderPhone() {
   $('pclock').textContent = clockText();
   if (phoneApp === 'home') {
     h = `<div class="pwall"><div class="pbig">${clockText()}</div><div>${weatherName()} · Level ${charLevel()}</div></div><div class="apps">` +
-      APPS.filter(a => (a[0] !== 'admin' && a[0] !== 'hreq') || isAdmin()).map(([id, ic, n, c]) => `<button class="app" data-app="${id}"><b style="background:${c}">${ic}</b>${n}</button>`).join('') + '</div>';
+      APPS.filter(a => (a[0] !== 'admin' && a[0] !== 'hreq') || isAdmin()).map(([id, ic, n, c]) => `<button class="app" data-app="${id}"${id === 'chat' && CH.unread ? ` data-badge="${CH.unread}"` : ''}><b style="background:${c}">${ic}</b>${n}</button>`).join('') + '</div>';
   } else if (phoneApp === 'skins') {
     h = phoneHead('Skins') + `<p class="pnote">Gekaufte Skins kannst du spielen <b>und</b> ihre Kleidung im Kleiderschrank anziehen. ¥ ${S.yen.toLocaleString('de-DE')}</p><div class="pgrid">` +
       CHARS.map((c, i) => { const own = ownsChar(i), img = document.querySelector(`#chars .ch[data-i="${i}"] img`);
@@ -5624,6 +5871,9 @@ function renderPhone() {
   else if (phoneApp === 'garage') h = renderGarage();
   else if (phoneApp === 'fleet') h = renderFleet();
   else if (phoneApp === 'tube') h = renderTube();
+  else if (phoneApp === 'chat') h = renderChat();
+  else if (phoneApp === 'gallery') h = renderGallery();
+  else if (phoneApp === 'sights') h = renderSights();
   else if (phoneApp === 'pets') h = phoneHead('🐾 Haustiere') + petsHTML();
   else if (phoneApp === 'weather') h = phoneHead('Wetter & Zeit') + `<div class="pwall"><div class="pbig">${clockText()}</div><div>${weatherName()}</div></div><p class="pnote">Ein Tag dauert 16 Minuten. Das Wetter wechselt von selbst: Sonne, Regen, Gewitter, Nebel und im Norden und auf hohen Bergen Schneestürme.</p>`;
   else if (phoneApp === 'profile') h = renderProfile();
@@ -5638,7 +5888,7 @@ function renderPhone() {
   b.querySelectorAll('[data-app]').forEach(x => x.onclick = () => openPhone(x.dataset.app));
   b.querySelectorAll('[data-buy]').forEach(x => x.onclick = () => { buySkin(+x.dataset.buy); renderPhone(); });
   b.querySelectorAll('[data-play]').forEach(x => x.onclick = () => { S.look = null; closeUI(); switchChar(+x.dataset.play); });
-  wireWardrobe(b); wireStyles(b); wireGarage(b); if (phoneApp === 'fleet') wireFleet(b); if (phoneApp === 'tube') wireTube(b); if (phoneApp === 'pets') wirePets(b); wireAdmin(b); wireOnline(b); wireHouse(b); wireHouseAdmin(b); if (phoneApp === 'yokai') wireYokaiBook(b);
+  wireWardrobe(b); wireStyles(b); wireGarage(b); if (phoneApp === 'fleet') wireFleet(b); if (phoneApp === 'tube') wireTube(b); if (phoneApp === 'chat') wireChat(b); if (phoneApp === 'gallery') wireGallery(b); if (phoneApp === 'pets') wirePets(b); wireAdmin(b); wireOnline(b); wireHouse(b); wireHouseAdmin(b); if (phoneApp === 'yokai') wireYokaiBook(b);
 }
 function renderWardrobe() {
   const L = ensureLook(), owned = CHARS.map((c, i) => i).filter(ownsChar);
@@ -6039,6 +6289,7 @@ function netMsg(m) {
   if (m.t === 'hello') { NET.id = m.id; NET.admin = !!m.admin; for (const p of m.players) { addOther(p.id, p.name, p.cfg); if (p.s) others.get(p.id).tgt = p.s; } if (m.players.length) msg(`🌐 Online! ${m.players.length} andere Spieler sind da.`); else msg('🌐 Online! Du bist gerade allein auf dem Server.'); }
   else if (m.t === 'join') { addOther(m.id, m.name, null); msg('🌐 ' + m.name + ' ist da!'); }
   else if (m.t === 'leave') { const o = others.get(m.id); if (o) msg('🌐 ' + o.name + ' ist gegangen'); dropOther(m.id); }
+  else if (m.t === 'chat') { CH.pollT = -99; }
   else if (m.t === 's') { const o = others.get(m.id); if (o) { if (!o.tgt) { o.pos.set(m.s[0], m.s[1], m.s[2]); } o.tgt = m.s; } }
   else if (m.t === 'cfg') { const o = others.get(m.id); if (o) { o.cfg = m.cfg; buildOther(o); } }
   else if (m.t === 'adm') admApply(m.a, m.arg, m.from);
@@ -6176,7 +6427,7 @@ function update(dt) {
       }
     }
     for (const sp of spinners) sp.mesh.rotation.y += sp.speed * dt;
-    updateEnemies(dt); updateBossState(dt); hotelTick(dt); updateFinds(dt); ykTick(dt); islandTick(dt); petsTick(dt); if (G.time - TB.claimT > 180 && G.user && G.user.key) tubeClaim(); updateDuel(); updateProjectiles(dt); updateEffects(dt); updateClones(dt); updateNPCs(dt);
+    updateEnemies(dt); updateBossState(dt); hotelTick(dt); updateFinds(dt); ykTick(dt); islandTick(dt); petsTick(dt); sightTick(dt); chatTick(); if (G.time - TB.claimT > 180 && G.user && G.user.key) tubeClaim(); updateDuel(); updateProjectiles(dt); updateEffects(dt); updateClones(dt); updateNPCs(dt);
     // Münzen
     let ci = 0; const spin = G.time * 3;
     for (const c of coins) {
@@ -6198,7 +6449,7 @@ function update(dt) {
   particles.update(dt);
   grassTime.value = G.time; updateGrass();
   if (waterMesh.material.normalMap) waterMesh.material.normalMap.offset.set(G.time * .004, G.time * .0025);
-  updateCamera(dt); updateWorldTime(dt); hotelLight(); updateLabels(dt); updateOnline(dt);
+  updateCamera(dt); photoTick(dt); updateWorldTime(dt); hotelLight(); updateLabels(dt); updateOnline(dt);
   updateHUD();
   if ((G.time * 10 | 0) % 2 === 0) drawMini();
 }
@@ -6209,7 +6460,7 @@ function loop(now) {
     let sdt = dt;
     if (G.hitstop > 0) { G.hitstop -= dt; sdt = dt * .08; } else if (G.slowmo > 0) { G.slowmo -= dt; sdt = dt * .4; }
     comboTimer -= dt; if (comboTimer <= 0 && comboN) { comboN = 0; $('combo').style.opacity = 0; }
-    update(sdt); renderer.render(scene, camera);
+    update(sdt); renderer.render(scene, camera); if (PH.snap) photoSnapNow();
   }
   else if (G.state === 'menu') renderMenu(dt);
 }
@@ -6281,7 +6532,7 @@ function toMenu() {
 }
 function applySave(s) {
   Object.assign(S, { skins: (s.skins || []).concat(s.skins && s.skins.includes(s.char || 0) ? [] : [s.char || 0]), look: s.look || null, style: s.style || 'samurai', sxp: s.sxp || {}, xp: s.xp || 0, vehicles: s.vehicles || [], tune: s.tune || {}, katanas: s.katanas || [], katana: s.katana || null, equip: s.equip || (s.powers || []).slice(0, SLOTS), lvl: s.lvl || {}, yen: s.yen, powers: s.powers || [], planes: s.planes || [], owned: s.owned || [], destroyed: s.destroyed || [], char: s.char || 0, sel: s.sel || 0, kills: s.kills || 0 });
-  S.towers = s.towers || []; S.bossWon = !!s.bossWon; S.hotelWon = !!s.hotelWon; S.found = s.found || 0; S.twSetup = s.twSetup || {}; S.yokai = s.yokai || {}; S.yokaiPrize = !!s.yokaiPrize; S.islChest = s.islChest || {}; S.islFound = s.islFound || []; S.spyPics = s.spyPics || []; S.villas = s.villas || []; S.pets = s.pets || []; S.trip = s.trip || null; S.okikuHair = s.okikuHair || null;
+  S.towers = s.towers || []; S.bossWon = !!s.bossWon; S.hotelWon = !!s.hotelWon; S.found = s.found || 0; S.twSetup = s.twSetup || {}; S.yokai = s.yokai || {}; S.yokaiPrize = !!s.yokaiPrize; S.islChest = s.islChest || {}; S.islFound = s.islFound || []; S.spyPics = s.spyPics || []; S.villas = s.villas || []; S.pets = s.pets || []; S.trip = s.trip || null; S.sights = s.sights || []; S.sightPics = s.sightPics || []; S.okikuHair = s.okikuHair || null;
   for (const id of S.towers) { const t = towersList.find(t => t.id === id); if (t && !t.owned) ownTower(t, false); }
   for (const id of S.villas) { const v = villas.find(v => v.id === id); if (v && !v.owned) ownVilla(v, false); }
   for (const id of S.owned) { const p = plots.find(p => p.id === id); if (p && !p.owned) ownPlot(p, false); }
@@ -6294,7 +6545,7 @@ function startGame(s) {
   if (s) applySave(s);
   else {
     let k = null; try { k = JSON.parse(sessionStorage.getItem('je.keep')); sessionStorage.removeItem('je.keep'); } catch (e) { }
-    k = k || {}; S.bossWon = !!k.bossWon; S.hotelWon = !!k.hotelWon; S.found = k.found || 0; S.twSetup = k.twSetup || {}; S.yokai = k.yokai || {}; S.yokaiPrize = !!k.yokaiPrize; S.islChest = k.islChest || {}; S.islFound = k.islFound || []; S.spyPics = k.spyPics || []; S.villas = []; S.pets = k.pets || []; S.okikuHair = k.okikuHair || null;
+    k = k || {}; S.bossWon = !!k.bossWon; S.hotelWon = !!k.hotelWon; S.found = k.found || 0; S.twSetup = k.twSetup || {}; S.yokai = k.yokai || {}; S.yokaiPrize = !!k.yokaiPrize; S.islChest = k.islChest || {}; S.islFound = k.islFound || []; S.spyPics = k.spyPics || []; S.villas = []; S.pets = k.pets || []; S.sights = k.sights || []; S.sightPics = k.sightPics || []; S.okikuHair = k.okikuHair || null;
     Object.assign(S, { skins: k.skins || (k.char != null ? [k.char] : []), look: k.look || null, style: k.style || 'samurai', sxp: k.sxp || {}, xp: k.xp || 0, vehicles: k.vehicles || [], tune: k.tune || {}, katanas: k.katanas || [], katana: k.katana || null,
       equip: k.equip || (k.powers || []).slice(0, SLOTS), lvl: k.lvl || {}, yen: selChar === 0 ? 800 : 300, powers: k.powers || [], planes: k.planes || [], towers: [], owned: [], destroyed: [], char: selChar, sel: 0, kills: k.kills || 0 });
   }
@@ -6314,6 +6565,10 @@ function startGame(s) {
   save();
 }
 $('heroBtn').addEventListener('click', e => { e.stopPropagation(); if (G.state === 'play' && !G.ui) openHeroes(); });
+$('camBtn').addEventListener('click', e => { e.stopPropagation(); if (PH.on) photoClose(); else photoOpen(); });
+$('phshot').addEventListener('click', e => { e.stopPropagation(); PH.snap = true; });
+$('phclose').addEventListener('click', e => { e.stopPropagation(); photoClose(); });
+$('photoui').addEventListener('pointerdown', e => { if (e.target.closest('button')) e.stopPropagation(); });
 $('recBtn').addEventListener('click', e => { e.stopPropagation(); if (G.state === 'play') toggleRec(); });
 $('fleetBtn').addEventListener('click', e => { e.stopPropagation(); if (G.state === 'play' && !G.ui) openPhone('fleet'); });
 $('phoneBtn').addEventListener('click', e => { e.stopPropagation(); if (G.state === 'play' && !G.ui) openPhone(); });
@@ -6343,5 +6598,5 @@ async function boot(data) {
 const hot = window.claude?.hot;
 if (hot && hot.ready) hot.ready(d => boot(d)); else boot(null);
 // Test-Hook
-window.__JE = { TB, tapi, renderTube, tubeUploadForm, REC, toggleRec, metroSt, openTravel, travelTo, buyPet, petsLive, homeSpot, PETS, petMesh, villas, islPorts, buyVilla, myProps, updatePlane, fleetList, spawnSky, get mySky() { return mySky; }, spyPhoto, CHARS, ownsChar, ISLANDS, islandAt, islChests, ykPrize, groundAt, heightAt2: (x, z) => heightAt(x, z), YK, ykStart, ykRemove, ykTick, kisLeave, redRoom, renderYokaiBook, buildOkiku, get renderer() { return renderer; }, towerLocal, applyTowerSetup, HELI_SKINS, myProps, sellProp, buyPlot, temples, plots, hForm, hAdm, hapi, applyTune, renderGarage, openPhone, boardPlane, get pboard() { return P.pboard; }, finds, startPick, FIND, enterHotel, leaveHotel, get HT() { return HT; }, hcabs, hChoose, hPanel, hCall, get hotel() { return hotel; }, get figMesh() { return figMesh; }, hInside, hCenter, hFront, get hMaze() { return hMaze; }, F666, snapshot, restoreVeh, planeMesh, get BM() { return BM; }, startBM, endBM, bmHalls, openBadminton, bmFinish, hitEnemy, startBoss, usePortal, get boss() { return boss; }, get portal() { return portal; }, ARENA, etemples, hitTemple, harbors, makeShip, summonVehicle, attachKatana, updatePlane, inp, planes, PLANE_INFO, KATA, buildKatana, KAT, towersList, rideLift, buyTower, openLift, placeBy, towerAt, surfaceBelow, GESTURES, buildHumanoid, animH, playerCfg, scene, camera, NET, others, sendEmote, openPhone, doSpecial: () => doSpecial(stats()), summonVehicle, setWeather, get myRide() { return myRide; }, VEH, STYLES, doLogin, buySkin, buyKatana, KATANAS, get vm() { return vmKatana; }, openShop, usePower, POWERS, selectPower, enemyTarget: () => enemies.find(e => !e.dead), arenas, openDuel, startDuel, DUELS, onRoad, get duel() { return duel; }, S, P, C, G, places, etemples, temples, plots, airports, cars, planes, enemies, startGame, spawnPlane, enterVehicle, heightAt };
+window.__JE = { PH, photoOpen, photoClose, galAll, GAL, CH, sights, nearSight, renderChat, chatOpenConv, chatState, TB, tapi, renderTube, tubeUploadForm, REC, toggleRec, metroSt, openTravel, travelTo, buyPet, petsLive, homeSpot, PETS, petMesh, villas, islPorts, buyVilla, myProps, updatePlane, fleetList, spawnSky, get mySky() { return mySky; }, spyPhoto, CHARS, ownsChar, ISLANDS, islandAt, islChests, ykPrize, groundAt, heightAt2: (x, z) => heightAt(x, z), YK, ykStart, ykRemove, ykTick, kisLeave, redRoom, renderYokaiBook, buildOkiku, get renderer() { return renderer; }, towerLocal, applyTowerSetup, HELI_SKINS, myProps, sellProp, buyPlot, temples, plots, hForm, hAdm, hapi, applyTune, renderGarage, openPhone, boardPlane, get pboard() { return P.pboard; }, finds, startPick, FIND, enterHotel, leaveHotel, get HT() { return HT; }, hcabs, hChoose, hPanel, hCall, get hotel() { return hotel; }, get figMesh() { return figMesh; }, hInside, hCenter, hFront, get hMaze() { return hMaze; }, F666, snapshot, restoreVeh, planeMesh, get BM() { return BM; }, startBM, endBM, bmHalls, openBadminton, bmFinish, hitEnemy, startBoss, usePortal, get boss() { return boss; }, get portal() { return portal; }, ARENA, etemples, hitTemple, harbors, makeShip, summonVehicle, attachKatana, updatePlane, inp, planes, PLANE_INFO, KATA, buildKatana, KAT, towersList, rideLift, buyTower, openLift, placeBy, towerAt, surfaceBelow, GESTURES, buildHumanoid, animH, playerCfg, scene, camera, NET, others, sendEmote, openPhone, doSpecial: () => doSpecial(stats()), summonVehicle, setWeather, get myRide() { return myRide; }, VEH, STYLES, doLogin, buySkin, buyKatana, KATANAS, get vm() { return vmKatana; }, openShop, usePower, POWERS, selectPower, enemyTarget: () => enemies.find(e => !e.dead), arenas, openDuel, startDuel, DUELS, onRoad, get duel() { return duel; }, S, P, C, G, places, etemples, temples, plots, airports, cars, planes, enemies, startGame, spawnPlane, enterVehicle, heightAt };
 })();

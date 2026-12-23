@@ -72,3 +72,7 @@ Three.js (MIT-Lizenz) liegt in `vendor/`.
 - 🐾 Haustiere (Handy → Haustiere): 10 Tiere, bis zu 6 wohnen bei dir zu Hause, laufen herum und lassen sich streicheln.
 - ⏺ Aufnahme-Knopf (oder Taste R): filmt das Spiel mit Ton, nochmal drücken beendet die Aufnahme. Das Video bleibt auf dem Gerät – ansehen, in Fotos sichern/teilen, herunterladen oder löschen (max. 5 Minuten).
 - 📺 JapanTube (Handy): Aufnahmen aus dem Spiel (max. 60 s) mit festen Titeln hochladen, Videos ansehen, Kanäle abonnieren. ¥25 pro Aufruf, ¥150 pro Abo – nur von echten Spielern (Konto ≥ 2 Tage, ≥ 20 aktive Spielminuten, anderes Internet), nie für eigene Aufrufe. Keine Kommentare, Melden-Knopf, Admins können löschen.
+- 📷 Kamera (O): Selfies mit 5 Blickwinkeln (auch Selfie-Stick) und Posen, oder normale Fotos; Galerie im Handy
+- 📺 JapanTube: Fotos hochladen, Likes (❤️), eigene Titel (mit Filter gegen Schimpfwörter und Kontaktdaten)
+- 💬 JapanChat: Freunden schreiben mit festen Sätzen und Emojis und Spiel-Fotos schicken – nur Freunde, Blockieren möglich
+- 📍 10 Sehenswürdigkeiten (Tokyo Tower, Skytree, Kinkaku-ji, Fushimi Inari, Burg Osaka, Himeji, Itsukushima-Torii, Großer Buddha, Fuji-Gipfel, Uhrturm Sapporo) mit Belohnung fürs Entdecken und Fotografieren

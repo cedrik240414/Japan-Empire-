@@ -141,6 +141,26 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .tvc{display:flex;gap:10px;align-items:center;cursor:pointer}.tvc p{margin:2px 0 0;font-size:12px;opacity:.8}
 .tthumb{position:relative;flex:0 0 112px;height:63px;border-radius:8px;background:#222 center/cover;display:grid;place-items:center;font-size:28px}.tthumb i{position:absolute;right:4px;bottom:3px;font:700 10px sans-serif;background:rgba(0,0,0,.7);color:#fff;padding:1px 4px;border-radius:4px;font-style:normal}
 .recv{width:100%;max-height:52vh;border-radius:10px;background:#000;display:block}
+#camBtn{position:absolute;left:14px;top:384px;pointer-events:auto;background:rgba(23,18,28,.85);border:2px solid #b07cff;font-size:13px}
+#photoui{position:fixed;inset:0;z-index:40;pointer-events:none}#photoui.hide{display:none}
+#photoui .phtop{position:absolute;top:10px;left:50%;transform:translateX(-50%);display:flex;gap:8px;pointer-events:auto}
+#photoui .phmode{display:flex;gap:6px}
+#photoui .phopts{position:absolute;bottom:22px;left:12px;right:110px;display:flex;flex-direction:column;gap:6px;pointer-events:auto}
+#photoui .phopts>div{display:flex;flex-wrap:wrap;gap:6px}#photoui .phopts small{color:#fff;text-shadow:0 1px 3px #000}
+#photoui .opt{background:rgba(23,18,28,.85);color:#fff}#photoui .opt.on{background:#7a3fb0}
+#phshot{position:absolute;right:22px;bottom:22px;width:74px;height:74px;border-radius:50%;border:5px solid #fff;background:rgba(255,255,255,.35);pointer-events:auto;box-shadow:0 2px 10px rgba(0,0,0,.4)}
+#phshot:active{background:#fff}
+#phflash{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:41}#phflash.go{animation:phf .45s ease-out}@keyframes phf{0%{opacity:.9}100%{opacity:0}}
+.galg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.galg img{width:100%;aspect-ratio:16/10;object-fit:cover;border-radius:8px;cursor:pointer}
+.chinp{flex:1;min-width:120px;padding:9px 10px;border-radius:10px;border:2px solid #444;background:#1a1620;color:#fff;font-size:14px}
+.chlog{max-height:38vh;overflow:auto;display:flex;flex-direction:column;gap:6px;padding:6px;background:#120f16;border-radius:10px;margin-bottom:8px}
+.chm{max-width:78%;align-self:flex-start;background:#2c2634;color:#fff;padding:7px 10px;border-radius:14px 14px 14px 4px}.chm.me{align-self:flex-end;background:#1f7a45;border-radius:14px 14px 4px 14px}
+.chm small{display:block;font-size:10px;opacity:.6;text-align:right}.chm img{max-width:200px;width:100%;border-radius:8px;display:block}.chemo{font-size:36px;line-height:1}
+.chemos{display:grid;grid-template-columns:repeat(8,1fr);gap:4px}.chemos button{font-size:24px;padding:6px 0;background:#241f2a;border-radius:8px}
+.chav{position:relative;flex:0 0 42px;height:42px;border-radius:50%;background:#25a85a;display:grid;place-items:center;font-weight:800;font-size:18px;color:#fff}.chav i{position:absolute;right:0;bottom:0;width:12px;height:12px;border-radius:50%;background:#777;border:2px solid #1a1620}.chav i.on{background:#3dff6b}
+.app{position:relative}
+.chun{background:#e83a3a;color:#fff;border-radius:9px;padding:0 6px;font-size:12px}
+[data-badge]:not([data-badge=""])::after{content:attr(data-badge);position:absolute;top:-4px;right:-4px;background:#e83a3a;color:#fff;border-radius:10px;font-size:11px;padding:1px 6px;font-weight:800}
 #fleetBtn{position:absolute;left:14px;top:288px;pointer-events:auto;background:rgba(23,18,28,.85);border:2px solid #ff8a3d;font-size:13px}
 #phoneBtn{position:absolute;left:14px;top:240px;pointer-events:auto;background:rgba(23,18,28,.85);border:2px solid #4ff6ff;font-size:13px}
 #clock{font-size:12px;opacity:.85;margin-top:2px}
@@ -167,7 +187,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .scard{background:#2a2231;border-radius:14px;padding:12px;margin-bottom:10px;border:2px solid transparent}.scard .t{display:flex;align-items:center;gap:8px;font-weight:800}.scard .t b{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;font-size:20px}.scard .t small{opacity:.7;margin-left:auto}.scard p{font-size:13px;margin:6px 0}
 .lvl{display:grid;grid-template-columns:120px 1fr auto;gap:8px;align-items:center;font-size:13px;margin:8px 0}.lvl i{height:10px;background:#0006;border-radius:5px;overflow:hidden}.lvl s{display:block;height:100%;background:var(--gold)}
 #tbtns button[data-b=special]{background:rgba(122,63,176,.9)}
-@media(max-width:700px){#phone{place-items:center;padding:0}#phoneBtn{top:auto;bottom:300px;left:22px;min-height:40px;font-size:12px}#fleetBtn{top:auto;bottom:348px;left:22px;min-height:40px;font-size:12px}#recBtn{top:136px;bottom:auto;left:auto;right:12px;min-height:40px;font-size:12px}#combo{font-size:28px;right:12px}}
+@media(max-width:700px){#phone{place-items:center;padding:0}#phoneBtn{top:auto;bottom:300px;left:22px;min-height:40px;font-size:12px}#fleetBtn{top:auto;bottom:348px;left:22px;min-height:40px;font-size:12px}#recBtn{top:136px;bottom:auto;left:auto;right:12px;min-height:40px;font-size:12px}#camBtn{top:184px;bottom:auto;left:auto;right:12px;min-height:40px;font-size:12px}#combo{font-size:28px;right:12px}}
 .rank{width:100%;border-collapse:collapse;font-size:13px}.rank th,.rank td{padding:6px 4px;text-align:left;border-bottom:1px solid #ffffff14}.rank tr.me td{color:var(--gold);font-weight:800}
 #noseMark{position:absolute;width:26px;height:26px;margin:-13px 0 0 -13px;border:3px solid #ffe08a;border-radius:50%;pointer-events:none;display:none;box-shadow:0 0 6px #0008}
 *{touch-action:manipulation}#game,#game canvas,#joy,#tbtns button{touch-action:none}
@@ -254,6 +274,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
   <button id="phoneBtn">📱 Handy (P)</button>
   <button id="fleetBtn">🚘 Fahrzeuge (N)</button>
   <button id="recBtn">⏺ Aufnahme (R)</button>
+  <button id="camBtn">📷 Kamera (O)</button>
   <div id="combo"></div>
   <canvas id="mini" width="170" height="170"></canvas>
   <div id="cross"></div>
@@ -283,7 +304,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
 <div id="bmm" class="modal hide"><div class="panel liftp"><div class="mhead"><h2 id="bmT">Badminton</h2><button class="close" data-close>Schließen</button></div><div id="bmB"></div></div></div>
 <div id="bmhud" class="hide"></div>
 <div id="hdisp" class="hide">E</div><div id="kisdisp" class="hide"></div>
-<div id="travel" class="travel hide"><div class="tvwin"><i></i><i></i><i></i></div><div class="tvtxt"></div></div><div id="frost"></div><div id="ykfade"></div><div id="redroom" class="hide"><div class="rrwin"><div class="rrbar"><span>⚠ Hinweis</span><button class="rrx" aria-label="Schließen">✕</button></div><div class="rrtxt">Magst du den …?</div></div></div>
+<div id="travel" class="travel hide"><div class="tvwin"><i></i><i></i><i></i></div><div class="tvtxt"></div></div><div id="photoui" class="hide"><div class="phtop"><div class="phmode"></div><button id="phclose" class="opt">✕ Schließen</button></div><div class="phopts"></div><button id="phshot" aria-label="Foto machen"></button></div><div id="phflash"></div><div id="frost"></div><div id="ykfade"></div><div id="redroom" class="hide"><div class="rrwin"><div class="rrbar"><span>⚠ Hinweis</span><button class="rrx" aria-label="Schließen">✕</button></div><div class="rrtxt">Magst du den …?</div></div></div>
 <div id="scare" class="hide"><div class="sface"><i></i><i></i></div><b>Die Gestalt hat dich erwischt…</b></div>
 <div id="lift" class="modal hide"><div class="panel liftp"><div class="mhead"><h2 id="liftT">Aufzug</h2><button class="close" data-close>Schließen</button></div><div id="liftB"></div></div></div>
 <div id="mapm" class="modal hide"><button id="mapX" data-close aria-label="Karte schließen">✕</button><div style="display:grid;gap:8px;justify-items:center">

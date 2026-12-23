@@ -7,6 +7,13 @@ const COLOR = /^#[0-9a-fA-F]{6}$/, WORD = /^[a-z]{1,12}$/;
 const ADMINS = ['crim'];
 const HEX = /^[0-9a-f]{20,80}$/;
 const ADM_ACTS = ['yen', 'heal', 'god', 'turbo', 'all', 'bring', 'place', 'kick'];
+// Eigene Titel: kurz, keine Schimpfwörter, keine Kontaktdaten (Nummern, Mails, Links, Social-Media-Namen)
+const CONTACT = /@|https?|www\.|\.(com|de|net|org|io|at|ch)\b|snap|insta|tiktok|tik tok|discord|whats ?app|telegram|signal|youtube\.|telefon|nummer|handy ?nr|adresse|stra(ss|ß)e|\d{4,}/i;
+function cleanTitle(t) {
+  if (typeof t !== 'string') return null; t = t.replace(/[\u0000-\u001f\u007f<>]/g, '').replace(/\s+/g, ' ').trim();
+  if (t.length < 2 || t.length > 40) return null; const lo = t.toLowerCase();
+  if (BAD.some(b => lo.replace(/[^a-zäöüß]/g, '').includes(b)) || CONTACT.test(t)) return false; return t;
+}
 async function sha(t) { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join(''); }
 const json = (o, st = 200) => new Response(JSON.stringify(o), { status: st, headers: { 'content-type': 'application/json', 'cache-control': 'no-store', 'access-control-allow-origin': '*' } });
 function cleanCfg(c) {
@@ -149,6 +156,60 @@ export class Room {
       let o = 0; for (const b of parts) { out.set(new Uint8Array(b), o); o += b.byteLength; }
       return new Response(out, { headers: { 'content-type': v.mime, 'cache-control': 'public, max-age=86400', 'access-control-allow-origin': '*' } });
     }
+    // JapanChat: nur mit Freunden (beide müssen zustimmen), nur feste Sätze, Emojis und Fotos aus dem Spiel – kein freier Text
+    if (url.pathname === '/api/chat/img' && req.method === 'GET') {
+      const id = url.searchParams.get('id') || ''; if (!/^c[0-9a-z]{10,24}$/.test(id)) return new Response('x', { status: 400 });
+      const im = await this.ctx.storage.get('cimg:' + id); if (!im) return new Response('weg', { status: 404 });
+      return new Response(im, { headers: { 'content-type': 'image/jpeg', 'cache-control': 'private, max-age=86400', 'access-control-allow-origin': '*' } });
+    }
+    if (url.pathname.startsWith('/api/chat/') && req.method === 'POST') {
+      let d; try { d = await req.json(); } catch (e) { return json({ ok: false }, 400); }
+      if (!d || !okName(d.name) || !HEX.test(d.key || '')) return json({ ok: false, err: 'daten' }, 400);
+      const lname = d.name.toLowerCase(), now = Date.now();
+      const fl = this.fails.get(lname) || { n: 0, t: 0 }; if (fl.n >= 6 && now - fl.t < 60000) return json({ ok: false, err: 'zu oft' }, 429);
+      const kh = await sha('jeo|' + lname + '|' + d.key), stored = await this.ctx.storage.get('acc:' + lname);
+      if (!stored) return json({ ok: false, err: 'kein Konto' }, 403);
+      if (stored !== kh) { this.fails.set(lname, { n: (now - fl.t < 60000 ? fl.n : 0) + 1, t: now }); return json({ ok: false, err: 'passwort' }, 403); }
+      const op = url.pathname.slice(10), C = async n => (await this.ctx.storage.get('chat:' + n)) || { fr: [], req: [], bl: [], nm: {}, un: {} };
+      const me = await C(lname), save = async (n, o) => this.ctx.storage.put('chat:' + n, o);
+      const other = String(d.who || '').toLowerCase(), pk = [lname, other].sort().join('|');
+      if (op === 'state') return json({ ok: true, fr: me.fr.map(f => ({ n: f, N: me.nm[f] || f, un: me.un[f] || 0, on: [...this.socks.values()].some(p => p.name.toLowerCase() === f) })), req: me.req.map(f => ({ n: f, N: me.nm[f] || f })), bl: me.bl });
+      if (!okName(other) || other === lname) return json({ ok: false, err: 'Spieler nicht gefunden.' }, 400);
+      if (!(await this.ctx.storage.get('acc:' + other))) return json({ ok: false, err: 'Diesen Spieler gibt es nicht.' }, 404);
+      const them = await C(other);
+      if (op === 'add') {
+        if (me.fr.includes(other)) return json({ ok: true, already: true });
+        if (them.bl.includes(lname) || me.bl.includes(other)) return json({ ok: false, err: 'Das geht nicht.' }, 403);
+        if (me.req.includes(other)) { me.req = me.req.filter(x => x !== other); me.fr.push(other); them.fr.includes(lname) || them.fr.push(lname); them.nm[lname] = d.name; await save(lname, me); await save(other, them); return json({ ok: true, friends: true }); }
+        if (them.req.length >= 30) return json({ ok: false, err: 'Dieser Spieler hat zu viele Anfragen.' }, 429);
+        if (!them.req.includes(lname)) them.req.push(lname); them.nm[lname] = d.name; await save(other, them); return json({ ok: true, sent: true });
+      }
+      if (op === 'answer') { me.req = me.req.filter(x => x !== other); if (d.yes && !them.bl.includes(lname)) { me.fr.includes(other) || me.fr.push(other); them.fr.includes(lname) || them.fr.push(lname); them.nm[lname] = d.name; } await save(lname, me); await save(other, them); return json({ ok: true }); }
+      if (op === 'remove' || op === 'block') {
+        me.fr = me.fr.filter(x => x !== other); them.fr = them.fr.filter(x => x !== lname); me.req = me.req.filter(x => x !== other); them.req = them.req.filter(x => x !== lname);
+        if (op === 'block' && !me.bl.includes(other)) me.bl.push(other); await save(lname, me); await save(other, them); return json({ ok: true });
+      }
+      if (op === 'unblock') { me.bl = me.bl.filter(x => x !== other); await save(lname, me); return json({ ok: true }); }
+      if (!me.fr.includes(other)) return json({ ok: false, err: 'Ihr seid keine Freunde.' }, 403);
+      if (op === 'conv') { me.un[other] = 0; await save(lname, me); return json({ ok: true, msgs: (await this.ctx.storage.get('conv:' + pk)) || [] }); }
+      if (op === 'send') {
+        if (now - (this.chatT && this.chatT[lname] || 0) < 1500) return json({ ok: false, err: 'Langsam!' }, 429); (this.chatT = this.chatT || {})[lname] = now;
+        const m = { id: now.toString(36), f: lname, t: now };
+        if (d.k === 'p' && Number.isInteger(d.v) && d.v >= 0 && d.v < 60) { m.k = 'p'; m.v = d.v; }
+        else if (d.k === 'e' && Number.isInteger(d.v) && d.v >= 0 && d.v < 40) { m.k = 'e'; m.v = d.v; }
+        else if (d.k === 'img' && typeof d.img === 'string' && d.img.length < 165000 && /^[A-Za-z0-9+/=]+$/.test(d.img)) {
+          let bin; try { const s2 = atob(d.img); bin = new Uint8Array(s2.length); for (let i = 0; i < s2.length; i++) bin[i] = s2.charCodeAt(i); } catch (e) { return json({ ok: false }, 400); }
+          if (bin[0] !== 0xff || bin[1] !== 0xd8) return json({ ok: false, err: 'Nur Fotos aus dem Spiel.' }, 400);
+          const iid = 'c' + now.toString(36) + Math.random().toString(36).slice(2, 10); await this.ctx.storage.put('cimg:' + iid, bin.buffer); m.k = 'img'; m.img = iid;
+        } else return json({ ok: false }, 400);
+        const cv = (await this.ctx.storage.get('conv:' + pk)) || []; cv.push(m);
+        while (cv.length > 80) { const o = cv.shift(); if (o.img) await this.ctx.storage.delete('cimg:' + o.img); }
+        await this.ctx.storage.put('conv:' + pk, cv); them.un[lname] = (them.un[lname] || 0) + 1; them.nm[lname] = d.name; await save(other, them);
+        for (const p of this.socks.values()) if (p.name.toLowerCase() === other) try { p.ws.send(JSON.stringify({ t: 'chat', from: d.name })); } catch (e) { }
+        return json({ ok: true, m });
+      }
+      return json({ ok: false }, 404);
+    }
     if (url.pathname.startsWith('/api/tube/') && req.method === 'POST') {
       let d; try { d = await req.json(); } catch (e) { return json({ ok: false }, 400); }
       if (!d || !okName(d.name) || !HEX.test(d.key || '')) return json({ ok: false, err: 'daten' }, 400);
@@ -167,10 +228,11 @@ export class Room {
       const noteIp = async () => { const l = await ownerIps(lname); if (!l.includes(ipH)) { l.push(ipH); await this.ctx.storage.put('tips:' + lname, l.slice(-20)); } };
       const earn = async (who, y, what) => { const k = 'tearn:' + who, e = (await this.ctx.storage.get(k)) || { y: 0, views: 0, subs: 0 }; e.y += y; e[what]++; await this.ctx.storage.put(k, e); };
       await noteIp();
-      const pub = v => ({ id: v.id, ch: v.ch, chN: v.chN, title: v.title, icon: v.icon, t: v.t, dur: v.dur, views: v.views, thumb: v.thumb, subs: (subs[v.ch] || []).length, mine: v.ch === lname });
+      const pub = v => ({ id: v.id, ch: v.ch, chN: v.chN, title: v.title, text: v.text || null, photo: /^image/.test(v.mime), likes: (v.likes || []).length, liked: (v.likes || []).includes(lname), icon: v.icon, t: v.t, dur: v.dur, views: v.views, thumb: v.thumb, subs: (subs[v.ch] || []).length, mine: v.ch === lname });
       const del = async v => { const keys = []; for (let i = 0; i < v.n; i++) keys.push('tv:' + v.id + ':' + i); await this.ctx.storage.delete(keys); await this.ctx.storage.delete('tvw:' + v.id); idx.splice(idx.indexOf(v), 1); };
       if (op === 'upload') {
-        const T = Number(d.title), b64 = typeof d.data === 'string' ? d.data : '', mime = /^video\/(mp4|webm)$/.test(d.mime) ? d.mime : null;
+        const T = Number(d.title), b64 = typeof d.data === 'string' ? d.data : '', mime = /^(video\/(mp4|webm)|image\/jpeg)$/.test(d.mime) ? d.mime : null;
+        let text = null; if (d.text) { text = cleanTitle(d.text); if (text === false) return json({ ok: false, err: 'Dieser Titel ist nicht erlaubt (keine Schimpfwörter, keine Nummern, Links oder Kontaktdaten).' }, 400); if (!text) return json({ ok: false, err: 'Titel: 2 bis 40 Zeichen.' }, 400); }
         if (!Number.isInteger(T) || T < 0 || T > 40 || !mime || !b64 || b64.length > 14e6) return json({ ok: false, err: 'Video zu groß oder ungültig (max. 60 Sekunden).' }, 400);
         const thumb = typeof d.thumb === 'string' && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(d.thumb) && d.thumb.length < 60000 ? d.thumb : null;
         const mine = idx.filter(v => v.ch === lname), today = mine.filter(v => now - v.t < 864e5).length;
@@ -180,7 +242,7 @@ export class Room {
         const id = 'v' + now.toString(36) + Math.floor(Math.random() * 1e4).toString(36), CH = 120000, n = Math.ceil(bin.length / CH), put = {};
         for (let i = 0; i < n; i++) put['tv:' + id + ':' + i] = bin.slice(i * CH, (i + 1) * CH).buffer;
         const ks = Object.keys(put); for (let i = 0; i < ks.length; i += 100) { const o2 = {}; for (const k of ks.slice(i, i + 100)) o2[k] = put[k]; await this.ctx.storage.put(o2); }
-        idx.push({ id, ch: lname, chN: d.name, title: T, icon: Math.max(0, Math.min(15, Number(d.icon) || 0)), t: now, dur: Math.max(1, Math.min(60, Math.round(Number(d.dur) || 1))), views: 0, n, mime, thumb, rep: [] });
+        idx.push({ id, ch: lname, chN: d.name, title: T, text, likes: [], icon: Math.max(0, Math.min(15, Number(d.icon) || 0)), t: now, dur: Math.max(1, Math.min(60, Math.round(Number(d.dur) || 1))), views: 0, n, mime, thumb, rep: [] });
         while (idx.length > 400) await del(idx.slice().sort((a, b) => a.t - b.t)[0]);
         await this.ctx.storage.put('tube', idx); return json({ ok: true, id });
       }
@@ -216,6 +278,7 @@ export class Room {
         const k = 'tearn:' + lname, e = (await this.ctx.storage.get(k)) || { y: 0, views: 0, subs: 0 }; if (e.y) await this.ctx.storage.put(k, { y: 0, views: 0, subs: 0 });
         return json({ ok: true, earn: e, subs: (subs[lname] || []).length, videos: idx.filter(x => x.ch === lname).length, real, playMin, ageDays: Math.floor((now - accT) / 864e5) });
       }
+      if (op === 'like') { if (!v) return json({ ok: false }, 404); v.likes = v.likes || []; const i = v.likes.indexOf(lname); if (d.on && i < 0) v.likes.push(lname); if (!d.on && i >= 0) v.likes.splice(i, 1); if (v.likes.length > 5000) v.likes.shift(); await this.ctx.storage.put('tube', idx); return json({ ok: true, likes: v.likes.length, liked: v.likes.includes(lname) }); }
       if (op === 'report') { if (!v) return json({ ok: false }, 404); v.rep = v.rep || []; if (!v.rep.includes(lname) && v.ch !== lname) v.rep.push(lname); await this.ctx.storage.put('tube', idx); return json({ ok: true }); }
       if (op === 'del') { if (!v || (v.ch !== lname && !admin)) return json({ ok: false }, 403); await del(v); await this.ctx.storage.put('tube', idx); return json({ ok: true }); }
       return json({ ok: false }, 404);
