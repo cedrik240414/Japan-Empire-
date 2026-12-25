@@ -337,7 +337,7 @@ async function buildWorld() {
   await progress(.62, 'Reisfelder und Strommasten …');
   buildScenery();
   await progress(.68, 'Wälder werden gepflanzt …');
-  buildTrees(); buildIslands(); buildMetro(); buildSights();
+  buildTrees(); buildIslands(); buildSubway(); buildSights();
   await progress(.76, 'Wolken ziehen auf …');
   buildClouds();
   buildCoins();
@@ -4859,7 +4859,7 @@ function freeSpot(x0, z0, r0, r1, need = 3) {
     if (heightAt(x, z) > 1.4 && !onRoad(x, z) && !overlapsCollider(x, z, need, need) && !insideBuilding(_v.set(x, heightAt(x, z) + 1, z))) return { x, z, h: groundAt(x, z) }; }
   return null;
 }
-function buildMetro() {
+function buildSubway() {
   const b = new PB();
   for (const p of places) {
     if (p.type !== 'city' && p.type !== 'metro') continue; if (metroSt.some(m => m.name === p.name)) continue;
