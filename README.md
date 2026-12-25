@@ -78,3 +78,4 @@ Three.js (MIT-Lizenz) liegt in `vendor/`.
 - 📍 10 Sehenswürdigkeiten (Tokyo Tower, Skytree, Kinkaku-ji, Fushimi Inari, Burg Osaka, Himeji, Itsukushima-Torii, Großer Buddha, Fuji-Gipfel, Uhrturm Sapporo) mit Belohnung fürs Entdecken und Fotografieren
 - 📚 Anime-Läden in 7 Städten: 8 eigene Manga-Pakete (Sturmwolf, Fluch-Akademie, Schatten-Shinobi, Mondklinge, Mecha-Sturm Zero, Geisterjäger 7, Sternen-Idol, Drachenfaust) mit je Skin, Auto, Flugzeug und Boot im Stil der Reihe
 - 🚘 Fahrzeugmenü: ⭐ Favoriten ganz oben, gekaufte Fahrzeuge für die Hälfte verkaufen
+- 🕹 Spielhallen in 6 Städten mit 8 Minispielen (Ninja-Lauf, Sushi-Fang, Taiko-Trommel, Shuriken-Wurf, Drachen-Schlange, Yōkai-Memory, Pagoden-Turm, Tanuki-Klopfen) – ¥20 pro Spiel, Yen-Gewinn und Rekorde

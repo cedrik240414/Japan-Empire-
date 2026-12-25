@@ -337,7 +337,7 @@ async function buildWorld() {
   await progress(.62, 'Reisfelder und Strommasten …');
   buildScenery();
   await progress(.68, 'Wälder werden gepflanzt …');
-  buildTrees(); buildIslands(); buildSubway(); buildSights(); buildAnimeShops();
+  buildTrees(); buildIslands(); buildSubway(); buildSights(); buildAnimeShops(); buildArcades();
   await progress(.76, 'Wolken ziehen auf …');
   buildClouds();
   buildCoins();
@@ -2391,7 +2391,7 @@ const manaOf = id => Math.round(POW[id].mana * (1 - (lvlOf(id) - 1) * .06));
 /* ================= Spielzustand ================= */
 let SAVE_KEY = 'japanEmpire.save.v1';
 const BASE_SAVE = 'japanEmpire.save.v1', USERS_KEY = 'japanEmpire.users';
-const S = { favs: [], packs: [], villas: [], pets: [], twSetup: {}, towers: [], yen: 300, skins: [], look: null, style: 'samurai', sxp: {}, xp: 0, vehicles: [], tune: {}, katanas: [], katana: null, powers: [], equip: [], lvl: {}, planes: [], owned: [], destroyed: [], char: 0, sel: 0, kills: 0 };
+const S = { arcade: {}, favs: [], packs: [], villas: [], pets: [], twSetup: {}, towers: [], yen: 300, skins: [], look: null, style: 'samurai', sxp: {}, xp: 0, vehicles: [], tune: {}, katanas: [], katana: null, powers: [], equip: [], lvl: {}, planes: [], owned: [], destroyed: [], char: 0, sel: 0, kills: 0 };
 const P = { slash: 0, sheathed: true, shield: 0, regen: 0, rage: 0, pos: new T.Vector3(), vel: new T.Vector3(), face: 0, onGround: false, hp: 100, maxHp: 100, mana: 100, maxMana: 100, fly: false, dash: 0, punch: 0, side: 0, cast: 0, atkCd: 0, cds: {}, model: null, veh: null, dead: 0, swim: false, inv: 0, cfg: null };
 const C = { yaw: Math.PI, pitch: .22, mode: 'tps', shake: 0, lastMouse: 0 };
 const G = { clock: 9, state: 'loading', ui: null, time: 0 };
@@ -2399,7 +2399,7 @@ const enemies = [], projectiles = [], effects = [], clones = [];
 let selChar = 0;
 
 function loadSave() { try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); return s && s.v === 1 ? s : null; } catch (e) { return null; } }
-function snapshot() { return { v: 1, favs: S.favs || [], packs: S.packs || [], sights: S.sights || [], sightPics: S.sightPics || [], trip: S.trip || null, villas: S.villas || [], pets: S.pets || [], spyPics: S.spyPics || [], islChest: S.islChest || {}, islFound: S.islFound || [], yokaiPrize: !!S.yokaiPrize, yokai: S.yokai, okikuHair: S.okikuHair, twSetup: S.twSetup, towers: S.towers, skins: S.skins, look: S.look, style: S.style, sxp: S.sxp, xp: S.xp, vehicles: S.vehicles, tune: S.tune, clock: G.clock, katanas: S.katanas, katana: S.katana, yen: S.yen, powers: S.powers, equip: S.equip, lvl: S.lvl, planes: S.planes, owned: S.owned, destroyed: S.destroyed, char: S.char, sel: S.sel, kills: S.kills, pos: HT && hotel ? [hotel.out.x, hotel.out.y, hotel.out.z] : YK.kis ? [YK.kis.back.x, YK.kis.back.y, YK.kis.back.z] : [P.pos.x, P.pos.y, P.pos.z], hp: P.hp, bossWon: !!S.bossWon, hotelWon: !!S.hotelWon, found: S.found || 0, veh: vehSnap(), saved: Date.now() }; }
+function snapshot() { return { v: 1, arcade: S.arcade || {}, favs: S.favs || [], packs: S.packs || [], sights: S.sights || [], sightPics: S.sightPics || [], trip: S.trip || null, villas: S.villas || [], pets: S.pets || [], spyPics: S.spyPics || [], islChest: S.islChest || {}, islFound: S.islFound || [], yokaiPrize: !!S.yokaiPrize, yokai: S.yokai, okikuHair: S.okikuHair, twSetup: S.twSetup, towers: S.towers, skins: S.skins, look: S.look, style: S.style, sxp: S.sxp, xp: S.xp, vehicles: S.vehicles, tune: S.tune, clock: G.clock, katanas: S.katanas, katana: S.katana, yen: S.yen, powers: S.powers, equip: S.equip, lvl: S.lvl, planes: S.planes, owned: S.owned, destroyed: S.destroyed, char: S.char, sel: S.sel, kills: S.kills, pos: HT && hotel ? [hotel.out.x, hotel.out.y, hotel.out.z] : YK.kis ? [YK.kis.back.x, YK.kis.back.y, YK.kis.back.z] : [P.pos.x, P.pos.y, P.pos.z], hp: P.hp, bossWon: !!S.bossWon, hotelWon: !!S.hotelWon, found: S.found || 0, veh: vehSnap(), saved: Date.now() }; }
 // Fahrzeug, in dem man sitzt, mitspeichern (damit es nach einem Update / Weiterspielen noch da ist)
 function vehSnap() {
   const v = P.veh; if (!v || BM) return null;
@@ -3400,7 +3400,7 @@ function findInteract() {
   const consider = (pos, r, label, act) => { const d = Math.hypot(pos.x - P.pos.x, pos.z - P.pos.z); if (d < r && d < bd) { bd = d; best = { label, act }; } };
   if (!P.veh) {
     findInteractAll(consider); hotelInteract(consider); if (HT) return best;
-    toiletInteract(consider); okikuInteract(consider); islandInteract(consider); villaInteract(consider); travelInteract(consider); petInteract(consider); animeInteract(consider); if (YK.zone) return best;
+    toiletInteract(consider); okikuInteract(consider); islandInteract(consider); villaInteract(consider); travelInteract(consider); petInteract(consider); animeInteract(consider); arcadeInteract(consider); if (YK.zone) return best;
     for (const t of temples) if (t.kind === 'owned') consider(_v4h.set(t.front.x + Math.cos(t.yaw) * 7, t.front.y, t.front.z - Math.sin(t.yaw) * 7).clone(), 4, '🏠 Haus-Menü (Antrag für Custom-Haus)', () => openPhone('house'));
     for (const t of temples) consider(t.front, 9, (t.kind === 'owned' ? 'Dein Tempel – Shop öffnen' : 'Tempel-Shop öffnen'), () => openShop(t));
     for (const p of plots) if (!p.owned) consider(p, 13, 'Grundstück kaufen (¥' + p.price + ')', () => buyPlot(p));
@@ -4986,6 +4986,253 @@ function summonPack(id, what, air) {
   if (what === 'plane') spawnSky(it.base, air, { col: it.col, pack: pk, name: it.name });
   else summonVehicle(it.base, { col: it.col, pack: pk, name: it.name });
 }
+
+/* ---------- Spielhallen: Arcade-Automaten mit eigenen Minispielen ---------- */
+const ARC_GAMES = [
+  { id: 'run', name: 'Ninja-Lauf', icon: '🥷', col: '#7a3fb0', desc: 'Spring über Bambus und Steine. Je weiter, desto besser!', ctl: 'Springen: Leertaste / ↑ / Tippen (2× = Doppelsprung)', pay: s => Math.floor(s / 8) },
+  { id: 'sushi', name: 'Sushi-Fang', icon: '🍣', col: '#e8452c', desc: 'Fang Sushi mit dem Teller – aber keine Kugelfische!', ctl: 'Bewegen: ← → / A D / Knöpfe', pay: s => s * 3 },
+  { id: 'taiko', name: 'Taiko-Trommel', icon: '🥁', col: '#d4a017', desc: 'Schlag die Trommel genau, wenn die Note im Kreis ist.', ctl: 'Rot (Don): Leertaste / F / J · Blau (Ka): D / K · Knöpfe', pay: s => Math.floor(s / 25) },
+  { id: 'shuri', name: 'Shuriken-Wurf', icon: '🎯', col: '#2f8a4a', desc: 'Triff die Oni-Scheiben in 40 Sekunden. Gold zählt 3-fach!', ctl: 'Bewegen: ← →, Werfen: Leertaste / Knopf', pay: s => s * 2 },
+  { id: 'snake', name: 'Drachen-Schlange', icon: '🐉', col: '#c62f2f', desc: 'Friss Dango und werde immer länger. Nicht in dich selbst beißen!', ctl: 'Lenken: Pfeiltasten / WASD / Knöpfe', pay: s => s * 8 },
+  { id: 'mem', name: 'Yōkai-Memory', icon: '🃏', col: '#3a8adf', desc: 'Finde alle Paare in 60 Sekunden. Weniger Züge = mehr Punkte.', ctl: 'Karten antippen / anklicken', pay: s => Math.floor(s / 4) },
+  { id: 'stack', name: 'Pagoden-Turm', icon: '🏯', col: '#e0a020', desc: 'Stapel die Stockwerke genau übereinander. Wie hoch schaffst du es?', ctl: 'Fallen lassen: Leertaste / Tippen', pay: s => s * 14 },
+  { id: 'whack', name: 'Tanuki-Klopfen', icon: '🦝', col: '#8b5a2b', desc: 'Klopf die Tanuki, bevor sie verschwinden – aber nicht die Katze!', ctl: 'Antippen / anklicken oder Tasten 1–9', pay: s => s * 4 },
+];
+const ARC_COST = 20, ARC_MAX = 400;
+const ARC_PAD = { run: '<button data-ab="act" class="big">⬆ Springen</button>', taiko: '<button data-ab="don" class="big red">🔴 Don</button><button data-ab="ka" class="big blue">🔵 Ka</button>', sushi: '<button data-ab="l">◀</button><button data-ab="r">▶</button>', shuri: '<button data-ab="l">◀</button><button data-ab="act" class="big">🎯 Werfen</button><button data-ab="r">▶</button>',
+  snake: '<button data-ab="l">◀</button><button data-ab="u">▲</button><button data-ab="d">▼</button><button data-ab="r">▶</button>', stack: '<button data-ab="act" class="big">⬇ Fallen lassen</button>' };
+const AR = { game: null, st: null, raf: 0, keys: {}, btn: {}, last: 0, over: false };
+const arcHalls = [];
+function buildArcades() {
+  const b = new PB(), glow = new PB();
+  for (const nm of ['Tokio', 'Osaka', 'Neo-Tokio', 'Fukuoka', 'Sapporo', 'Hiroshima']) {
+    const p = placeBy[nm]; if (!p) continue;
+    const sp = freeSpot(p.x, p.z, 34, 240, 8); if (!sp) continue;
+    const yaw = Math.atan2(p.x - sp.x, p.z - sp.z), ca = Math.cos(yaw), sa = Math.sin(yaw), fx = Math.sin(yaw), fz = Math.cos(yaw), h = sp.h;
+    const L = (lx, lz) => [sp.x + ca * lx + fx * lz, sp.z - sa * lx + fz * lz];
+    const at = (B, c, lx, y, lz, w, hh, d) => { const [x, z] = L(lx, lz); B.box(c, x, h + y, z, w, hh, d, yaw); };
+    at(b, '#1a1428', 0, 3.5, 0, 14, 7, 10); at(b, '#120e1c', 0, 7.2, 0, 14.4, .5, 10.4);
+    at(glow, '#ff3df0', 0, 6.6, 5.06, 14.2, .25, .1); at(glow, '#4ff6ff', 0, .35, 5.06, 14.2, .2, .1); at(glow, '#ffd23f', -7.06, 3.5, 0, .1, 7, .2); at(glow, '#ffd23f', 7.06, 3.5, 0, .1, 7, .2);
+    at(glow, '#ff3df0', 0, 8.4, 4.6, 10, 1.9, .3); at(b, '#2a2040', 0, 2.2, 5.05, 3, 4.4, .1);
+    for (const [lx, c] of [[-4.8, '#4ff6ff'], [4.8, '#3dff6b']]) { at(b, '#2a2040', lx, 2.6, 5.08, 3.2, 3, .06); at(glow, c, lx, 2.6, 5.12, 2.6, 2.2, .04); }
+    addCollider({ x: sp.x, z: sp.z, hw: 7.2, hd: 7.2, top: h + 9.4 });
+    const [dx, dz] = L(0, 6.6), [lx2, lz2] = L(0, 5);
+    const lb = makeLabel('🕹 Spielhalle', 3, { color: '#fff', bg: 'rgba(122,40,180,.9)', stroke: null }); lb.position.set(lx2, h + 11.2, lz2); scene.add(lb);
+    arcHalls.push({ name: nm, door: new T.Vector3(dx, h, dz) });
+  }
+  scene.add(b.mesh());
+  scene.add(glow.mesh(new T.MeshBasicMaterial({ vertexColors: true, toneMapped: false }), false));
+}
+function arcadeInteract(consider) { for (const a of arcHalls) consider(a.door, 4, '🕹 Spielhalle betreten', () => openArcade()); }
+function openArcade() { if (G.ui) closeUI(); AR.game = null; arcMenu(); openUI('arcade'); }
+function arcMenu() {
+  cancelAnimationFrame(AR.raf); AR.game = null;
+  const hs = S.arcade || {};
+  $('arcade').querySelector('.arcin').innerHTML = `<div class="arch"><b>🕹 Spielhalle</b><span>¥ ${S.yen.toLocaleString('de-DE')}</span><button class="opt" id="arcx">✕ Raus</button></div><p class="pnote">Jedes Spiel kostet <b>¥${ARC_COST}</b>. Je besser du spielst, desto mehr Yen gewinnst du (bis ¥${ARC_MAX} pro Spiel).</p>
+    <div class="arcgrid">${ARC_GAMES.map(g => `<div class="arccab" style="--c:${g.col}"><div class="arcscr">${g.icon}</div><b>${g.name}</b><p>${g.desc}</p><small>🏆 Rekord: ${hs[g.id] || 0}</small><button class="opt on" data-arc="${g.id}" ${S.yen < ARC_COST ? 'disabled' : ''}>▶ Spielen · ¥${ARC_COST}</button></div>`).join('')}</div>`;
+  $('arcade').querySelectorAll('[data-arc]').forEach(x => x.onclick = () => arcStart(x.dataset.arc));
+  $('arcx').onclick = () => closeUI();
+}
+function arcStart(id) {
+  if (S.yen < ARC_COST) { msg('Zu wenig Yen!'); return; }
+  S.yen -= ARC_COST; sfx('coin'); const g = ARC_GAMES.find(x => x.id === id); AR.game = g; AR.over = false; AR.keys = {}; AR.btn = {};
+  const two = id === 'taiko';
+  $('arcade').querySelector('.arcin').innerHTML = `<div class="arch"><b>${g.icon} ${g.name}</b><span id="arcsc">0</span><button class="opt" id="arcback">‹ Menü</button></div><canvas id="arccv" width="480" height="300"></canvas>
+    <div class="arcpad">${ARC_PAD[id] || ''}</div><small class="arcctl">${g.ctl}</small>`;
+  $('arcback').onclick = () => arcMenu();
+  $('arcade').querySelectorAll('[data-ab]').forEach(x => {
+    const k = x.dataset.ab; x.addEventListener('pointerdown', e => { e.preventDefault(); AR.btn[k] = true; arcPress(k); });
+    for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) x.addEventListener(ev, () => { AR.btn[k] = false; });
+  });
+  const cv = $('arccv'); cv.addEventListener('pointerdown', e => { e.preventDefault(); if (AR.over) return; const X = e.offsetX * 480 / cv.clientWidth, Y = e.offsetY * 300 / cv.clientHeight;
+    if (id === 'run' || id === 'shuri' || id === 'stack') arcPress('act'); else if (id === 'taiko') arcPress(X < 240 ? 'don' : 'ka'); else if (id === 'mem' || id === 'whack') ARC_PRESS[id](AR.st, 'tap', X, Y); });
+  AR.st = ARC_INIT[id](); AR.last = performance.now(); cancelAnimationFrame(AR.raf); AR.raf = requestAnimationFrame(arcLoop);
+}
+function arcPress(k) { if (!AR.game || AR.over) return; const f = ARC_PRESS[AR.game.id]; if (f) f(AR.st, k); }
+function arcLoop(now) {
+  if (G.ui !== 'arcade' || !AR.game) return;
+  const dt = Math.min(.05, (now - AR.last) / 1000); AR.last = now;
+  const cv = $('arccv'); if (!cv) return; const g = cv.getContext('2d'), st = AR.st;
+  const inL = AR.keys.ArrowLeft || AR.keys.KeyA || AR.btn.l, inR = AR.keys.ArrowRight || AR.keys.KeyD && AR.game.id !== 'taiko' || AR.btn.r;
+  if (!AR.over) { ARC_TICK[AR.game.id](st, dt, inL ? -1 : inR ? 1 : 0); if (st.dead) arcOver(); }
+  ARC_DRAW[AR.game.id](g, st); $('arcsc').textContent = '⭐ ' + st.score;
+  if (AR.over) { g.fillStyle = 'rgba(10,6,20,.75)'; g.fillRect(0, 0, 480, 300); g.fillStyle = '#fff'; g.textAlign = 'center'; g.font = 'bold 30px sans-serif'; g.fillText(AR.res.rec ? '🏆 NEUER REKORD!' : 'GAME OVER', 240, 110); g.font = 'bold 22px sans-serif'; g.fillText('Punkte: ' + st.score, 240, 150); g.fillStyle = '#ffd23f'; g.fillText('+¥' + AR.res.y, 240, 186); g.textAlign = 'left'; }
+  AR.raf = requestAnimationFrame(arcLoop);
+}
+function arcOver() {
+  AR.over = true; const g = AR.game, sc = AR.st.score, hs = S.arcade || (S.arcade = {}), rec = sc > (hs[g.id] || 0);
+  if (rec) hs[g.id] = sc; const y = Math.max(0, Math.min(ARC_MAX, g.pay(sc))); S.yen += y; if (y) addXp(Math.min(200, y)); save(); sfx(rec ? 'buy' : y ? 'coin2' : 'hurt');
+  AR.res = { y, rec };
+  const pad = $('arcade').querySelector('.arcpad'); if (pad) pad.innerHTML = `<button class="big" id="arcagain" ${S.yen < ARC_COST ? 'disabled' : ''}>🔁 Nochmal · ¥${ARC_COST}</button><button id="arcmenu2">‹ Andere Spiele</button>`;
+  $('arcagain').onclick = () => arcStart(g.id); $('arcmenu2').onclick = () => arcMenu();
+}
+addEventListener('keydown', e => {
+  if (G.ui !== 'arcade' || !AR.game) return;
+  if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
+  if (e.repeat) return; AR.keys[e.code] = true;
+  if (AR.over) { if (e.code === 'Space' || e.code === 'Enter') { if (S.yen >= ARC_COST) arcStart(AR.game.id); } return; }
+  const id = AR.game.id;
+  if (id === 'run' && (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW')) arcPress('act');
+  if (id === 'shuri' && (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW')) arcPress('act');
+  if (id === 'taiko') { if (['Space', 'KeyF', 'KeyJ'].includes(e.code)) arcPress('don'); if (['KeyD', 'KeyK'].includes(e.code)) arcPress('ka'); }
+  if (id === 'snake') { const m = { ArrowUp: 'u', KeyW: 'u', ArrowDown: 'd', KeyS: 'd', ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r' }[e.code]; if (m) arcPress(m); }
+  if (id === 'stack' && (e.code === 'Space' || e.code === 'ArrowDown')) arcPress('act');
+  if (id === 'whack' && /^(Digit|Numpad)[1-9]$/.test(e.code)) ARC_PRESS.whack(AR.st, 'key', +e.code.slice(-1) - 1);
+}, true);
+addEventListener('keyup', e => { AR.keys[e.code] = false; }, true);
+const arcEmo = (g, t, x, y, s) => { g.font = s + 'px serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, x, y); g.textAlign = 'left'; g.textBaseline = 'alphabetic'; };
+const ARC_INIT = {
+  run: () => ({ score: 0, y: 0, vy: 0, jumps: 0, obs: [], t: 0, sp: 220, next: 1, d: 0, dead: false, cl: [[60, 50], [250, 80], [400, 40]] }),
+  sushi: () => ({ score: 0, x: 240, items: [], t: 0, next: .6, lives: 3, dead: false, fx: [] }),
+  taiko: () => { const notes = []; let t = 2; for (let i = 0; i < 48; i++) { t += [.5, .5, .25, .75, .5, 1][(i * 7 + (i >> 2)) % 6] * (i > 24 ? .8 : 1); notes.push({ t, k: (i * 5 + (i >> 1)) % 3 === 0 ? 'ka' : 'don', hit: false }); } return { score: 0, t: 0, notes, combo: 0, best: 0, judge: '', jt: 0, dead: false, end: t + 1.5 }; },
+  shuri: () => ({ score: 0, x: 240, stars: [], tg: [], t: 0, left: 40, next: .3, cd: 0, dead: false, fx: [] }),
+  snake: () => { const s = { score: 0, body: [[8, 7], [7, 7], [6, 7]], dir: [1, 0], nd: [1, 0], acc: 0, step: .16, dead: false, food: null }; arcFood(s); return s; },
+  mem: () => { const em = ['👻', '🦊', '🐉', '👹', '🐸', '🐱', '🌸', '🏮']; const d = em.concat(em).map(e => ({ e, open: false, done: false })); for (let i = d.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [d[i], d[j]] = [d[j], d[i]]; } return { score: 0, cards: d, sel: [], wait: 0, moves: 0, t: 0, left: 60, pairs: 0, dead: false }; },
+  stack: () => ({ score: 0, tower: [{ x: 140, w: 200 }], cur: { x: 0, w: 200, v: 170 }, cam: 0, dead: false, fall: [], fx: [] }),
+  whack: () => ({ score: 0, holes: Array.from({ length: 9 }, () => ({ k: null, t: 0, up: 0, hit: 0 })), t: 0, left: 30, next: .5, dead: false, fx: [] }),
+};
+function arcFood(s) { for (let i = 0; i < 200; i++) { const f = [Math.floor(Math.random() * 24), Math.floor(Math.random() * 15)]; if (!s.body.some(b => b[0] === f[0] && b[1] === f[1])) { s.food = f; return; } } }
+const ARC_PRESS = {
+  run: (s) => { if (s.jumps < 2) { s.vy = s.jumps ? 470 : 560; s.jumps++; sfx('jump'); } },
+  taiko: (s, k) => {
+    let best = null, bd = .2; for (const n of s.notes) if (!n.hit) { const d = Math.abs(n.t - s.t); if (d < bd) { bd = d; best = n; } }
+    sfx(k === 'don' ? 'taiko' : 'hit');
+    if (!best) return; if (best.k !== k) { s.combo = 0; s.judge = '✖ Falsche Farbe'; s.jt = .5; best.hit = true; return; }
+    best.hit = true; const p = bd < .07; s.combo++; s.best = Math.max(s.best, s.combo); s.score += (p ? 300 : 120) + s.combo * 10; s.judge = p ? '✨ PERFEKT' : '👍 GUT'; s.jt = .5;
+  },
+  shuri: (s) => { if (s.cd > 0) return; s.cd = .28; s.stars.push({ x: s.x, y: 255 }); sfx('beam'); },
+  snake: (s, k) => { const d = { u: [0, -1], d: [0, 1], l: [-1, 0], r: [1, 0] }[k]; if (d && (d[0] !== -s.dir[0] || d[1] !== -s.dir[1])) s.nd = d; },
+  mem: (s, k, X, Y) => {
+    if (s.wait > 0) return; const cx = Math.floor((X - 60) / 92), cy = Math.floor((Y - 10) / 72); if (cx < 0 || cx > 3 || cy < 0 || cy > 3) return;
+    const c = s.cards[cy * 4 + cx]; if (c.open || c.done) return; c.open = true; s.sel.push(c); sfx('ding');
+    if (s.sel.length === 2) { s.moves++; const [a, b] = s.sel; if (a.e === b.e) { a.done = b.done = true; s.sel = []; s.pairs++; sfx('coin'); if (s.pairs === 8) { s.score = Math.max(10, Math.round(s.left * 20 + Math.max(0, 30 - s.moves) * 30)); s.dead = true; } } else s.wait = .8; }
+  },
+  stack: (s) => {
+    const top = s.tower[s.tower.length - 1], c = s.cur, l = Math.max(c.x, top.x), r = Math.min(c.x + c.w, top.x + top.w);
+    if (r - l <= 2) { s.fall.push({ x: c.x, w: c.w, y: 0, vy: 0, lvl: s.tower.length }); s.dead = true; sfx('thud'); return; }
+    if (Math.abs(c.x - top.x) < 4) { c.x = top.x; s.fx.push({ t: .6, txt: '✨ PERFEKT' }); sfx('ding'); }
+    else { s.fall.push({ x: c.x < top.x ? c.x : r, w: c.w - (r - l), y: 0, vy: 0, lvl: s.tower.length }); sfx('hit'); }
+    const nl = Math.max(c.x, top.x), nr = Math.min(c.x + c.w, top.x + top.w); s.tower.push({ x: nl, w: nr - nl }); s.score = s.tower.length - 1;
+    s.cur = { x: s.tower.length % 2 ? 0 : 480 - (nr - nl), w: nr - nl, v: (s.tower.length % 2 ? 1 : -1) * (170 + s.score * 12) };
+  },
+  whack: (s, k, X, Y) => {
+    let i = X; if (k === 'tap') { const cx = Math.floor((X - 90) / 100), cy = Math.floor((Y - 20) / 90); if (cx < 0 || cx > 2 || cy < 0 || cy > 2) return; i = cy * 3 + cx; }
+    const h = s.holes[i]; if (!h || !h.k || h.hit) return; h.hit = .35;
+    if (h.k === 'cat') { s.score = Math.max(0, s.score - 3); sfx('hurt'); s.fx.push({ i, t: .6, txt: '-3 🙀' }); } else { const p = h.k === 'gold' ? 3 : 1; s.score += p; sfx(h.k === 'gold' ? 'coin2' : 'hit'); s.fx.push({ i, t: .6, txt: '+' + p }); }
+  },
+};
+const ARC_TICK = {
+  run: (s, dt) => {
+    s.t += dt; s.sp = 220 + s.t * 9; s.d += s.sp * dt; s.score = Math.floor(s.d / 10);
+    s.vy -= 1500 * dt; s.y = Math.max(0, s.y + s.vy * dt); if (s.y === 0) { s.vy = 0; s.jumps = 0; }
+    if ((s.next -= dt) <= 0) { const k = Math.random(); s.obs.push(k < .45 ? { x: 500, w: 18, h: 40, e: '🎋' } : k < .8 ? { x: 500, w: 26, h: 24, e: '🪨' } : { x: 500, w: 22, h: 22, e: '🏮', fly: 62 }); s.next = .75 + Math.random() * .9 - Math.min(.35, s.t * .006); }
+    for (const o of s.obs) o.x -= s.sp * dt; s.obs = s.obs.filter(o => o.x > -40);
+    for (const c of s.cl) { c[0] -= s.sp * .15 * dt; if (c[0] < -60) c[0] = 520; }
+    const px = 80, py = 240 - s.y; for (const o of s.obs) { const oy = 240 - (o.fly || 0); if (Math.abs(o.x - px) < (o.w / 2 + 12) && py > oy - o.h + 4 && py - 34 < oy) { s.dead = true; sfx('hurt'); } }
+  },
+  sushi: (s, dt, mv) => {
+    s.t += dt; s.x = clamp(s.x + mv * 330 * dt, 30, 450);
+    if ((s.next -= dt) <= 0) { const bad = Math.random() < .22 + Math.min(.15, s.t * .004); s.items.push({ x: 20 + Math.random() * 440, y: -20, v: 110 + s.t * 4 + Math.random() * 60, bad, e: bad ? '🐡' : pick(['🍣', '🍙', '🍤', '🍥', '🥟']) }); s.next = Math.max(.28, .75 - s.t * .01); }
+    for (const it of s.items) { it.y += it.v * dt; if (!it.gone && it.y > 250 && it.y < 280 && Math.abs(it.x - s.x) < 42) { it.gone = true; if (it.bad) { s.lives--; sfx('hurt'); s.fx.push({ x: it.x, y: 250, t: .6, txt: '💥' }); } else { s.score++; sfx('coin'); s.fx.push({ x: it.x, y: 240, t: .5, txt: '+1' }); } } if (!it.gone && !it.bad && it.y > 310) { it.gone = true; s.lives--; sfx('thud'); s.fx.push({ x: it.x, y: 285, t: .6, txt: '❌' }); } }
+    s.items = s.items.filter(i => !i.gone && i.y < 320); for (const f of s.fx) f.t -= dt; s.fx = s.fx.filter(f => f.t > 0);
+    if (s.lives <= 0) s.dead = true;
+  },
+  taiko: (s, dt) => {
+    s.t += dt; s.jt -= dt;
+    for (const n of s.notes) if (!n.hit && s.t - n.t > .2) { n.hit = true; n.miss = true; s.combo = 0; s.judge = '… Verpasst'; s.jt = .4; }
+    if (s.t > s.end) s.dead = true;
+  },
+  shuri: (s, dt, mv) => {
+    s.t += dt; s.left = Math.max(0, 40 - s.t); s.cd -= dt; s.x = clamp(s.x + mv * 340 * dt, 24, 456);
+    if ((s.next -= dt) <= 0) { const lane = Math.floor(Math.random() * 3), dir = Math.random() < .5 ? 1 : -1, gold = Math.random() < .18; s.tg.push({ x: dir > 0 ? -30 : 510, y: 50 + lane * 52, v: dir * (80 + Math.random() * 90 + s.t * 2), gold }); s.next = .45 + Math.random() * .5; }
+    for (const t of s.tg) t.x += t.v * dt; for (const st of s.stars) st.y -= 520 * dt;
+    for (const st of s.stars) for (const t of s.tg) if (!t.hit && !st.hit && Math.abs(st.x - t.x) < 24 && Math.abs(st.y - t.y) < 22) { t.hit = st.hit = true; s.score += t.gold ? 3 : 1; sfx(t.gold ? 'ding' : 'hit'); s.fx.push({ x: t.x, y: t.y, t: .5, txt: t.gold ? '+3' : '+1' }); }
+    s.stars = s.stars.filter(x => !x.hit && x.y > -20); s.tg = s.tg.filter(t => !t.hit && t.x > -60 && t.x < 540); for (const f of s.fx) f.t -= dt; s.fx = s.fx.filter(f => f.t > 0);
+    if (s.left <= 0) s.dead = true;
+  },
+  snake: (s, dt) => {
+    s.acc += dt; if (s.acc < s.step) return; s.acc = 0; s.dir = s.nd;
+    const h = [s.body[0][0] + s.dir[0], s.body[0][1] + s.dir[1]];
+    if (h[0] < 0 || h[0] > 23 || h[1] < 0 || h[1] > 14 || s.body.some(b => b[0] === h[0] && b[1] === h[1])) { s.dead = true; sfx('hurt'); return; }
+    s.body.unshift(h); if (h[0] === s.food[0] && h[1] === s.food[1]) { s.score++; sfx('coin'); s.step = Math.max(.07, s.step - .004); arcFood(s); } else s.body.pop();
+  },
+  mem: (s, dt) => { s.t += dt; s.left = Math.max(0, 60 - s.t); if (s.wait > 0 && (s.wait -= dt) <= 0) { for (const c of s.sel) c.open = false; s.sel = []; } if (s.left <= 0 && !s.dead) { s.score = s.pairs * 25; s.dead = true; } },
+  stack: (s, dt) => {
+    const c = s.cur; c.x += c.v * dt; if (c.x > 480 - c.w * .2 && c.v > 0 || c.x < -c.w * .8 && c.v < 0) c.v = -c.v;
+    s.cam += (Math.max(0, s.tower.length - 6) * 26 - s.cam) * Math.min(1, dt * 4);
+    for (const f of s.fall) { f.vy += 900 * dt; f.y += f.vy * dt; } s.fall = s.fall.filter(f => f.y < 400); for (const f of s.fx) f.t -= dt; s.fx = s.fx.filter(f => f.t > 0);
+  },
+  whack: (s, dt) => {
+    s.t += dt; s.left = Math.max(0, 30 - s.t);
+    if ((s.next -= dt) <= 0) { const free = s.holes.filter(h => !h.k); if (free.length) { const h = pick(free), r = Math.random(); h.k = r < .15 ? 'cat' : r < .27 ? 'gold' : 'tanuki'; h.t = Math.max(.55, 1.2 - s.t * .02); h.up = 0; h.hit = 0; } s.next = Math.max(.25, .7 - s.t * .014); }
+    for (const h of s.holes) if (h.k) { h.up = Math.min(1, h.up + dt * 8); if (h.hit) { if ((h.hit -= dt) <= 0) h.k = null; } else if ((h.t -= dt) <= 0) h.k = null; }
+    for (const f of s.fx) f.t -= dt; s.fx = s.fx.filter(f => f.t > 0);
+    if (s.left <= 0) s.dead = true;
+  },
+};
+const ARC_DRAW = {
+  run: (g, s) => {
+    const sky = g.createLinearGradient(0, 0, 0, 300); sky.addColorStop(0, '#ff9a6a'); sky.addColorStop(1, '#ffe3b0'); g.fillStyle = sky; g.fillRect(0, 0, 480, 300);
+    g.fillStyle = 'rgba(255,255,255,.8)'; for (const c of s.cl) { g.beginPath(); g.ellipse(c[0], c[1], 34, 12, 0, 0, TAU); g.fill(); }
+    g.fillStyle = '#7a4a8a'; g.beginPath(); g.moveTo(0, 240); for (let x = 0; x <= 480; x += 40) g.lineTo(x, 190 + Math.sin((x + s.d * .2) * .02) * 22); g.lineTo(480, 240); g.fill();
+    g.fillStyle = '#3a2a1e'; g.fillRect(0, 240, 480, 60); g.fillStyle = '#5a3a22'; for (let x = -(s.d % 40); x < 480; x += 40) g.fillRect(x, 244, 20, 4);
+    for (const o of s.obs) arcEmo(g, o.e, o.x, 240 - (o.fly || 0) - o.h / 2, o.h + 10);
+    g.save(); g.translate(80, 240 - s.y - 18); if (s.y > 0) g.rotate(Math.min(.6, s.t * 12 % TAU)); arcEmo(g, '🥷', 0, 0, 38); g.restore();
+  },
+  sushi: (g, s) => {
+    g.fillStyle = '#f4e6c8'; g.fillRect(0, 0, 480, 300); g.fillStyle = '#e8d4a8'; for (let x = 0; x < 480; x += 40) g.fillRect(x, 0, 2, 300);
+    g.fillStyle = '#8a2a1e'; g.fillRect(0, 0, 480, 26); arcEmo(g, '🏮', 30, 13, 20); arcEmo(g, '🏮', 450, 13, 20);
+    for (const it of s.items) arcEmo(g, it.e, it.x, it.y, 32);
+    g.fillStyle = '#1a1a1a'; g.beginPath(); g.ellipse(s.x, 268, 44, 10, 0, 0, TAU); g.fill(); g.fillStyle = '#f2f2f2'; g.beginPath(); g.ellipse(s.x, 265, 38, 7, 0, 0, TAU); g.fill();
+    for (const f of s.fx) { g.globalAlpha = Math.min(1, f.t * 2); g.fillStyle = '#c62f2f'; g.font = 'bold 20px sans-serif'; g.fillText(f.txt, f.x - 10, f.y - (.6 - f.t) * 40); g.globalAlpha = 1; }
+    g.font = '20px serif'; g.fillText('❤️'.repeat(Math.max(0, s.lives)), 8, 50);
+  },
+  taiko: (g, s) => {
+    g.fillStyle = '#2a0f0a'; g.fillRect(0, 0, 480, 300); g.fillStyle = '#4a1e12'; g.fillRect(0, 110, 480, 80);
+    g.strokeStyle = '#ffd23f'; g.lineWidth = 4; g.beginPath(); g.arc(70, 150, 30, 0, TAU); g.stroke(); g.lineWidth = 2; g.beginPath(); g.arc(70, 150, 20, 0, TAU); g.stroke();
+    for (const n of s.notes) { if (n.hit && !n.miss) continue; const x = 70 + (n.t - s.t) * 260; if (x < -30 || x > 520) continue; g.globalAlpha = n.miss ? .3 : 1; g.fillStyle = n.k === 'don' ? '#e8452c' : '#3a8adf'; g.beginPath(); g.arc(x, 150, 22, 0, TAU); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 3; g.stroke(); g.globalAlpha = 1; }
+    arcEmo(g, '🥁', 70, 240, 54);
+    if (s.jt > 0) { g.fillStyle = '#fff'; g.font = 'bold 26px sans-serif'; g.textAlign = 'center'; g.fillText(s.judge, 240, 80); g.textAlign = 'left'; }
+    g.fillStyle = '#ffd23f'; g.font = 'bold 18px sans-serif'; g.fillText('Combo ' + s.combo, 360, 250); g.fillStyle = '#fff'; g.font = '14px sans-serif'; g.fillText('🔴 Don = Leertaste/F/J   🔵 Ka = D/K', 130, 285);
+  },
+  shuri: (g, s) => {
+    g.fillStyle = '#2c4a2a'; g.fillRect(0, 0, 480, 300); g.fillStyle = '#3a5e36'; for (let i = 0; i < 3; i++) g.fillRect(0, 28 + i * 52, 480, 44);
+    for (const t of s.tg) { g.fillStyle = t.gold ? '#ffd23f' : '#c8a070'; g.beginPath(); g.arc(t.x, t.y, 20, 0, TAU); g.fill(); g.strokeStyle = '#5a3a22'; g.lineWidth = 3; g.stroke(); arcEmo(g, '👹', t.x, t.y + 1, 22); }
+    for (const st of s.stars) { g.save(); g.translate(st.x, st.y); g.rotate(st.y * .1); arcEmo(g, '✴️', 0, 0, 20); g.restore(); }
+    for (const f of s.fx) { g.globalAlpha = Math.min(1, f.t * 2); g.fillStyle = '#fff'; g.font = 'bold 20px sans-serif'; g.fillText(f.txt, f.x - 10, f.y - (.5 - f.t) * 40); g.globalAlpha = 1; }
+    arcEmo(g, '🥷', s.x, 270, 36); g.fillStyle = '#fff'; g.font = 'bold 18px sans-serif'; g.fillText('⏱ ' + Math.ceil(s.left) + ' s', 400, 290);
+  },
+  snake: (g, s) => {
+    g.fillStyle = '#1d3a2a'; g.fillRect(0, 0, 480, 300); g.fillStyle = '#244a34'; for (let x = 0; x < 24; x++) for (let y = 0; y < 15; y++) if ((x + y) % 2) g.fillRect(x * 20, y * 20, 20, 20);
+    arcEmo(g, '🍡', s.food[0] * 20 + 10, s.food[1] * 20 + 11, 18);
+    s.body.forEach((b, i) => { g.fillStyle = i % 2 ? '#e0a020' : '#c62f2f'; g.beginPath(); g.arc(b[0] * 20 + 10, b[1] * 20 + 10, i ? 9 : 10, 0, TAU); g.fill(); });
+    arcEmo(g, '🐲', s.body[0][0] * 20 + 10, s.body[0][1] * 20 + 10, 20);
+  },
+  mem: (g, s) => {
+    g.fillStyle = '#14284f'; g.fillRect(0, 0, 480, 300);
+    s.cards.forEach((c, i) => { const x = 60 + (i % 4) * 92, y = 10 + Math.floor(i / 4) * 72; g.fillStyle = c.done ? '#2f8a4a' : c.open ? '#f2f2f2' : '#c62f2f'; g.beginPath(); g.roundRect ? g.roundRect(x, y, 84, 64, 8) : g.rect(x, y, 84, 64); g.fill();
+      if (c.open || c.done) arcEmo(g, c.e, x + 42, y + 33, 34); else { g.strokeStyle = '#ffd23f'; g.lineWidth = 2; g.strokeRect(x + 8, y + 8, 68, 48); arcEmo(g, '⛩', x + 42, y + 33, 24); } });
+    g.fillStyle = '#fff'; g.font = 'bold 14px sans-serif'; g.fillText('⏱ ' + Math.ceil(s.left) + ' s', 6, 296); g.fillText('Züge: ' + s.moves, 400, 296);
+  },
+  stack: (g, s) => {
+    const sky = g.createLinearGradient(0, 0, 0, 300); sky.addColorStop(0, '#2a3a7a'); sky.addColorStop(1, '#ff9a6a'); g.fillStyle = sky; g.fillRect(0, 0, 480, 300);
+    const Y = lvl => 280 - lvl * 26 + s.cam, cols = ['#c62f2f', '#f2ead8'];
+    g.fillStyle = '#3a2a1e'; g.fillRect(0, Y(0) + 26, 480, 40);
+    s.tower.forEach((b, i) => { const y = Y(i); if (y > 320) return; g.fillStyle = cols[i % 2]; g.fillRect(b.x, y, b.w, 22); g.fillStyle = '#2a2a33'; g.fillRect(b.x - 6, y - 4, b.w + 12, 5); });
+    for (const f of s.fall) { g.fillStyle = '#c62f2f'; g.globalAlpha = .8; g.fillRect(f.x, Y(f.lvl) + f.y, f.w, 22); g.globalAlpha = 1; }
+    if (!s.dead) { const c = s.cur, y = Y(s.tower.length); g.fillStyle = cols[s.tower.length % 2]; g.fillRect(c.x, y, c.w, 22); g.fillStyle = '#2a2a33'; g.fillRect(c.x - 6, y - 4, c.w + 12, 5); }
+    for (const f of s.fx) { g.fillStyle = '#ffd23f'; g.font = 'bold 22px sans-serif'; g.textAlign = 'center'; g.fillText(f.txt, 240, 60); g.textAlign = 'left'; }
+  },
+  whack: (g, s) => {
+    g.fillStyle = '#5a8a3a'; g.fillRect(0, 0, 480, 300);
+    s.holes.forEach((h, i) => { const x = 140 + (i % 3) * 100, y = 75 + Math.floor(i / 3) * 90;
+      g.fillStyle = '#2a1a0e'; g.beginPath(); g.ellipse(x, y + 18, 36, 12, 0, 0, TAU); g.fill();
+      if (h.k) { g.save(); g.beginPath(); g.rect(x - 40, y - 50, 80, 68); g.clip(); arcEmo(g, h.k === 'cat' ? '🐱' : '🦝', x, y + 40 - h.up * 42, 44); if (h.k === 'gold') arcEmo(g, '👑', x, y + 14 - h.up * 42, 20); if (h.hit) arcEmo(g, '💥', x, y - 6, 34); g.restore(); }
+      g.fillStyle = 'rgba(255,255,255,.35)'; g.font = 'bold 11px sans-serif'; g.fillText(String(i + 1), x - 32, y + 30); });
+    for (const f of s.fx) { const x = 140 + (f.i % 3) * 100, y = 75 + Math.floor(f.i / 3) * 90; g.fillStyle = '#fff'; g.font = 'bold 18px sans-serif'; g.fillText(f.txt, x - 14, y - 40 - (.6 - f.t) * 30); }
+    g.fillStyle = '#fff'; g.font = 'bold 16px sans-serif'; g.fillText('⏱ ' + Math.ceil(s.left) + ' s', 8, 22);
+  },
+};
 
 /* ---------- Reisen: U-Bahn (Ziel wählen, man fährt nicht selbst) und Linienflüge, auch zu den Inseln – mit Rückreise ---------- */
 const metroSt = [];
@@ -6698,7 +6945,7 @@ function toMenu() {
 }
 function applySave(s) {
   Object.assign(S, { skins: (s.skins || []).concat(s.skins && s.skins.includes(s.char || 0) ? [] : [s.char || 0]), look: s.look || null, style: s.style || 'samurai', sxp: s.sxp || {}, xp: s.xp || 0, vehicles: s.vehicles || [], tune: s.tune || {}, katanas: s.katanas || [], katana: s.katana || null, equip: s.equip || (s.powers || []).slice(0, SLOTS), lvl: s.lvl || {}, yen: s.yen, powers: s.powers || [], planes: s.planes || [], owned: s.owned || [], destroyed: s.destroyed || [], char: s.char || 0, sel: s.sel || 0, kills: s.kills || 0 });
-  S.towers = s.towers || []; S.bossWon = !!s.bossWon; S.hotelWon = !!s.hotelWon; S.found = s.found || 0; S.twSetup = s.twSetup || {}; S.yokai = s.yokai || {}; S.yokaiPrize = !!s.yokaiPrize; S.islChest = s.islChest || {}; S.islFound = s.islFound || []; S.spyPics = s.spyPics || []; S.villas = s.villas || []; S.pets = s.pets || []; S.trip = s.trip || null; S.packs = s.packs || []; S.favs = s.favs || []; S.sights = s.sights || []; S.sightPics = s.sightPics || []; S.okikuHair = s.okikuHair || null;
+  S.towers = s.towers || []; S.bossWon = !!s.bossWon; S.hotelWon = !!s.hotelWon; S.found = s.found || 0; S.twSetup = s.twSetup || {}; S.yokai = s.yokai || {}; S.yokaiPrize = !!s.yokaiPrize; S.islChest = s.islChest || {}; S.islFound = s.islFound || []; S.spyPics = s.spyPics || []; S.villas = s.villas || []; S.pets = s.pets || []; S.trip = s.trip || null; S.packs = s.packs || []; S.favs = s.favs || []; S.arcade = s.arcade || {}; S.sights = s.sights || []; S.sightPics = s.sightPics || []; S.okikuHair = s.okikuHair || null;
   for (const id of S.towers) { const t = towersList.find(t => t.id === id); if (t && !t.owned) ownTower(t, false); }
   for (const id of S.villas) { const v = villas.find(v => v.id === id); if (v && !v.owned) ownVilla(v, false); }
   for (const id of S.owned) { const p = plots.find(p => p.id === id); if (p && !p.owned) ownPlot(p, false); }
@@ -6711,7 +6958,7 @@ function startGame(s) {
   if (s) applySave(s);
   else {
     let k = null; try { k = JSON.parse(sessionStorage.getItem('je.keep')); sessionStorage.removeItem('je.keep'); } catch (e) { }
-    k = k || {}; S.bossWon = !!k.bossWon; S.hotelWon = !!k.hotelWon; S.found = k.found || 0; S.twSetup = k.twSetup || {}; S.yokai = k.yokai || {}; S.yokaiPrize = !!k.yokaiPrize; S.islChest = k.islChest || {}; S.islFound = k.islFound || []; S.spyPics = k.spyPics || []; S.villas = []; S.pets = k.pets || []; S.packs = k.packs || []; S.favs = k.favs || []; S.sights = k.sights || []; S.sightPics = k.sightPics || []; S.okikuHair = k.okikuHair || null;
+    k = k || {}; S.bossWon = !!k.bossWon; S.hotelWon = !!k.hotelWon; S.found = k.found || 0; S.twSetup = k.twSetup || {}; S.yokai = k.yokai || {}; S.yokaiPrize = !!k.yokaiPrize; S.islChest = k.islChest || {}; S.islFound = k.islFound || []; S.spyPics = k.spyPics || []; S.villas = []; S.pets = k.pets || []; S.packs = k.packs || []; S.favs = k.favs || []; S.arcade = k.arcade || {}; S.sights = k.sights || []; S.sightPics = k.sightPics || []; S.okikuHair = k.okikuHair || null;
     Object.assign(S, { skins: k.skins || (k.char != null ? [k.char] : []), look: k.look || null, style: k.style || 'samurai', sxp: k.sxp || {}, xp: k.xp || 0, vehicles: k.vehicles || [], tune: k.tune || {}, katanas: k.katanas || [], katana: k.katana || null,
       equip: k.equip || (k.powers || []).slice(0, SLOTS), lvl: k.lvl || {}, yen: selChar === 0 ? 800 : 300, powers: k.powers || [], planes: k.planes || [], towers: [], owned: [], destroyed: [], char: selChar, sel: 0, kills: k.kills || 0 });
   }
@@ -6765,5 +7012,5 @@ async function boot(data) {
 const hot = window.claude?.hot;
 if (hot && hot.ready) hot.ready(d => boot(d)); else boot(null);
 // Test-Hook
-window.__JE = { sellVehicle, renderFleet, PACKS, openAnime, buyPack, summonPack, animeShops, hasPack, pkItemImg, PH, photoOpen, photoClose, galAll, GAL, CH, sights, nearSight, renderChat, chatOpenConv, chatState, TB, tapi, renderTube, tubeUploadForm, REC, toggleRec, metroSt, openTravel, travelTo, buyPet, petsLive, homeSpot, PETS, petMesh, villas, islPorts, buyVilla, myProps, updatePlane, fleetList, spawnSky, get mySky() { return mySky; }, spyPhoto, CHARS, ownsChar, ISLANDS, islandAt, islChests, ykPrize, groundAt, heightAt2: (x, z) => heightAt(x, z), YK, ykStart, ykRemove, ykTick, kisLeave, redRoom, renderYokaiBook, buildOkiku, get renderer() { return renderer; }, towerLocal, applyTowerSetup, HELI_SKINS, myProps, sellProp, buyPlot, temples, plots, hForm, hAdm, hapi, applyTune, renderGarage, openPhone, boardPlane, get pboard() { return P.pboard; }, finds, startPick, FIND, enterHotel, leaveHotel, get HT() { return HT; }, hcabs, hChoose, hPanel, hCall, get hotel() { return hotel; }, get figMesh() { return figMesh; }, hInside, hCenter, hFront, get hMaze() { return hMaze; }, F666, snapshot, restoreVeh, planeMesh, get BM() { return BM; }, startBM, endBM, bmHalls, openBadminton, bmFinish, hitEnemy, startBoss, usePortal, get boss() { return boss; }, get portal() { return portal; }, ARENA, etemples, hitTemple, harbors, makeShip, summonVehicle, attachKatana, updatePlane, inp, planes, PLANE_INFO, KATA, buildKatana, KAT, towersList, rideLift, buyTower, openLift, placeBy, towerAt, surfaceBelow, GESTURES, buildHumanoid, animH, playerCfg, scene, camera, NET, others, sendEmote, openPhone, doSpecial: () => doSpecial(stats()), summonVehicle, setWeather, get myRide() { return myRide; }, VEH, STYLES, doLogin, buySkin, buyKatana, KATANAS, get vm() { return vmKatana; }, openShop, usePower, POWERS, selectPower, enemyTarget: () => enemies.find(e => !e.dead), arenas, openDuel, startDuel, DUELS, onRoad, get duel() { return duel; }, S, P, C, G, places, etemples, temples, plots, airports, cars, planes, enemies, startGame, spawnPlane, enterVehicle, heightAt };
+window.__JE = { AR, arcHalls, openArcade, arcStart, sellVehicle, renderFleet, PACKS, openAnime, buyPack, summonPack, animeShops, hasPack, pkItemImg, PH, photoOpen, photoClose, galAll, GAL, CH, sights, nearSight, renderChat, chatOpenConv, chatState, TB, tapi, renderTube, tubeUploadForm, REC, toggleRec, metroSt, openTravel, travelTo, buyPet, petsLive, homeSpot, PETS, petMesh, villas, islPorts, buyVilla, myProps, updatePlane, fleetList, spawnSky, get mySky() { return mySky; }, spyPhoto, CHARS, ownsChar, ISLANDS, islandAt, islChests, ykPrize, groundAt, heightAt2: (x, z) => heightAt(x, z), YK, ykStart, ykRemove, ykTick, kisLeave, redRoom, renderYokaiBook, buildOkiku, get renderer() { return renderer; }, towerLocal, applyTowerSetup, HELI_SKINS, myProps, sellProp, buyPlot, temples, plots, hForm, hAdm, hapi, applyTune, renderGarage, openPhone, boardPlane, get pboard() { return P.pboard; }, finds, startPick, FIND, enterHotel, leaveHotel, get HT() { return HT; }, hcabs, hChoose, hPanel, hCall, get hotel() { return hotel; }, get figMesh() { return figMesh; }, hInside, hCenter, hFront, get hMaze() { return hMaze; }, F666, snapshot, restoreVeh, planeMesh, get BM() { return BM; }, startBM, endBM, bmHalls, openBadminton, bmFinish, hitEnemy, startBoss, usePortal, get boss() { return boss; }, get portal() { return portal; }, ARENA, etemples, hitTemple, harbors, makeShip, summonVehicle, attachKatana, updatePlane, inp, planes, PLANE_INFO, KATA, buildKatana, KAT, towersList, rideLift, buyTower, openLift, placeBy, towerAt, surfaceBelow, GESTURES, buildHumanoid, animH, playerCfg, scene, camera, NET, others, sendEmote, openPhone, doSpecial: () => doSpecial(stats()), summonVehicle, setWeather, get myRide() { return myRide; }, VEH, STYLES, doLogin, buySkin, buyKatana, KATANAS, get vm() { return vmKatana; }, openShop, usePower, POWERS, selectPower, enemyTarget: () => enemies.find(e => !e.dead), arenas, openDuel, startDuel, DUELS, onRoad, get duel() { return duel; }, S, P, C, G, places, etemples, temples, plots, airports, cars, planes, enemies, startGame, spawnPlane, enterVehicle, heightAt };
 })();
