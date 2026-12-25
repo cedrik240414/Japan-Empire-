@@ -141,6 +141,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .tvc{display:flex;gap:10px;align-items:center;cursor:pointer}.tvc p{margin:2px 0 0;font-size:12px;opacity:.8}
 .tthumb{position:relative;flex:0 0 112px;height:63px;border-radius:8px;background:#222 center/cover;display:grid;place-items:center;font-size:28px}.tthumb i{position:absolute;right:4px;bottom:3px;font:700 10px sans-serif;background:rgba(0,0,0,.7);color:#fff;padding:1px 4px;border-radius:4px;font-style:normal}
 .recv{width:100%;max-height:52vh;border-radius:10px;background:#000;display:block}
+#lockhint{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:35;background:rgba(23,18,28,.9);color:#fff;border:2px solid #ffd23f;border-radius:14px;padding:14px 20px;font-weight:800;font-size:16px;cursor:pointer;box-shadow:0 4px 18px rgba(0,0,0,.5)}#lockhint.hide{display:none}
 #camBtn{position:absolute;left:14px;top:384px;pointer-events:auto;background:rgba(23,18,28,.85);border:2px solid #b07cff;font-size:13px}
 #photoui{position:fixed;inset:0;z-index:40;pointer-events:none}#photoui.hide{display:none}
 #photoui .phtop{position:absolute;top:10px;left:50%;transform:translateX(-50%);display:flex;gap:8px;pointer-events:auto}
@@ -304,7 +305,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
 <div id="bmm" class="modal hide"><div class="panel liftp"><div class="mhead"><h2 id="bmT">Badminton</h2><button class="close" data-close>Schließen</button></div><div id="bmB"></div></div></div>
 <div id="bmhud" class="hide"></div>
 <div id="hdisp" class="hide">E</div><div id="kisdisp" class="hide"></div>
-<div id="travel" class="travel hide"><div class="tvwin"><i></i><i></i><i></i></div><div class="tvtxt"></div></div><div id="photoui" class="hide"><div class="phtop"><div class="phmode"></div><button id="phclose" class="opt">✕ Schließen</button></div><div class="phopts"></div><button id="phshot" aria-label="Foto machen"></button></div><div id="phflash"></div><div id="frost"></div><div id="ykfade"></div><div id="redroom" class="hide"><div class="rrwin"><div class="rrbar"><span>⚠ Hinweis</span><button class="rrx" aria-label="Schließen">✕</button></div><div class="rrtxt">Magst du den …?</div></div></div>
+<div id="travel" class="travel hide"><div class="tvwin"><i></i><i></i><i></i></div><div class="tvtxt"></div></div><div id="photoui" class="hide"><div class="phtop"><div class="phmode"></div><button id="phclose" class="opt">✕ Schließen</button></div><div class="phopts"></div><button id="phshot" aria-label="Foto machen"></button></div><div id="phflash"></div><div id="lockhint" class="hide">🖱 Klicke hier, um wieder mit der Maus umzuschauen</div><div id="frost"></div><div id="ykfade"></div><div id="redroom" class="hide"><div class="rrwin"><div class="rrbar"><span>⚠ Hinweis</span><button class="rrx" aria-label="Schließen">✕</button></div><div class="rrtxt">Magst du den …?</div></div></div>
 <div id="scare" class="hide"><div class="sface"><i></i><i></i></div><b>Die Gestalt hat dich erwischt…</b></div>
 <div id="lift" class="modal hide"><div class="panel liftp"><div class="mhead"><h2 id="liftT">Aufzug</h2><button class="close" data-close>Schließen</button></div><div id="liftB"></div></div></div>
 <div id="mapm" class="modal hide"><button id="mapX" data-close aria-label="Karte schließen">✕</button><div style="display:grid;gap:8px;justify-items:center">

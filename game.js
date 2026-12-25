@@ -2437,19 +2437,28 @@ let locked = false, dragLook = false, justLocked = false;
 canvas.addEventListener('mousedown', e => {
   if (G.state !== 'play' || G.ui) return;
   audio();
-  if (!locked && !isTouch) {
-    try { const r = canvas.requestPointerLock(); if (r && r.catch) r.catch(() => { }); } catch (err) { }
-    dragLook = true;
-  }
+  if (!locked && !isTouch) { if (!PH.on) relock(); dragLook = true; }
   if (e.button === 0) { pressed.add('attack'); inp.attackHeld = true; }
   if (e.button === 2) pressed.add('power');
 });
 addEventListener('mouseup', e => { if (e.button === 0) inp.attackHeld = false; dragLook = false; });
 canvas.addEventListener('contextmenu', e => e.preventDefault());
+// Maus wieder einfangen: nach jedem geschlossenen Menü, und mit Hinweis, falls der Browser es kurz verweigert (z. B. direkt nach Esc)
+function relock() {
+  if (isTouch || locked || G.state !== 'play' || G.ui || PH.on) return;
+  try { const r = canvas.requestPointerLock(); if (r && r.catch) r.catch(() => { }); } catch (err) { }
+}
 document.addEventListener('pointerlockchange', () => {
-  locked = document.pointerLockElement === canvas;
-  if (!locked && G.state === 'play' && !G.ui && !isTouch) openUI('pause');
+  locked = document.pointerLockElement === canvas; lockTick();
+  if (!locked && G.state === 'play' && !G.ui && !isTouch && !PH.on) openUI('pause');
 });
+document.addEventListener('pointerlockerror', () => lockTick());
+function lockTick() {
+  const want = !isTouch && !locked && G.state === 'play' && !G.ui && !PH.on && !dragLook, now = performance.now();
+  if (!want) lockTick.t = 0; else if (!lockTick.t) lockTick.t = now;
+  $('lockhint').classList.toggle('hide', !(want && now - lockTick.t > 700));
+}
+$('lockhint').addEventListener('mousedown', e => { e.stopPropagation(); e.preventDefault(); audio(); relock(); });
 addEventListener('mousemove', e => {
   if (G.state !== 'play' || G.ui) return;
   if (locked || dragLook) { inp.lx += e.movementX || 0; inp.ly += e.movementY || 0; C.lastMouse = G.time; }
@@ -4610,9 +4619,9 @@ const PH_CAM = [[.95, .25, .12], [.85, .2, .75], [.85, .22, -.4], [.7, .8, .1], 
 const PH_POSE = ['✌️ Peace', '👋 Winken', '😎 Cool', '💪 Stark', '🙂 Normal'];
 function photoOpen() {
   if (G.state !== 'play' || G.ui || P.veh || P.dead > 0 || HT) { if (P.veh) msg('Steig zuerst aus, um Fotos zu machen.'); return; }
-  PH.on = true; PH.yo = 0; YK.freeze = true; $('photoui').classList.remove('hide'); photoUI();
+  PH.on = true; PH.yo = 0; YK.freeze = true; if (locked) try { document.exitPointerLock(); } catch (e) { } $('photoui').classList.remove('hide'); photoUI();
 }
-function photoClose() { PH.on = false; YK.freeze = false; $('photoui').classList.add('hide'); if (PH.phone) { PH.phone.parent && PH.phone.parent.remove(PH.phone); } camera.fov = 70; camera.updateProjectionMatrix(); }
+function photoClose() { PH.on = false; setTimeout(relock, 0); YK.freeze = false; $('photoui').classList.add('hide'); if (PH.phone) { PH.phone.parent && PH.phone.parent.remove(PH.phone); } camera.fov = 70; camera.updateProjectionMatrix(); }
 function photoUI() {
   const u = $('photoui');
   u.querySelector('.phmode').innerHTML = `<button class="opt ${PH.selfie ? 'on' : ''}" data-phm="1">🤳 Selfie</button><button class="opt ${PH.selfie ? '' : 'on'}" data-phm="0">📷 Normal</button>`;
@@ -5418,9 +5427,10 @@ function openUI(name) {
 function closeUI() {
   if (!G.ui) return; $(G.ui === 'map' ? 'mapm' : G.ui).classList.add('hide'); G.ui = null;
   for (const k in keys) keys[k] = false;
+  setTimeout(relock, 0);
 }
 document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); closeUI(); }));
-$('pause').addEventListener('click', e => { if (e.target.id === 'tomenu') return; closeUI(); if (!isTouch) { try { const r = canvas.requestPointerLock(); if (r && r.catch) r.catch(() => { }); } catch (err) { } } });
+$('pause').addEventListener('click', e => { if (e.target.id === 'tomenu') return; closeUI(); relock(); });
 $('tomenu').addEventListener('click', e => { e.stopPropagation(); save(); closeUI(); toMenu(); if (NET.ws) { NET.on = false; NET.ws.close(); } });
 let shopTab = 'mine', shopTemple = null;
 function openShop(t) { shopTemple = t; $('shopt').textContent = t.name; renderShop(); openUI('shop'); }
@@ -6449,7 +6459,7 @@ function update(dt) {
   particles.update(dt);
   grassTime.value = G.time; updateGrass();
   if (waterMesh.material.normalMap) waterMesh.material.normalMap.offset.set(G.time * .004, G.time * .0025);
-  updateCamera(dt); photoTick(dt); updateWorldTime(dt); hotelLight(); updateLabels(dt); updateOnline(dt);
+  updateCamera(dt); photoTick(dt); if ((G.time * 4 | 0) % 2 === 0) lockTick(); updateWorldTime(dt); hotelLight(); updateLabels(dt); updateOnline(dt);
   updateHUD();
   if ((G.time * 10 | 0) % 2 === 0) drawMini();
 }
