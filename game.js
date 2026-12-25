@@ -337,7 +337,7 @@ async function buildWorld() {
   await progress(.62, 'Reisfelder und Strommasten …');
   buildScenery();
   await progress(.68, 'Wälder werden gepflanzt …');
-  buildTrees(); buildIslands(); buildSubway(); buildSights();
+  buildTrees(); buildIslands(); buildSubway(); buildSights(); buildAnimeShops();
   await progress(.76, 'Wolken ziehen auf …');
   buildClouds();
   buildCoins();
@@ -1410,6 +1410,35 @@ const CLOTH = ['#1b1b1f', '#f2f2f2', '#c62f2f', '#1f4e9c', '#2f7a43', '#6e3c99',
 const HAIR_M = ['swept', 'spiky', 'spiky', 'buzz', 'mohawk', 'ponytail', 'long', 'swept', 'messy'];
 const HAIR_F = ['long', 'ponytail', 'twintails', 'bob', 'bun', 'long', 'bob', 'messy'];
 const DESCS = { suit: 'Elegant und gefährlich – immer im Einsatz.', ninja: 'Lautlos, schnell und tödlich im Schatten.', robe: 'Meister alter Zauberkunst.', school: 'Nach der Schule wird Japan gerettet.', hoodie: 'Kämpft mit Fäusten und Herz.', coat: 'Ein langer Mantel und ein klarer Blick.', jacket: 'Immer unterwegs, immer schnell.', miko: 'Hütet die heiligen Tempel Japans.', uniform: 'Führt mit Ehre und Disziplin.', armor: 'Gepanzert wie ein Drache.', idol: 'Ein Star mit geheimer Kraft.', hakama: 'Ehre, Schwert und Disziplin.' };
+// Eigene Manga-Reihen (inspiriert von Anime-Genres, keine echten Serien)
+const PACKS = [
+  { id: 'sturmwolf', title: 'STURMWOLF', sub: 'Die Piraten-Saga', genre: 'Piraten-Abenteuer', emo: '🏴‍☠️', c1: '#c62f2f', c2: '#f2c14e', ink: '#2a0d0d', price: 24000,
+    car: { base: 'sport', col: '#c62f2f', name: 'Sturmwolf-Flitzer' }, plane: { base: 'stunt', col: '#c62f2f', name: 'Sturmwolf-Doppeldecker' }, boat: { base: 'kitsune', col: '#c79a3a', name: 'Sturmwolf-Schiff' } },
+  { id: 'fluch', title: 'FLUCH-AKADEMIE', sub: 'Band 1: Das Siegel', genre: 'Fluchmagie', emo: '🌀', c1: '#2a1f5c', c2: '#9b5cff', ink: '#0d0a1f', price: 30000,
+    car: { base: 'super', col: '#3a1f7a', name: 'Fluch-Bolide' }, plane: { base: 'fighter', col: '#2a1f5c', name: 'Bann-Jet' }, boat: { base: 'boat', col: '#5a2fb0', name: 'Siegel-Speedboot' } },
+  { id: 'shinobi', title: 'SCHATTEN-SHINOBI', sub: 'Der lautlose Pfad', genre: 'Ninja', emo: '🥷', c1: '#1d3a2a', c2: '#9ad0a8', ink: '#08140d', price: 22000,
+    car: { base: 'moto', col: '#1d3a2a', name: 'Schatten-Bike' }, plane: { base: 'jet', col: '#1d3a2a', name: 'Nebel-Jet' }, boat: { base: 'jetski', col: '#2f6a4a', name: 'Shinobi-Jetski' } },
+  { id: 'mond', title: 'MONDKLINGE', sub: 'Jäger der Oni', genre: 'Samurai gegen Dämonen', emo: '🌙', c1: '#0f4a5a', c2: '#7fe0e0', ink: '#04161c', price: 28000,
+    car: { base: 'gt3rs', col: '#0f4a5a', name: 'Mondklingen-Racer' }, plane: { base: 'prop', col: '#0f6a7a', name: 'Mondsichel-Flieger' }, boat: { base: 'wasen', col: '#2a6a7a', name: 'Oni-Jäger-Boot' } },
+  { id: 'mecha', title: 'MECHA-STURM ZERO', sub: 'Pilot Nr. 07', genre: 'Roboter', emo: '🤖', c1: '#f2f4f6', c2: '#1f4e9c', ink: '#0a1a33', price: 40000,
+    car: { base: 'super', col: '#f2f4f6', name: 'Zero-Prototyp' }, plane: { base: 'fighter', col: '#1f4e9c', name: 'Zero-Abfangjäger' }, boat: { base: 'yacht', col: '#1f4e9c', name: 'Zero-Mutterschiff' } },
+  { id: 'geist', title: 'GEISTERJÄGER 7', sub: 'Die Nacht der Laternen', genre: 'Geister & Yōkai', emo: '👻', c1: '#1a1a1f', c2: '#6aff8a', ink: '#050507', price: 20000,
+    car: { base: 'offroad', col: '#1f2a1f', name: 'Geister-Jeep' }, plane: { base: 'prop', col: '#2a3a2a', name: 'Laternen-Flieger' }, boat: { base: 'fischer', col: '#1f2f1f', name: 'Nebel-Kutter' } },
+  { id: 'idol', title: 'STERNEN-IDOL', sub: 'Live auf der Bühne!', genre: 'Idol & Magie', emo: '⭐', c1: '#ff6aa8', c2: '#ffe14a', ink: '#3a0a22', price: 26000,
+    car: { base: 'sport', col: '#ff6aa8', name: 'Glitzer-Cabrio' }, plane: { base: 'jet', col: '#ff6aa8', name: 'Tournee-Jet' }, boat: { base: 'jetski', col: '#ff9ad0', name: 'Sternchen-Jetski' } },
+  { id: 'faust', title: 'DRACHENFAUST', sub: 'Turnier der Fäuste', genre: 'Kampfkunst', emo: '🐉', c1: '#b0201a', c2: '#ff9a2a', ink: '#1f0604', price: 34000,
+    car: { base: 'super', col: '#b0201a', name: 'Drachen-Rennwagen' }, plane: { base: 'stunt', col: '#ff7a1a', name: 'Feuerdrachen-Flieger' }, boat: { base: 'boat', col: '#b0201a', name: 'Drachen-Speedboot' } },
+];
+const PACK_SKINS = {
+  sturmwolf: { name: 'Kapitän Kaze', f: 0, skin: '#e8b892', hair: 'messy', hairC: '#1a1010', eye: '#3a2416', outfit: 'pirate', top: '#c62f2f', bottom: '#2a3a5a', shoe: '#3a2a1a', acc1: '#f2c14e', shirt: '#f2f2f2', extras: ['tricorn', 'sword'], stats: [5, 5, 3], desc: 'Kapitän der Sturmwolf-Bande. Will der freieste Pirat Japans werden.' },
+  fluch: { name: 'Yami Kurose', f: 0, skin: '#f1c7a8', hair: 'spiky', hairC: '#e8e8f0', eye: '#4fc3ff', outfit: 'sorcerer', top: '#0f0f1a', bottom: '#0f0f1a', shoe: '#111', acc1: '#9b5cff', shirt: '#222', extras: ['aura'], glow: '#9b5cff', stats: [5, 4, 5], desc: 'Stärkster Schüler der Fluch-Akademie. Seine Aura ist violett.' },
+  shinobi: { name: 'Kage Midori', f: 1, skin: '#f7d9c2', hair: 'ponytail', hairC: '#1d1d1d', eye: '#2f8a4a', outfit: 'ninja', top: '#1d3a2a', bottom: '#1d3a2a', shoe: '#111', acc1: '#9ad0a8', shirt: '#222', extras: ['scarf', 'headband'], stats: [5, 3, 4], desc: 'Die lautloseste Ninja des Schattenclans.' },
+  mond: { name: 'Tsuki Hayato', f: 0, skin: '#f1c7a8', hair: 'long', hairC: '#0f2a3a', eye: '#7fe0e0', outfit: 'hakama', top: '#0f4a5a', bottom: '#1a1a22', shoe: '#111', acc1: '#7fe0e0', shirt: '#f2f2f2', extras: ['sword', 'cape'], stats: [4, 5, 4], desc: 'Jagt Oni mit seiner leuchtenden Mondklinge.' },
+  mecha: { name: 'Pilotin Rei-07', f: 1, skin: '#f7d9c2', hair: 'bob', hairC: '#3a6ea5', eye: '#c62f2f', outfit: 'uniform', top: '#f2f4f6', bottom: '#1f4e9c', shoe: '#c62f2f', acc1: '#c62f2f', shirt: '#1f4e9c', extras: ['stripes'], stats: [4, 4, 5], desc: 'Steuert den Riesenroboter Zero im Kampf um Neo-Tokio.' },
+  geist: { name: 'Hotaru Yoru', f: 1, skin: '#f7d9c2', hair: 'twintails', hairC: '#2a2a2a', eye: '#6aff8a', outfit: 'school', top: '#1a1a1f', bottom: '#1a1a1f', shoe: '#111', acc1: '#6aff8a', shirt: '#f2f2f2', extras: ['aura'], glow: '#6aff8a', stats: [3, 3, 5], desc: 'Sieht Geister und bringt sie mit grünem Licht zur Ruhe.' },
+  idol: { name: 'Hoshi Mirai', f: 1, skin: '#f7d9c2', hair: 'twintails', hairC: '#ff9ad0', eye: '#ffb02a', outfit: 'idol', top: '#ff6aa8', bottom: '#ffffff', shoe: '#ff6aa8', acc1: '#ffe14a', shirt: '#ffffff', extras: ['earrings'], stats: [4, 2, 5], desc: 'Japans größter Idol-Star – mit Sternenmagie.' },
+  faust: { name: 'Ryuken Goro', f: 0, skin: '#c08159', hair: 'spiky', hairC: '#1a1010', eye: '#3a2416', outfit: 'hakama', top: '#b0201a', bottom: '#1a1a22', shoe: '#111', acc1: '#ff9a2a', shirt: '#b0201a', extras: ['headband', 'aura'], glow: '#ff7a1a', stats: [4, 5, 3], desc: 'Gewinner von hundert Turnieren. Seine Fäuste brennen.' },
+};
 const CHARS = (() => {
   const list = [{ name: 'Kaito', role: 'Der Agent', f: 0, skin: '#f1c7a8', hair: 'swept', hairC: '#3a2417', eye: '#4a2c1a', outfit: 'suit', top: '#141416', bottom: '#141416', shoe: '#0a0a0a', acc1: '#0b0b0d', shirt: '#f6f6f6', extras: [], stats: [4, 4, 4], desc: 'Schwarzer Anzug, schwarze Krawatte, braune Haare. Kühler Kopf in jeder Lage. Startet mit 500 Yen extra.' }];
   const r = mulberry(4242);
@@ -1454,10 +1483,12 @@ const CHARS = (() => {
     { name: 'Kenzo', role: 'Spionfamilie · Meisterspion', f: 0, skin: '#f1c7a8', hair: 'swept', hairC: '#9aa3ad', eye: '#1f4fa0', outfit: 'suit', top: '#2b3448', bottom: '#2b3448', shoe: '#111', acc1: '#14284f', shirt: '#f6f6f6', extras: ['glasses'], stats: [4, 4, 4], desc: 'Hat tausend Namen und eine geheime Mission.' },
     { name: 'Shizuka', role: 'Spionfamilie · Geheimagentin', f: 1, skin: '#f7d9c2', hair: 'bun', hairC: '#1d1d3a', eye: '#8a2a2a', outfit: 'dress', top: '#3a0f1c', bottom: '#3a0f1c', shoe: '#111', acc1: '#c9a227', shirt: '#222', extras: [], stats: [5, 5, 2], desc: 'Tagsüber freundlich, nachts eine Meisterin der Klinge.' },
     { name: 'Mimi', role: 'Spionfamilie · Telepathin', f: 1, skin: '#f7d9c2', hair: 'bob', hairC: '#d9b26a', eye: '#2f8a4a', outfit: 'school', top: '#1b1b1f', bottom: '#1b1b1f', shoe: '#5a3a22', acc1: '#d4a017', shirt: '#f2f2f2', extras: [], scale: .74, stats: [3, 2, 5], desc: 'Klein, aber sie kann Gedanken lesen.' });
+  for (const [id, cfg] of Object.entries(PACK_SKINS)) { const pk = PACKS.find(p => p.id === id); list.push(Object.assign({ role: 'Anime-Paket · ' + pk.title, pack: id }, cfg)); }
   let freeN = 1; // genau 10 Start-Skins sind gratis, alle anderen kosten Yen
   list.forEach((c, i) => {
     if (i === 0) c.price = 0;
     else if (c.name === 'Goldschatten') { c.price = -1; c.adminOnly = true; }
+    else if (c.pack) c.price = PACKS.find(p => p.id === c.pack).price;
     else if (/^Spezial-Skin/.test(c.role)) c.price = 15000;
     else if (/·/.test(c.role)) c.price = 3000;
     else if (i % 5 === 0 && freeN < 10) { c.price = 0; freeN++; }
@@ -2040,8 +2071,8 @@ function finGeo(h, rc, tc, sweep, th = .1) {
   const g = new T.ExtrudeGeometry(s, { depth: th, bevelEnabled: true, bevelThickness: th * .3, bevelSize: th * .3, bevelSegments: 1 });
   g.translate(0, 0, -th / 2); g.rotateY(-Math.PI / 2); g.computeVertexNormals(); return g; // Form-x wird zu +z
 }
-function planeMesh(kind) {
-  const info = PLANE_INFO[kind], A = info.color, grp = new T.Group(); grp.rotation.order = 'YXZ';
+function planeMesh(kind, col) {
+  const info = PLANE_INFO[kind], A = col || info.color, grp = new T.Group(); grp.rotation.order = 'YXZ';
   const WHITE = pmat('#f2f4f6'), ACC = pmat(A), DARK = pmat('#23262b', { roughness: .6 }), METAL = pmat('#b9c0c8', { metalness: .8, roughness: .25 });
   const GLASS = pmat('#16222e', { metalness: .9, roughness: .08, transparent: true, opacity: .88 }), TIRE = pmat('#151515', { roughness: .9, metalness: 0 });
   const add = (geo, mat, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) => { const m = new T.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); m.scale.set(sx, sy, sz); m.castShadow = true; grp.add(m); return m; };
@@ -2085,7 +2116,7 @@ function planeMesh(kind) {
     light('#ff2a2a', -5.95, -.2, -.6); light('#2aff4a', 5.95, -.2, -.6); light('#ffffff', 0, 3.1, -7.1);
   } else if (kind === 'fighter') {
     // Kampfjet: spitze Nase, Deltaflügel, zwei schräge Seitenleitwerke, Lufteinlässe, Nachbrenner
-    const GR = pmat('#6b747d', { metalness: .5, roughness: .45 }), GR2 = pmat('#58616a', { metalness: .5, roughness: .45 });
+    const GR = pmat(col || '#6b747d', { metalness: .5, roughness: .45 }), GR2 = pmat(col ? '#' + new T.Color(col).multiplyScalar(.8).getHexString() : '#58616a', { metalness: .5, roughness: .45 });
     add(fuselageGeo(12.5, .82, 4.4, 2.6, .55), GR, 0, 0, 0, 0, 0, 0, 1.15, .9, 1);
     add(new T.SphereGeometry(.55, 16, 10), GLASS, 0, .58, 2.6, 0, 0, 0, .8, .7, 2.4);
     for (const s of [1, -1]) { add(new T.BoxGeometry(.6, .8, 3.4), GR2, .95 * s, -.15, .2); add(new T.BoxGeometry(.5, .66, .08), DARK, .95 * s, -.15, 1.92); }
@@ -2360,7 +2391,7 @@ const manaOf = id => Math.round(POW[id].mana * (1 - (lvlOf(id) - 1) * .06));
 /* ================= Spielzustand ================= */
 let SAVE_KEY = 'japanEmpire.save.v1';
 const BASE_SAVE = 'japanEmpire.save.v1', USERS_KEY = 'japanEmpire.users';
-const S = { villas: [], pets: [], twSetup: {}, towers: [], yen: 300, skins: [], look: null, style: 'samurai', sxp: {}, xp: 0, vehicles: [], tune: {}, katanas: [], katana: null, powers: [], equip: [], lvl: {}, planes: [], owned: [], destroyed: [], char: 0, sel: 0, kills: 0 };
+const S = { packs: [], villas: [], pets: [], twSetup: {}, towers: [], yen: 300, skins: [], look: null, style: 'samurai', sxp: {}, xp: 0, vehicles: [], tune: {}, katanas: [], katana: null, powers: [], equip: [], lvl: {}, planes: [], owned: [], destroyed: [], char: 0, sel: 0, kills: 0 };
 const P = { slash: 0, sheathed: true, shield: 0, regen: 0, rage: 0, pos: new T.Vector3(), vel: new T.Vector3(), face: 0, onGround: false, hp: 100, maxHp: 100, mana: 100, maxMana: 100, fly: false, dash: 0, punch: 0, side: 0, cast: 0, atkCd: 0, cds: {}, model: null, veh: null, dead: 0, swim: false, inv: 0, cfg: null };
 const C = { yaw: Math.PI, pitch: .22, mode: 'tps', shake: 0, lastMouse: 0 };
 const G = { clock: 9, state: 'loading', ui: null, time: 0 };
@@ -2368,7 +2399,7 @@ const enemies = [], projectiles = [], effects = [], clones = [];
 let selChar = 0;
 
 function loadSave() { try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); return s && s.v === 1 ? s : null; } catch (e) { return null; } }
-function snapshot() { return { v: 1, sights: S.sights || [], sightPics: S.sightPics || [], trip: S.trip || null, villas: S.villas || [], pets: S.pets || [], spyPics: S.spyPics || [], islChest: S.islChest || {}, islFound: S.islFound || [], yokaiPrize: !!S.yokaiPrize, yokai: S.yokai, okikuHair: S.okikuHair, twSetup: S.twSetup, towers: S.towers, skins: S.skins, look: S.look, style: S.style, sxp: S.sxp, xp: S.xp, vehicles: S.vehicles, tune: S.tune, clock: G.clock, katanas: S.katanas, katana: S.katana, yen: S.yen, powers: S.powers, equip: S.equip, lvl: S.lvl, planes: S.planes, owned: S.owned, destroyed: S.destroyed, char: S.char, sel: S.sel, kills: S.kills, pos: HT && hotel ? [hotel.out.x, hotel.out.y, hotel.out.z] : YK.kis ? [YK.kis.back.x, YK.kis.back.y, YK.kis.back.z] : [P.pos.x, P.pos.y, P.pos.z], hp: P.hp, bossWon: !!S.bossWon, hotelWon: !!S.hotelWon, found: S.found || 0, veh: vehSnap(), saved: Date.now() }; }
+function snapshot() { return { v: 1, packs: S.packs || [], sights: S.sights || [], sightPics: S.sightPics || [], trip: S.trip || null, villas: S.villas || [], pets: S.pets || [], spyPics: S.spyPics || [], islChest: S.islChest || {}, islFound: S.islFound || [], yokaiPrize: !!S.yokaiPrize, yokai: S.yokai, okikuHair: S.okikuHair, twSetup: S.twSetup, towers: S.towers, skins: S.skins, look: S.look, style: S.style, sxp: S.sxp, xp: S.xp, vehicles: S.vehicles, tune: S.tune, clock: G.clock, katanas: S.katanas, katana: S.katana, yen: S.yen, powers: S.powers, equip: S.equip, lvl: S.lvl, planes: S.planes, owned: S.owned, destroyed: S.destroyed, char: S.char, sel: S.sel, kills: S.kills, pos: HT && hotel ? [hotel.out.x, hotel.out.y, hotel.out.z] : YK.kis ? [YK.kis.back.x, YK.kis.back.y, YK.kis.back.z] : [P.pos.x, P.pos.y, P.pos.z], hp: P.hp, bossWon: !!S.bossWon, hotelWon: !!S.hotelWon, found: S.found || 0, veh: vehSnap(), saved: Date.now() }; }
 // Fahrzeug, in dem man sitzt, mitspeichern (damit es nach einem Update / Weiterspielen noch da ist)
 function vehSnap() {
   const v = P.veh; if (!v || BM) return null;
@@ -3369,7 +3400,7 @@ function findInteract() {
   const consider = (pos, r, label, act) => { const d = Math.hypot(pos.x - P.pos.x, pos.z - P.pos.z); if (d < r && d < bd) { bd = d; best = { label, act }; } };
   if (!P.veh) {
     findInteractAll(consider); hotelInteract(consider); if (HT) return best;
-    toiletInteract(consider); okikuInteract(consider); islandInteract(consider); villaInteract(consider); travelInteract(consider); petInteract(consider); if (YK.zone) return best;
+    toiletInteract(consider); okikuInteract(consider); islandInteract(consider); villaInteract(consider); travelInteract(consider); petInteract(consider); animeInteract(consider); if (YK.zone) return best;
     for (const t of temples) if (t.kind === 'owned') consider(_v4h.set(t.front.x + Math.cos(t.yaw) * 7, t.front.y, t.front.z - Math.sin(t.yaw) * 7).clone(), 4, '🏠 Haus-Menü (Antrag für Custom-Haus)', () => openPhone('house'));
     for (const t of temples) consider(t.front, 9, (t.kind === 'owned' ? 'Dein Tempel – Shop öffnen' : 'Tempel-Shop öffnen'), () => openShop(t));
     for (const p of plots) if (!p.owned) consider(p, 13, 'Grundstück kaufen (¥' + p.price + ')', () => buyPlot(p));
@@ -4852,6 +4883,106 @@ function renderSights() {
     sights.map(s => { const ok = f.includes(s.id); return `<div class="scard"><div class="t">${ok ? '📍' : '❔'} ${ok ? esc(s.name) : '???'}</div><p>${esc(s.desc)}${ok ? (p.includes(s.id) ? ' · 📸 fotografiert' : ' · noch kein Foto') : ''}</p></div>`; }).join('');
 }
 
+/* ---------- Anime-Läden: Manga-Pakete mit Skin, Auto, Flugzeug und Boot ---------- */
+const packChar = id => CHARS.findIndex(c => c.pack === id);
+const hasPack = id => (S.packs || []).includes(id) || isAdmin();
+const animeShops = [];
+function buildAnimeShops() {
+  const b = new PB();
+  for (const nm of ['Tokio', 'Osaka', 'Kyoto', 'Sapporo', 'Fukuoka', 'Nagoya', 'Neo-Tokio']) {
+    const p = placeBy[nm]; if (!p) continue;
+    const sp = freeSpot(p.x, p.z, 26, 220, 7); if (!sp) continue;
+    const yaw = Math.atan2(p.x - sp.x, p.z - sp.z), ca = Math.cos(yaw), sa = Math.sin(yaw), fx = Math.sin(yaw), fz = Math.cos(yaw), h = sp.h;
+    const L = (lx, lz) => [sp.x + ca * lx + fx * lz, sp.z - sa * lx + fz * lz];
+    const at = (c, lx, y, lz, w, hh, d) => { const [x, z] = L(lx, lz); b.box(c, x, h + y, z, w, hh, d, yaw); };
+    at('#f6efe2', 0, 3, 0, 12, 6, 9); at('#ff4f8b', 0, 6.4, 0, 12.6, .8, 9.6); at('#1a1a22', 0, 7.6, 4.2, 9, 1.8, .4);
+    at('#7fd0ff', 0, 2.6, 4.55, 9, 3.6, .1); at('#3a2a1e', 0, 1.6, 4.62, 2, 3.2, .08);
+    PACKS.forEach((pk, i) => { const lx = -5.4 + (i % 4) * 3.6, top = i < 4; if (i % 4 === 1 || i % 4 === 2) return; at(pk.c1, lx, top ? 4.4 : 1.6, 4.62, 1.5, 2.1, .06); at(pk.c2, lx, top ? 4.1 : 1.3, 4.66, 1, .6, .04); });
+    const [dx, dz] = L(0, 6.2), [lbx, lbz] = L(0, 4.6);
+    addCollider({ x: sp.x, z: sp.z, hw: 6.4, hd: 6.4, top: h + 6.8 });
+    const lb = makeLabel('📚 Anime-Laden', 2.8, { color: '#fff', bg: 'rgba(255,79,139,.9)', stroke: null }); lb.position.set(lbx, h + 10, lbz); scene.add(lb);
+    animeShops.push({ name: nm, door: new T.Vector3(dx, h, dz) });
+  }
+  scene.add(b.mesh());
+}
+function animeInteract(consider) { for (const s of animeShops) consider(s.door, 4, '📚 Anime-Laden betreten', () => openAnime()); }
+// Bilder: Fahrzeuge kurz in einer Mini-Szene fotografieren
+const PK_IMG = {};
+let pkScene = null, pkCam = null;
+function pkThumb(key, make) {
+  if (PK_IMG[key]) return PK_IMG[key];
+  try {
+    if (!pkScene) { pkScene = new T.Scene(); pkScene.background = new T.Color('#ffffff'); pkScene.add(new T.HemisphereLight(0xffffff, 0x8899aa, 1.1)); const d = new T.DirectionalLight(0xffffff, 1.2); d.position.set(5, 8, 6); pkScene.add(d); pkCam = new T.PerspectiveCamera(32, 1.5, .1, 400); }
+    const m = make(); if (m.parent) m.parent.remove(m); m.position.set(0, 0, 0); m.rotation.set(0, .7, 0); pkScene.add(m); m.updateMatrixWorld(true);
+    const bx = new T.Box3().setFromObject(m), c = bx.getCenter(new T.Vector3()), sz = bx.getSize(new T.Vector3()).length();
+    pkCam.position.set(c.x + sz * .62, c.y + sz * .3, c.z + sz * .62); pkCam.lookAt(c); pkCam.aspect = 1.5; pkCam.updateProjectionMatrix();
+    const W = canvas.width, H = canvas.height, s = Math.min(W / 300, H / 200, 1.5);
+    const vw = Math.round(300 * s), vh = Math.round(200 * s), old = new T.Vector4(); renderer.getViewport(old);
+    renderer.setScissorTest(true); renderer.setScissor(0, 0, vw / renderer.getPixelRatio(), vh / renderer.getPixelRatio()); renderer.setViewport(0, 0, vw / renderer.getPixelRatio(), vh / renderer.getPixelRatio());
+    renderer.render(pkScene, pkCam);
+    const cv = document.createElement('canvas'); cv.width = 300; cv.height = 200; cv.getContext('2d').drawImage(canvas, 0, H - vh, vw, vh, 0, 0, 300, 200);
+    renderer.setScissorTest(false); renderer.setViewport(old);
+    pkScene.remove(m); return (PK_IMG[key] = cv.toDataURL('image/jpeg', .85));
+  } catch (e) { return ''; }
+}
+const pkItemImg = (pk, what) => pkThumb(pk.id + what, () => what === 'plane' ? planeMesh(pk.plane.base, pk.plane.col) : makeCar(pk[what].base, pk[what].col));
+function skinImg(i) { const im = document.querySelector(`#chars .ch[data-i="${i}"] img`); return im ? im.src : ''; }
+function packCover(pk, big) {
+  const ci = packChar(pk.id), own = hasPack(pk.id);
+  return `<div class="manga ${big ? 'big' : ''}" style="--c1:${pk.c1};--c2:${pk.c2};--ink:${pk.ink}"><div class="mlines"></div><div class="mvol">Bd.&nbsp;1</div><div class="mtitle">${pk.title}</div><div class="msub">${esc(pk.sub)}</div>` +
+    `<img class="mhero" src="${skinImg(ci)}" alt=""><div class="memo">${pk.emo}</div><div class="mgenre">${esc(pk.genre)}</div>${own ? '<div class="mprice own">✅ Gekauft</div>' : `<div class="mprice">¥${pk.price.toLocaleString('de-DE')}</div>`}</div>`;
+}
+let animeSel = null;
+function openAnime(sel = null) {
+  animeSel = sel; if (G.ui && G.ui !== 'lift') closeUI();
+  const pk = sel && PACKS.find(p => p.id === sel);
+  $('liftT').textContent = pk ? '📚 ' + pk.title : '📚 Anime-Laden';
+  if (!pk) {
+    $('liftB').innerHTML = `<p class="pnote">Manga-Pakete! In jedem Heft steckt ein <b>Skin</b>, ein <b>Auto</b>, ein <b>Flugzeug</b> und ein <b>Boot</b> im Stil der Reihe. Tippe auf ein Heft. · ¥ ${S.yen.toLocaleString('de-DE')}</p><div class="mshelf">${PACKS.map(p => `<button class="mbtn" data-pk="${p.id}">${packCover(p)}</button>`).join('')}</div>`;
+    $('liftB').querySelectorAll('[data-pk]').forEach(x => x.onclick = () => openAnime(x.dataset.pk));
+  } else {
+    const own = hasPack(pk.id), ci = packChar(pk.id);
+    const it = [['🧍 Skin', CHARS[ci].name, skinImg(ci), 'skin'], ['🚗 Auto', pk.car.name, pkItemImg(pk, 'car'), 'car'], ['✈️ Flugzeug', pk.plane.name, pkItemImg(pk, 'plane'), 'plane'], ['⛵ Boot', pk.boat.name, pkItemImg(pk, 'boat'), 'boat']];
+    const worth = Math.round((CHARS[ci].stats.reduce((a, b2) => a + b2, 0) * 400 + VEH[pk.car.base].price + PLANE_INFO[pk.plane.base].price + VEH[pk.boat.base].price) * 1.35 / 1000) * 1000;
+    $('liftB').innerHTML = `<div class="mdetail">${packCover(pk, true)}<div><p class="pnote"><b>${esc(pk.genre)}</b> · ${esc(CHARS[ci].desc)}</p><div class="mitems">${it.map(([t, n, img]) => `<div class="mitem ${own ? 'got' : ''}"><img src="${img}" alt=""><small>${t}</small><b>${esc(n)}</b></div>`).join('')}</div>` +
+      (own ? `<p class="pnote">✅ Du besitzt dieses Paket. Fahrzeuge findest du im 🚘 Fahrzeugmenü (N), den Skin unter Handy → Skins.</p><div class="lfloors"><button class="opt on" data-pskin="1">🧍 ${esc(CHARS[ci].name)} spielen</button><button class="opt" data-pfleet="1">🚘 Fahrzeugmenü</button></div>`
+        : `<p class="pnote">Einzeln wären die Sachen etwa ¥${worth.toLocaleString('de-DE')} wert – im Paket nur <b>¥${pk.price.toLocaleString('de-DE')}</b>.</p><div class="lfloors"><button class="opt on" data-pbuy="1" ${S.yen < pk.price ? 'disabled' : ''}>${S.yen < pk.price ? '¥' + pk.price.toLocaleString('de-DE') + ' – zu wenig Yen' : '🛒 Kaufen für ¥' + pk.price.toLocaleString('de-DE')}</button></div>`) +
+      `<div class="lfloors"><button class="opt" data-pback="1">‹ Zurück zum Regal</button></div></div></div>`;
+    const q = s2 => $('liftB').querySelector(s2);
+    q('[data-pback]').onclick = () => openAnime();
+    if (q('[data-pbuy]')) q('[data-pbuy]').onclick = () => buyPack(pk.id);
+    if (q('[data-pskin]')) q('[data-pskin]').onclick = () => { S.char = ci; S.look = null; refreshPlayer(); closeUI(); msg('🧍 Du bist jetzt ' + CHARS[ci].name + '!', true); };
+    if (q('[data-pfleet]')) q('[data-pfleet]').onclick = () => { closeUI(); openPhone('fleet'); };
+  }
+  if (G.ui !== 'lift') openUI('lift');
+}
+function buyPack(id) {
+  const pk = PACKS.find(p => p.id === id); if (!pk || hasPack(id) && !isAdmin() || S.yen < pk.price) return;
+  if ((S.packs || []).includes(id)) return;
+  S.yen -= pk.price; (S.packs || (S.packs = [])).push(id); const ci = packChar(id); if (ci >= 0 && !S.skins.includes(ci)) S.skins.push(ci);
+  sfx('buy'); addXp(300); save(); openAnime(id);
+  const d = $('liftB').querySelector('.manga.big'); if (d) d.classList.add('mopen');
+  $('liftB').querySelectorAll('.mitem').forEach((x, i) => { x.style.animationDelay = (.5 + i * .22) + 's'; x.classList.add('pop'); });
+  particles.emit(_v.set(P.pos.x, P.pos.y + 2, P.pos.z), 80, pk.c2, { speed: 8, size: 1.4, life: 1, up: 3 });
+  msg(`📚 ${pk.title} geöffnet! Skin, Auto, Flugzeug und Boot gehören jetzt dir.`, true);
+}
+// Livery: Emblem der Reihe auf beiden Seiten
+const PK_TEX = {};
+function addLivery(m, pk) {
+  const tex = PK_TEX[pk.id] || (PK_TEX[pk.id] = (() => { const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
+    g.fillStyle = pk.c2; g.beginPath(); g.arc(128, 128, 122, 0, TAU); g.fill(); g.fillStyle = pk.ink; g.beginPath(); g.arc(128, 128, 104, 0, TAU); g.fill();
+    g.font = '110px serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(pk.emo, 128, 112); g.fillStyle = pk.c2; g.font = 'bold 30px sans-serif'; g.fillText(pk.title.split(' ')[0].slice(0, 10), 128, 200);
+    const t = new T.CanvasTexture(c); t.encoding = T.sRGBEncoding; return t; })());
+  m.updateMatrixWorld(true); const inv = new T.Matrix4().copy(m.matrixWorld).invert(), bx = new T.Box3().setFromObject(m).applyMatrix4(inv), c = bx.getCenter(new T.Vector3()), sz = bx.getSize(new T.Vector3());
+  const s = Math.min(sz.y * .55, sz.z * .3, 2.6), mat = new T.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
+  for (const sd of [1, -1]) { const d = new T.Mesh(new T.PlaneGeometry(s, s), mat); d.position.set(c.x + sd * (sz.x / 2 + .03), c.y + sz.y * .05, c.z); d.rotation.y = sd * Math.PI / 2; m.add(d); }
+}
+function summonPack(id, what, air) {
+  const pk = PACKS.find(p => p.id === id); if (!pk || !hasPack(id)) return; const it = pk[what];
+  if (what === 'plane') spawnSky(it.base, air, { col: it.col, pack: pk, name: it.name });
+  else summonVehicle(it.base, { col: it.col, pack: pk, name: it.name });
+}
+
 /* ---------- Reisen: U-Bahn (Ziel wählen, man fährt nicht selbst) und Linienflüge, auch zu den Inseln – mit Rückreise ---------- */
 const metroSt = [];
 function freeSpot(x0, z0, r0, r1, need = 3) {
@@ -5762,7 +5893,7 @@ function ensureLook() {
 }
 function refreshPlayer() { const pos = P.pos.clone(), face = P.face; spawnPlayerModel(); P.model.root.position.copy(pos); P.model.root.rotation.y = face; save(); }
 function buySkin(i) {
-  const c = CHARS[i]; if (c.adminOnly || ownsChar(i) || S.yen < c.price) return;
+  const c = CHARS[i]; if (c.adminOnly || c.pack || ownsChar(i) || S.yen < c.price) return;
   S.yen -= c.price; S.skins.push(i); sfx('buy'); msg(c.name + ' freigeschaltet! Seine Kleidung ist jetzt auch im Kleiderschrank.', true); save();
 }
 
@@ -5875,7 +6006,7 @@ function renderPhone() {
     h = phoneHead('Skins') + `<p class="pnote">Gekaufte Skins kannst du spielen <b>und</b> ihre Kleidung im Kleiderschrank anziehen. ¥ ${S.yen.toLocaleString('de-DE')}</p><div class="pgrid">` +
       CHARS.map((c, i) => { const own = ownsChar(i), img = document.querySelector(`#chars .ch[data-i="${i}"] img`);
         return `<div class="pcard ${i === S.char && !S.look ? 'on' : ''}"><img alt="" src="${img ? img.src : ''}"><b>${esc(c.name)}</b>` +
-          (own ? `<button data-play="${i}">${i === S.char && !S.look ? 'Aktiv' : 'Spielen'}</button>` : c.adminOnly ? '<button disabled>Nur Admins</button>' : `<button data-buy="${i}" ${S.yen < c.price ? 'disabled' : ''}>¥ ${c.price.toLocaleString('de-DE')}</button>`) + '</div>'; }).join('') + '</div>';
+          (own ? `<button data-play="${i}">${i === S.char && !S.look ? 'Aktiv' : 'Spielen'}</button>` : c.adminOnly ? '<button disabled>Nur Admins</button>' : c.pack ? '<button disabled>📚 Anime-Laden</button>' : `<button data-buy="${i}" ${S.yen < c.price ? 'disabled' : ''}>¥ ${c.price.toLocaleString('de-DE')}</button>`) + '</div>'; }).join('') + '</div>';
   } else if (phoneApp === 'wardrobe') h = renderWardrobe();
   else if (phoneApp === 'style') h = renderStyles();
   else if (phoneApp === 'garage') h = renderGarage();
@@ -6171,9 +6302,9 @@ function refreshRide(kind) { // Änderungen sofort am herbeigerufenen Auto zeige
   m.position.copy(old.position); m.rotation.copy(old.rotation); m.visible = old.visible; scene.remove(old); v.mesh = m;
 }
 let myRide = null;
-function summonVehicle(kind) {
+function summonVehicle(kind, opt = null) {
   if (P.veh) { msg('Steig zuerst aus.'); return; }
-  const tn = S.tune[kind] || {}, col = tn.color || VEH[kind].col || '#c62f2f';
+  const tn = opt ? {} : S.tune[kind] || {}, col = opt ? opt.col : tn.color || VEH[kind].col || '#c62f2f';
   let pos = null, yaw = C.yaw;
   if (CAR_KINDS[kind].boat) {
     outer: for (let r = 8; r < 260; r += 8) for (let k = 0; k < 24; k++) { const a = k / 24 * TAU, x = P.pos.x + Math.sin(a) * r, z = P.pos.z + Math.cos(a) * r; if (heightAt(x, z) < -1.5 && heightAt(x + 4, z) < -1 && heightAt(x - 4, z) < -1) { pos = new T.Vector3(x, .05, z); yaw = a; break outer; } }
@@ -6182,18 +6313,19 @@ function summonVehicle(kind) {
     const rx = -Math.cos(C.yaw) * 4, rz = Math.sin(C.yaw) * 4; pos = new T.Vector3(P.pos.x + rx, 0, P.pos.z + rz); pos.y = groundAt(pos.x, pos.z);
   }
   if (myRide) { scene.remove(myRide.mesh); const i = cars.indexOf(myRide); if (i >= 0) cars.splice(i, 1); }
-  const m = makeCar(kind, col); applyTune(m, kind, tn);
+  const m = makeCar(kind, col); applyTune(m, kind, tn); if (opt) addLivery(m, opt.pack);
   m.position.copy(pos); m.rotation.y = yaw;
-  myRide = { kind, mesh: m, ai: false, parked: true, own: true, pos, yaw, pitch: 0, roll: 0, type: 'car', speed: 0 };
+  myRide = { kind, mesh: m, ai: false, parked: true, own: !opt, pk: opt ? opt.pack.id : null, pos, yaw, pitch: 0, roll: 0, type: 'car', speed: 0 };
   cars.push(myRide); particles.emit(_v.copy(pos).setY(pos.y + 1), 30, '#ffffff', { speed: 4, size: 1.2, life: .5 }); sfx('buy');
-  msg(VEH[kind].name + ' ist da! Drück F zum Einsteigen.'); closeUI();
+  msg((opt ? opt.name : VEH[kind].name) + ' ist da! Drück F zum Einsteigen.'); closeUI();
 }
 // Fahrzeugmenü: alle eigenen Fahrzeuge (Autos, Boote, Flugzeuge) an einem Ort – mit einem Tipp herbeirufen
 let mySky = null;
 function fleetList() {
   const cars = S.vehicles.filter(k => VEH[k]).map(k => ({ k, t: VEH[k].boat ? 'boat' : 'car', name: VEH[k].name, icon: VEH[k].icon, col: (S.tune[k] || {}).color || VEH[k].col || '#33293b', max: VEH[k].max }));
   const pl = ['prop', 'heli', ...S.planes.filter(k => k !== 'prop' && k !== 'heli')].filter(k => PLANE_INFO[k]).map(k => ({ k, t: PLANE_INFO[k].heli ? 'heli' : 'plane', name: PLANE_INFO[k].name + (k === 'prop' || (k === 'heli' && !S.planes.includes('heli')) ? ' (gratis)' : ''), icon: PLANE_INFO[k].heli ? '🚁' : k === 'blackbird' ? '🕶️' : k === 'fighter' ? '🛩️' : '✈️', col: PLANE_INFO[k].color, max: PLANE_INFO[k].max }));
-  return cars.concat(pl);
+  const pk = []; for (const p of PACKS) if (hasPack(p.id)) { for (const w of ['car', 'boat', 'plane']) { const it = p[w], info = w === 'plane' ? PLANE_INFO[it.base] : VEH[it.base]; pk.push({ k: p.id + ':' + w, t: w, name: it.name + ' 📚', icon: w === 'plane' ? '✈️' : w === 'boat' ? '⛵' : '🚗', col: it.col, max: info.max }); } }
+  return cars.concat(pk, pl);
 }
 function renderFleet() {
   const L = fleetList(), grp = [['car', '🚗 Autos'], ['boat', '⛵ Boote'], ['plane', '✈️ Flugzeuge'], ['heli', '🚁 Hubschrauber']];
@@ -6202,7 +6334,7 @@ function renderFleet() {
       `<div class="scard"><div class="t"><b style="background:${f.col}">${f.icon}</b>${esc(f.name)}</div><p>max. ${Math.round(f.max * 3.6)} km/h</p><div class="opts"><button class="opt on" data-spawn="${t === 'car' || t === 'boat' ? 'v' : 'p'}|${f.k}">Spawnen</button>${t === 'plane' || t === 'heli' ? `<button class="opt" data-spawn="a|${f.k}">☁️ In der Luft spawnen</button>` : ''}</div></div>`).join(''); }).join('') +
     (S.vehicles.length ? '' : '<p class="pnote">Du hast noch kein Auto – kauf eins in der 🚗 Garage!</p>');
 }
-function spawnSky(kind, air) {
+function spawnSky(kind, air, opt = null) {
   if (P.veh) { msg('Steig zuerst aus.'); return; }
   if (HT || YK.zone) { msg('Hier kannst du kein Flugzeug rufen.'); return; }
   const heli = PLANE_INFO[kind].heli, fx = -Math.sin(C.yaw), fz = -Math.cos(C.yaw);
@@ -6219,7 +6351,7 @@ function spawnSky(kind, air) {
   }
   if (!pos) { msg('Hier ist kein Platz – geh auf eine freie Fläche!'); return; }
   if (mySky) { scene.remove(mySky.mesh); const i = planes.indexOf(mySky); if (i >= 0) planes.splice(i, 1); }
-  const m = planeMesh(kind); scene.add(m);
+  const m = planeMesh(kind, opt && opt.col); if (opt) addLivery(m, opt.pack); scene.add(m);
   const yaw = Math.atan2(fx, fz) + (air ? 0 : Math.PI);
   if (!air) pos.y += PLANE_INFO[kind].gear;
   const v = { type: 'plane', kind, mesh: m, prop: m.userData.prop, pos, yaw, pitch: 0, roll: 0, speed: 0, throttle: 0, mine: true };
@@ -6229,12 +6361,12 @@ function spawnSky(kind, air) {
   if (air) {
     if (S.katana && !P.sheathed) { P.sheathed = true; attachKatana(); }
     enterVehicle(v); v.throttle = heli ? 0 : .8; v.speed = heli ? 0 : PLANE_INFO[kind].stall * 1.6; v.landed = false;
-    msg('☁️ ' + PLANE_INFO[kind].name + ' in der Luft – du fliegst schon!', true); return;
+    msg('☁️ ' + (opt ? opt.name : PLANE_INFO[kind].name) + ' in der Luft – du fliegst schon!', true); return;
   }
-  msg(PLANE_INFO[kind].name + ' ist da! Geh hin und drück F.');
+  msg((opt ? opt.name : PLANE_INFO[kind].name) + ' ist da! Geh hin und drück F.');
 }
 function wireFleet(b) {
-  b.querySelectorAll('[data-spawn]').forEach(x => x.onclick = () => { const [t, k] = x.dataset.spawn.split('|'); if (t === 'v') summonVehicle(k); else spawnSky(k, t === 'a'); });
+  b.querySelectorAll('[data-spawn]').forEach(x => x.onclick = () => { const [t, k] = x.dataset.spawn.split('|'); if (k.includes(':')) { const [id, w] = k.split(':'); summonPack(id, w, t === 'a'); } else if (t === 'v') summonVehicle(k); else spawnSky(k, t === 'a'); });
 }
 function renderGarage() {
   const shop = phoneArg === 'boats', list = Object.entries(VEH).filter(([k, v]) => shop ? v.boat : (!v.boat || S.vehicles.includes(k)));
@@ -6492,7 +6624,7 @@ function setMenuChar(i) {
   selChar = i; if (menuModel) menuScene.remove(menuModel.root);
   menuModel = buildHumanoid(CHARS[i]); menuModel.root.scale.multiplyScalar(1); menuScene.add(menuModel.root);
   const c = CHARS[i], ok = menuOwns(i);
-  $('cinfo').innerHTML = `<div class="role">${c.role}</div><div class="name">${c.name}${ok ? '' : ' 🔒'}</div><p>${c.desc}</p>` + (c.price === 0 ? '<p style="color:#7be07b;font-weight:800">✅ Start-Skin – gratis (10 von ' + CHARS.length + ')</p>' : '') + (ok ? '' : `<p style="color:#f5c24c;font-weight:800">${c.adminOnly ? 'Nur für Admins.' : 'Kostet ¥' + c.price.toLocaleString('de-DE') + ' – im Spiel über Handy → Skins kaufen.'}</p>`) + ['Tempo', 'Stärke', 'Magie'].map((n, k) => `<div class="stat">${n}<i><s style="width:${c.stats[k] * 20}%"></s></i></div>`).join('');
+  $('cinfo').innerHTML = `<div class="role">${c.role}</div><div class="name">${c.name}${ok ? '' : ' 🔒'}</div><p>${c.desc}</p>` + (c.price === 0 ? '<p style="color:#7be07b;font-weight:800">✅ Start-Skin – gratis (10 von ' + CHARS.length + ')</p>' : '') + (ok ? '' : `<p style="color:#f5c24c;font-weight:800">${c.adminOnly ? 'Nur für Admins.' : c.pack ? 'Im Manga-Paket – im Spiel im 📚 Anime-Laden kaufen.' : 'Kostet ¥' + c.price.toLocaleString('de-DE') + ' – im Spiel über Handy → Skins kaufen.'}</p>`) + ['Tempo', 'Stärke', 'Magie'].map((n, k) => `<div class="stat">${n}<i><s style="width:${c.stats[k] * 20}%"></s></i></div>`).join('');
   document.querySelectorAll('#chars .ch').forEach((el, k) => el.classList.toggle('on', k === i));
   $('play').disabled = !menuOwns(i, true); $('cont').disabled = !menuOwns(i);
   $('play').textContent = menuOwns(i, true) ? 'Neues Spiel starten' : 'Gesperrt – freien Helden wählen';
@@ -6542,7 +6674,7 @@ function toMenu() {
 }
 function applySave(s) {
   Object.assign(S, { skins: (s.skins || []).concat(s.skins && s.skins.includes(s.char || 0) ? [] : [s.char || 0]), look: s.look || null, style: s.style || 'samurai', sxp: s.sxp || {}, xp: s.xp || 0, vehicles: s.vehicles || [], tune: s.tune || {}, katanas: s.katanas || [], katana: s.katana || null, equip: s.equip || (s.powers || []).slice(0, SLOTS), lvl: s.lvl || {}, yen: s.yen, powers: s.powers || [], planes: s.planes || [], owned: s.owned || [], destroyed: s.destroyed || [], char: s.char || 0, sel: s.sel || 0, kills: s.kills || 0 });
-  S.towers = s.towers || []; S.bossWon = !!s.bossWon; S.hotelWon = !!s.hotelWon; S.found = s.found || 0; S.twSetup = s.twSetup || {}; S.yokai = s.yokai || {}; S.yokaiPrize = !!s.yokaiPrize; S.islChest = s.islChest || {}; S.islFound = s.islFound || []; S.spyPics = s.spyPics || []; S.villas = s.villas || []; S.pets = s.pets || []; S.trip = s.trip || null; S.sights = s.sights || []; S.sightPics = s.sightPics || []; S.okikuHair = s.okikuHair || null;
+  S.towers = s.towers || []; S.bossWon = !!s.bossWon; S.hotelWon = !!s.hotelWon; S.found = s.found || 0; S.twSetup = s.twSetup || {}; S.yokai = s.yokai || {}; S.yokaiPrize = !!s.yokaiPrize; S.islChest = s.islChest || {}; S.islFound = s.islFound || []; S.spyPics = s.spyPics || []; S.villas = s.villas || []; S.pets = s.pets || []; S.trip = s.trip || null; S.packs = s.packs || []; S.sights = s.sights || []; S.sightPics = s.sightPics || []; S.okikuHair = s.okikuHair || null;
   for (const id of S.towers) { const t = towersList.find(t => t.id === id); if (t && !t.owned) ownTower(t, false); }
   for (const id of S.villas) { const v = villas.find(v => v.id === id); if (v && !v.owned) ownVilla(v, false); }
   for (const id of S.owned) { const p = plots.find(p => p.id === id); if (p && !p.owned) ownPlot(p, false); }
@@ -6555,7 +6687,7 @@ function startGame(s) {
   if (s) applySave(s);
   else {
     let k = null; try { k = JSON.parse(sessionStorage.getItem('je.keep')); sessionStorage.removeItem('je.keep'); } catch (e) { }
-    k = k || {}; S.bossWon = !!k.bossWon; S.hotelWon = !!k.hotelWon; S.found = k.found || 0; S.twSetup = k.twSetup || {}; S.yokai = k.yokai || {}; S.yokaiPrize = !!k.yokaiPrize; S.islChest = k.islChest || {}; S.islFound = k.islFound || []; S.spyPics = k.spyPics || []; S.villas = []; S.pets = k.pets || []; S.sights = k.sights || []; S.sightPics = k.sightPics || []; S.okikuHair = k.okikuHair || null;
+    k = k || {}; S.bossWon = !!k.bossWon; S.hotelWon = !!k.hotelWon; S.found = k.found || 0; S.twSetup = k.twSetup || {}; S.yokai = k.yokai || {}; S.yokaiPrize = !!k.yokaiPrize; S.islChest = k.islChest || {}; S.islFound = k.islFound || []; S.spyPics = k.spyPics || []; S.villas = []; S.pets = k.pets || []; S.packs = k.packs || []; S.sights = k.sights || []; S.sightPics = k.sightPics || []; S.okikuHair = k.okikuHair || null;
     Object.assign(S, { skins: k.skins || (k.char != null ? [k.char] : []), look: k.look || null, style: k.style || 'samurai', sxp: k.sxp || {}, xp: k.xp || 0, vehicles: k.vehicles || [], tune: k.tune || {}, katanas: k.katanas || [], katana: k.katana || null,
       equip: k.equip || (k.powers || []).slice(0, SLOTS), lvl: k.lvl || {}, yen: selChar === 0 ? 800 : 300, powers: k.powers || [], planes: k.planes || [], towers: [], owned: [], destroyed: [], char: selChar, sel: 0, kills: k.kills || 0 });
   }
@@ -6608,5 +6740,5 @@ async function boot(data) {
 const hot = window.claude?.hot;
 if (hot && hot.ready) hot.ready(d => boot(d)); else boot(null);
 // Test-Hook
-window.__JE = { PH, photoOpen, photoClose, galAll, GAL, CH, sights, nearSight, renderChat, chatOpenConv, chatState, TB, tapi, renderTube, tubeUploadForm, REC, toggleRec, metroSt, openTravel, travelTo, buyPet, petsLive, homeSpot, PETS, petMesh, villas, islPorts, buyVilla, myProps, updatePlane, fleetList, spawnSky, get mySky() { return mySky; }, spyPhoto, CHARS, ownsChar, ISLANDS, islandAt, islChests, ykPrize, groundAt, heightAt2: (x, z) => heightAt(x, z), YK, ykStart, ykRemove, ykTick, kisLeave, redRoom, renderYokaiBook, buildOkiku, get renderer() { return renderer; }, towerLocal, applyTowerSetup, HELI_SKINS, myProps, sellProp, buyPlot, temples, plots, hForm, hAdm, hapi, applyTune, renderGarage, openPhone, boardPlane, get pboard() { return P.pboard; }, finds, startPick, FIND, enterHotel, leaveHotel, get HT() { return HT; }, hcabs, hChoose, hPanel, hCall, get hotel() { return hotel; }, get figMesh() { return figMesh; }, hInside, hCenter, hFront, get hMaze() { return hMaze; }, F666, snapshot, restoreVeh, planeMesh, get BM() { return BM; }, startBM, endBM, bmHalls, openBadminton, bmFinish, hitEnemy, startBoss, usePortal, get boss() { return boss; }, get portal() { return portal; }, ARENA, etemples, hitTemple, harbors, makeShip, summonVehicle, attachKatana, updatePlane, inp, planes, PLANE_INFO, KATA, buildKatana, KAT, towersList, rideLift, buyTower, openLift, placeBy, towerAt, surfaceBelow, GESTURES, buildHumanoid, animH, playerCfg, scene, camera, NET, others, sendEmote, openPhone, doSpecial: () => doSpecial(stats()), summonVehicle, setWeather, get myRide() { return myRide; }, VEH, STYLES, doLogin, buySkin, buyKatana, KATANAS, get vm() { return vmKatana; }, openShop, usePower, POWERS, selectPower, enemyTarget: () => enemies.find(e => !e.dead), arenas, openDuel, startDuel, DUELS, onRoad, get duel() { return duel; }, S, P, C, G, places, etemples, temples, plots, airports, cars, planes, enemies, startGame, spawnPlane, enterVehicle, heightAt };
+window.__JE = { PACKS, openAnime, buyPack, summonPack, animeShops, hasPack, pkItemImg, PH, photoOpen, photoClose, galAll, GAL, CH, sights, nearSight, renderChat, chatOpenConv, chatState, TB, tapi, renderTube, tubeUploadForm, REC, toggleRec, metroSt, openTravel, travelTo, buyPet, petsLive, homeSpot, PETS, petMesh, villas, islPorts, buyVilla, myProps, updatePlane, fleetList, spawnSky, get mySky() { return mySky; }, spyPhoto, CHARS, ownsChar, ISLANDS, islandAt, islChests, ykPrize, groundAt, heightAt2: (x, z) => heightAt(x, z), YK, ykStart, ykRemove, ykTick, kisLeave, redRoom, renderYokaiBook, buildOkiku, get renderer() { return renderer; }, towerLocal, applyTowerSetup, HELI_SKINS, myProps, sellProp, buyPlot, temples, plots, hForm, hAdm, hapi, applyTune, renderGarage, openPhone, boardPlane, get pboard() { return P.pboard; }, finds, startPick, FIND, enterHotel, leaveHotel, get HT() { return HT; }, hcabs, hChoose, hPanel, hCall, get hotel() { return hotel; }, get figMesh() { return figMesh; }, hInside, hCenter, hFront, get hMaze() { return hMaze; }, F666, snapshot, restoreVeh, planeMesh, get BM() { return BM; }, startBM, endBM, bmHalls, openBadminton, bmFinish, hitEnemy, startBoss, usePortal, get boss() { return boss; }, get portal() { return portal; }, ARENA, etemples, hitTemple, harbors, makeShip, summonVehicle, attachKatana, updatePlane, inp, planes, PLANE_INFO, KATA, buildKatana, KAT, towersList, rideLift, buyTower, openLift, placeBy, towerAt, surfaceBelow, GESTURES, buildHumanoid, animH, playerCfg, scene, camera, NET, others, sendEmote, openPhone, doSpecial: () => doSpecial(stats()), summonVehicle, setWeather, get myRide() { return myRide; }, VEH, STYLES, doLogin, buySkin, buyKatana, KATANAS, get vm() { return vmKatana; }, openShop, usePower, POWERS, selectPower, enemyTarget: () => enemies.find(e => !e.dead), arenas, openDuel, startDuel, DUELS, onRoad, get duel() { return duel; }, S, P, C, G, places, etemples, temples, plots, airports, cars, planes, enemies, startGame, spawnPlane, enterVehicle, heightAt };
 })();

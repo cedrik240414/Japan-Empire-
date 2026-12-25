@@ -76,3 +76,4 @@ Three.js (MIT-Lizenz) liegt in `vendor/`.
 - 📺 JapanTube: Fotos hochladen, Likes (❤️), eigene Titel (mit Filter gegen Schimpfwörter und Kontaktdaten)
 - 💬 JapanChat: Freunden schreiben mit festen Sätzen und Emojis und Spiel-Fotos schicken – nur Freunde, Blockieren möglich
 - 📍 10 Sehenswürdigkeiten (Tokyo Tower, Skytree, Kinkaku-ji, Fushimi Inari, Burg Osaka, Himeji, Itsukushima-Torii, Großer Buddha, Fuji-Gipfel, Uhrturm Sapporo) mit Belohnung fürs Entdecken und Fotografieren
+- 📚 Anime-Läden in 7 Städten: 8 eigene Manga-Pakete (Sturmwolf, Fluch-Akademie, Schatten-Shinobi, Mondklinge, Mecha-Sturm Zero, Geisterjäger 7, Sternen-Idol, Drachenfaust) mit je Skin, Auto, Flugzeug und Boot im Stil der Reihe

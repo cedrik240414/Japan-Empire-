@@ -141,6 +141,25 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .tvc{display:flex;gap:10px;align-items:center;cursor:pointer}.tvc p{margin:2px 0 0;font-size:12px;opacity:.8}
 .tthumb{position:relative;flex:0 0 112px;height:63px;border-radius:8px;background:#222 center/cover;display:grid;place-items:center;font-size:28px}.tthumb i{position:absolute;right:4px;bottom:3px;font:700 10px sans-serif;background:rgba(0,0,0,.7);color:#fff;padding:1px 4px;border-radius:4px;font-style:normal}
 .recv{width:100%;max-height:52vh;border-radius:10px;background:#000;display:block}
+
+.mshelf{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px}
+.mbtn{padding:0;border:0;background:none;cursor:pointer;transition:transform .15s}.mbtn:hover{transform:translateY(-4px) rotate(-1deg)}
+.manga{position:relative;aspect-ratio:2/3;border-radius:6px 10px 10px 6px;overflow:hidden;background:linear-gradient(160deg,var(--c1) 0%,var(--c1) 55%,var(--c2) 100%);box-shadow:inset 6px 0 0 rgba(0,0,0,.35),inset 8px 0 0 rgba(255,255,255,.15),0 6px 14px rgba(0,0,0,.45);color:#fff;text-align:left;font-family:system-ui,sans-serif}
+.manga .mlines{position:absolute;inset:0;background:repeating-conic-gradient(from 0deg at 60% 62%,rgba(255,255,255,.16) 0 4deg,transparent 4deg 11deg);mix-blend-mode:overlay}
+.manga .mtitle{position:absolute;left:10px;right:8px;top:8px;font-weight:900;font-style:italic;font-size:19px;line-height:.95;letter-spacing:-.5px;color:#fff;text-shadow:2px 2px 0 var(--ink),-1px -1px 0 var(--ink),1px -1px 0 var(--ink),-1px 1px 0 var(--ink);transform:skewX(-6deg)}
+.manga .msub{position:absolute;left:12px;top:52px;font-size:10px;font-weight:700;background:var(--ink);padding:2px 6px;border-radius:3px}
+.manga .mvol{position:absolute;right:0;bottom:30%;background:var(--c2);color:var(--ink);font-weight:900;font-size:11px;padding:3px 7px 3px 10px;border-radius:10px 0 0 10px;z-index:2}
+.manga .mhero{position:absolute;left:4%;bottom:0;width:92%;height:72%;object-fit:cover;object-position:top;mix-blend-mode:multiply;filter:contrast(1.15) saturate(1.2)}
+.manga .memo{position:absolute;right:6px;top:66px;font-size:30px;filter:drop-shadow(0 2px 2px rgba(0,0,0,.5))}
+.manga .mgenre{position:absolute;left:0;right:0;bottom:0;background:linear-gradient(transparent,rgba(0,0,0,.75));padding:14px 8px 5px;font-size:10px;font-weight:700}
+.manga .mprice{position:absolute;right:-26px;top:96px;transform:rotate(38deg);background:#ffe14a;color:#1a1a1a;font-weight:900;font-size:12px;padding:3px 30px;box-shadow:0 2px 4px rgba(0,0,0,.4);z-index:3}.manga .mprice.own{background:#3dd46b;color:#fff}
+.manga.big{width:200px;flex:0 0 200px}.manga.big .mtitle{font-size:26px}.manga.big .msub{top:66px;font-size:12px}.manga.big .memo{top:86px;font-size:40px}
+.mdetail{display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap}.mdetail>div:last-child{flex:1;min-width:220px}
+.mitems{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}
+.mitem{background:#241f2a;border-radius:10px;padding:6px;display:flex;flex-direction:column;gap:2px}.mitem img{width:100%;aspect-ratio:3/2;object-fit:cover;border-radius:6px;background:#fff}.mitem small{opacity:.7;font-size:11px}.mitem b{font-size:13px}
+.mitem.got{outline:2px solid #3dd46b}
+.manga.mopen{animation:mop 1s ease-out}@keyframes mop{0%{transform:perspective(600px) rotateY(0)}40%{transform:perspective(600px) rotateY(-70deg)}100%{transform:perspective(600px) rotateY(0)}}
+.mitem.pop{animation:mpp .5s backwards cubic-bezier(.3,1.6,.5,1)}@keyframes mpp{0%{transform:scale(0) rotate(-12deg);opacity:0}100%{transform:none;opacity:1}}
 #lockhint{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:35;background:rgba(23,18,28,.9);color:#fff;border:2px solid #ffd23f;border-radius:14px;padding:14px 20px;font-weight:800;font-size:16px;cursor:pointer;box-shadow:0 4px 18px rgba(0,0,0,.5)}#lockhint.hide{display:none}
 #camBtn{position:absolute;left:14px;top:384px;pointer-events:auto;background:rgba(23,18,28,.85);border:2px solid #b07cff;font-size:13px}
 #photoui{position:fixed;inset:0;z-index:40;pointer-events:none}#photoui.hide{display:none}
