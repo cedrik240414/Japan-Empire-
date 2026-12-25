@@ -4930,7 +4930,7 @@ function skinImg(i) { const im = document.querySelector(`#chars .ch[data-i="${i}
 function packCover(pk, big) {
   const ci = packChar(pk.id), own = hasPack(pk.id);
   return `<div class="manga ${big ? 'big' : ''}" style="--c1:${pk.c1};--c2:${pk.c2};--ink:${pk.ink}"><div class="mlines"></div><div class="mvol">Bd.&nbsp;1</div><div class="mtitle">${pk.title}</div><div class="msub">${esc(pk.sub)}</div>` +
-    `<img class="mhero" src="${skinImg(ci)}" alt=""><div class="memo">${pk.emo}</div><div class="mgenre">${esc(pk.genre)}</div>${own ? '<div class="mprice own">✅ Gekauft</div>' : `<div class="mprice">¥${pk.price.toLocaleString('de-DE')}</div>`}</div>`;
+    `<img class="mhero" src="${skinImg(ci)}" alt=""><div class="memo">${pk.emo}</div><div class="mgenre">${esc(pk.genre)}</div>${(S.packs || []).includes(pk.id) ? '<div class="mprice own">✅ Gekauft</div>' : `<div class="mprice">¥${pk.price.toLocaleString('de-DE')}</div>`}</div>`;
 }
 let animeSel = null;
 function openAnime(sel = null) {
@@ -4945,7 +4945,7 @@ function openAnime(sel = null) {
     const it = [['🧍 Skin', CHARS[ci].name, skinImg(ci), 'skin'], ['🚗 Auto', pk.car.name, pkItemImg(pk, 'car'), 'car'], ['✈️ Flugzeug', pk.plane.name, pkItemImg(pk, 'plane'), 'plane'], ['⛵ Boot', pk.boat.name, pkItemImg(pk, 'boat'), 'boat']];
     const worth = Math.round((CHARS[ci].stats.reduce((a, b2) => a + b2, 0) * 400 + VEH[pk.car.base].price + PLANE_INFO[pk.plane.base].price + VEH[pk.boat.base].price) * 1.35 / 1000) * 1000;
     $('liftB').innerHTML = `<div class="mdetail">${packCover(pk, true)}<div><p class="pnote"><b>${esc(pk.genre)}</b> · ${esc(CHARS[ci].desc)}</p><div class="mitems">${it.map(([t, n, img]) => `<div class="mitem ${own ? 'got' : ''}"><img src="${img}" alt=""><small>${t}</small><b>${esc(n)}</b></div>`).join('')}</div>` +
-      (own ? `<p class="pnote">✅ Du besitzt dieses Paket. Fahrzeuge findest du im 🚘 Fahrzeugmenü (N), den Skin unter Handy → Skins.</p><div class="lfloors"><button class="opt on" data-pskin="1">🧍 ${esc(CHARS[ci].name)} spielen</button><button class="opt" data-pfleet="1">🚘 Fahrzeugmenü</button></div>`
+      (own ? `<p class="pnote">${(S.packs || []).includes(pk.id) ? '✅ Du besitzt dieses Paket.' : `👑 Als Admin kannst du alles aus diesem Paket gratis benutzen (normale Spieler zahlen ¥${pk.price.toLocaleString('de-DE')}).`} Fahrzeuge findest du im 🚘 Fahrzeugmenü (N), den Skin unter Handy → Skins.</p><div class="lfloors"><button class="opt on" data-pskin="1">🧍 ${esc(CHARS[ci].name)} spielen</button><button class="opt" data-pfleet="1">🚘 Fahrzeugmenü</button></div>`
         : `<p class="pnote">Einzeln wären die Sachen etwa ¥${worth.toLocaleString('de-DE')} wert – im Paket nur <b>¥${pk.price.toLocaleString('de-DE')}</b>.</p><div class="lfloors"><button class="opt on" data-pbuy="1" ${S.yen < pk.price ? 'disabled' : ''}>${S.yen < pk.price ? '¥' + pk.price.toLocaleString('de-DE') + ' – zu wenig Yen' : '🛒 Kaufen für ¥' + pk.price.toLocaleString('de-DE')}</button></div>`) +
       `<div class="lfloors"><button class="opt" data-pback="1">‹ Zurück zum Regal</button></div></div></div>`;
     const q = s2 => $('liftB').querySelector(s2);
