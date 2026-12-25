@@ -3230,7 +3230,7 @@ const TRAFFIC = { max: 50, acc: 22 };
 function riderPose(dt) {
   const v = P.veh, K2 = CAR_KINDS[v.kind]; if (!K2 || !K2.bike) return;
   const h = P.model; h.root.visible = C.mode !== 'fps';
-  h.root.rotation.set(0, v.yaw, 0); h.root.rotation.z = -v.roll; h.root.position.copy(v.pos).addScaledVector(_v.set(Math.sin(v.yaw), 0, Math.cos(v.yaw)), K2.scooter ? -.25 : -.2); h.root.position.y += K2.scooter ? -.12 : -.05;
+  h.root.rotation.set(0, v.yaw, 0); h.root.rotation.z = v.roll; h.root.position.copy(v.pos).addScaledVector(_v.set(Math.sin(v.yaw), 0, Math.cos(v.yaw)), K2.scooter ? -.25 : -.2); h.root.position.y += K2.scooter ? -.12 : -.05;
   animH(h, dt, { speed: 0 });
   h.hL.rotation.x = h.hR.rotation.x = -1.35; h.kL.rotation.x = h.kR.rotation.x = K2.scooter ? 1.3 : 1.6; h.hL.rotation.z = .12; h.hR.rotation.z = -.12;
   h.sL.rotation.x = h.sR.rotation.x = -1.15; h.eL.rotation.x = h.eR.rotation.x = -.35; h.body.rotation.x = K2.scooter ? 0 : .35;
