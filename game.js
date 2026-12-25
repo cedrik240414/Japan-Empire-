@@ -4656,7 +4656,7 @@ function photoClose() { PH.on = false; setTimeout(relock, 0); YK.freeze = false;
 function photoUI() {
   const u = $('photoui');
   u.querySelector('.phmode').innerHTML = `<button class="opt ${PH.selfie ? 'on' : ''}" data-phm="1">🤳 Selfie</button><button class="opt ${PH.selfie ? '' : 'on'}" data-phm="0">📷 Normal</button>`;
-  u.querySelector('.phopts').innerHTML = PH.selfie ? `<div>${PH_ANG.map((a, i) => `<button class="opt ${PH.ang === i ? 'on' : ''}" data-pha="${i}">${a[0]}</button>`).join('')}</div><div>${PH_POSE.map((a, i) => `<button class="opt ${PH.pose === i ? 'on' : ''}" data-php="${i}">${a}</button>`).join('')}</div><small>Wischen / Maus = Blickwinkel drehen</small>` : '<small>Das Foto zeigt genau, was du gerade siehst.</small>';
+  u.querySelector('.phopts').innerHTML = PH.selfie ? `<div>${PH_ANG.map((a, i) => `<button class="opt ${PH.ang === i ? 'on' : ''}" data-pha="${i}">${a[0]}</button>`).join('')}</div><div>${PH_POSE.map((a, i) => `<button class="opt ${PH.pose === i ? 'on' : ''}" data-php="${i}">${a}</button>`).join('')}</div><small>⟲ ⟳ gedrückt halten, A/D oder wischen = dich drehen</small>` : '<small>Das Foto zeigt genau, was du gerade siehst. ⟲ ⟳ oder A/D = drehen, Maus ziehen = umschauen</small>';
   u.querySelectorAll('[data-phm]').forEach(b => b.onclick = e => { e.stopPropagation(); PH.selfie = b.dataset.phm === '1'; photoUI(); });
   u.querySelectorAll('[data-pha]').forEach(b => b.onclick = e => { e.stopPropagation(); PH.ang = +b.dataset.pha; photoUI(); });
   u.querySelectorAll('[data-php]').forEach(b => b.onclick = e => { e.stopPropagation(); PH.pose = +b.dataset.php; photoUI(); });
@@ -4665,8 +4665,12 @@ function phoneMesh() { const b = new PB(); b.box('#15151a', 0, 0, 0, .075, .15, 
 function photoTick(dt) { // nach update(): Pose und Kamera für das Selfie
   if (!PH.on) return;
   const h = P.model;
+  // Drehen: Knöpfe ⟲ ⟳ gedrückt halten, Tasten A/D bzw. ←/→, oder beim Selfie wischen
+  const turn = ((keys.KeyA || keys.ArrowLeft || PH.tl) ? 1 : 0) - ((keys.KeyD || keys.ArrowRight || PH.tr) ? 1 : 0);
+  if (turn) { P.face += turn * dt * 1.9; if (!PH.selfie) C.yaw += turn * dt * 1.9; }
+  if (h) h.root.rotation.y = P.face;
   if (PH.selfie && h) {
-    if (PH.dx) { PH.yo = clamp(PH.yo - PH.dx * .004, -1.4, 1.4); PH.dx = 0; }
+    if (PH.dx) { P.face -= PH.dx * .006; PH.dx = 0; }
     const a = PH_ANG[PH.ang];
     h.root.rotation.y = P.face;
     h.sR.rotation.x = a[1]; h.sR.rotation.z = a[2] + PH.yo * .35; h.eR.rotation.x = -.05;
@@ -6708,6 +6712,7 @@ function startGame(s) {
 }
 $('heroBtn').addEventListener('click', e => { e.stopPropagation(); if (G.state === 'play' && !G.ui) openHeroes(); });
 $('camBtn').addEventListener('click', e => { e.stopPropagation(); if (PH.on) photoClose(); else photoOpen(); });
+for (const [id, f] of [['phl', 'tl'], ['phr', 'tr']]) { const el = $(id); el.addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); PH[f] = true; try { el.setPointerCapture(e.pointerId); } catch (er) { } }); for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(ev, () => { PH[f] = false; }); }
 $('phshot').addEventListener('click', e => { e.stopPropagation(); PH.snap = true; });
 $('phclose').addEventListener('click', e => { e.stopPropagation(); photoClose(); });
 $('photoui').addEventListener('pointerdown', e => { if (e.target.closest('button')) e.stopPropagation(); });
