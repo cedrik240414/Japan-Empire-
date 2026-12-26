@@ -265,11 +265,11 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .bmbig{display:block;width:100%;font-size:18px;padding:14px;margin:8px 0;background:#2fb35a}.bmbig small{display:block;font-size:12px;opacity:.85}
 
 body.brawling>*:not(#game):not(#brawl){display:none!important}
-#brawl{position:fixed;inset:0;z-index:60}#brhud{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair}
+#brawl{position:fixed;inset:0;z-index:60}#brhud{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:none;caret-color:transparent;outline:none;user-select:none;-webkit-user-select:none}
 #brsup{position:absolute;right:28px;bottom:200px;width:78px;height:78px;border-radius:50%;border:3px solid #fff4;font-size:34px;background:conic-gradient(#ffd23f var(--p,0%),#0008 0);color:#fff;opacity:.75;touch-action:none}
 #brsup.ready{opacity:1;box-shadow:0 0 22px #ffd23f;animation:brp 1s infinite}@keyframes brp{50%{transform:scale(1.08)}}
 #brquit{position:absolute;left:12px;top:12px;width:40px;height:40px;border-radius:10px;border:0;background:#0009;color:#fff;font-size:18px}
-#brhelp{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);color:#fffa;font:600 12px system-ui;pointer-events:none}@media (pointer:coarse){#brhelp{display:none}}
+#brhelp{transition:opacity 1s;position:absolute;left:50%;bottom:10px;transform:translateX(-50%);color:#fffa;font:600 12px system-ui;pointer-events:none}@media (pointer:coarse){#brhelp{display:none}}
 #brend{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:#1b1430ee;border:2px solid #ff3df0;border-radius:18px;padding:22px 30px;text-align:center;color:#fff;min-width:260px}
 #brend b{font-size:30px;display:block}#brend .brrew{font-size:20px;color:#ffd23f;font-weight:800}#brend div{display:flex;gap:10px;justify-content:center;margin-top:12px}
 .arcin.wide{max-width:980px}.brbanner{width:100%;display:flex;align-items:center;gap:12px;padding:14px 18px;margin:6px 0 12px;border:2px solid #ff3df0;border-radius:16px;background:linear-gradient(110deg,#3a1458,#141c4a);color:#fff;text-align:left;box-shadow:0 0 18px #ff3df066;cursor:pointer}

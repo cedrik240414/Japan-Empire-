@@ -5516,7 +5516,7 @@ function brSpawn(e) {
 }
 /* --- Start / Ende --- */
 function brStart(m) {
-  BR.queue = false; BR.lob = null; const B = brS(), online = !!m;
+  BR.queue = false; BR.lob = null; try { document.activeElement && document.activeElement.blur(); } catch (e) { } const B = brS(), online = !!m;
   const mode = m ? m.mode : B.mode, nP = mode === 'ffa' ? 10 : 6; AW = mode === 'ffa' ? 3000 : 1500; AH = mode === 'ffa' ? 2000 : 1000;
   const players = m ? m.players : [{ id: 1, name: G.user ? G.user.name : 'Du', hero: B.sel, team: 0, bot: 0 }].concat(Array.from({ length: nP - 1 }, (_, j) => j + 1).map(i => ({ id: -i, name: 'Bot ' + i, hero: Math.floor(Math.random() * BRAWLERS.length), team: mode === 'ffa' ? i : i % 2, bot: 1 })));
   Object.assign(BR, { clock: 0, gAt: 0, hostId: 0, on: true, online, mid: m ? m.mid : 0, mode, myId: m ? NET.id : 1, host: m ? m.host === NET.id : true, t: mode === 'ffa' ? 180 : 150, sc: [0, 0], ring: AW * .67, ball: { x: AW / 2, y: AH / 2, vx: 0, vy: 0, hold: 0, cd: 0, kid: 0, gl: 0 }, glSeen: 0, proj: [], areas: [], zones: [], fx: [], cr: [], crN: 0, crT: 2, feed: [], over: false, sendT: 0, gT: 0, place: 0, aim: null, inp: { mx: 0, my: 0, fire: false, sup: false }, deaths: [] });
@@ -5527,7 +5527,7 @@ function brStart(m) {
   for (const e of BR.list) { [e.x, e.y] = brSpawn(e); e.tx = e.x; e.ty = e.y; e.a = e.team && BR.mode !== 'ffa' ? Math.PI : 0; brModel(e); }
   BR.me = BR.ents.get(BR.myId);
   if (G.ui) closeUI(); openUI('brawl'); document.body.classList.add('brawling'); $('brend').classList.add('hide');
-  brResize(); sfx('taiko'); BR.banner = 2.2; BR.touch = matchMedia('(pointer:coarse)').matches; if (BR.touch) brPhoneMode();
+  brResize(); sfx('taiko'); BR.banner = 2.2; const hp = $('brhelp'); hp.style.opacity = 1; clearTimeout(BR.helpT); BR.helpT = setTimeout(() => hp.style.opacity = 0, 6000); BR.touch = matchMedia('(pointer:coarse)').matches; if (BR.touch) brPhoneMode();
 }
 function brEnd(w) {
   if (BR.over) return; BR.over = true; const B = brS(), me = BR.me; let res, yen, tro;
@@ -5693,10 +5693,10 @@ function brFrame(dt) {
   // Eingabe
   if (me.alive && !BR.over) {
     const k = BR.keys || {}, mx = (k.KeyD || k.ArrowRight ? 1 : 0) - (k.KeyA || k.ArrowLeft ? 1 : 0) + BR.inp.mx, my = (k.KeyS || k.ArrowDown ? 1 : 0) - (k.KeyW || k.ArrowUp ? 1 : 0) + BR.inp.my, l = Math.hypot(mx, my);
-    if (!me.dash && !me.leap && l > .1) brMove(me, mx / Math.max(1, l), my / Math.max(1, l), dt);
+    if (!me.dash && !me.leap && l > .1) { brMove(me, mx / Math.max(1, l), my / Math.max(1, l), dt); if ((BR.touch || !BR.aim) && !(BR.stR && BR.stR.far)) me.a = Math.atan2(my, mx); }
     if (BR.aim && !BR.touchAim) me.a = Math.atan2(BR.aim[1] - me.y, BR.aim[0] - me.x);
-    if (BR.inp.fire) { BR.inp.fire = false; const t = BR.inp.ft || BR.aim || brAuto(me); if (t) brTryFire(me, false, t[0], t[1]); BR.inp.ft = null; }
-    if (BR.inp.sup) { BR.inp.sup = false; const t = BR.inp.st || BR.aim || brAuto(me) || [me.x + Math.cos(me.a) * 200, me.y + Math.sin(me.a) * 200]; brTryFire(me, true, t[0], t[1]); BR.inp.st = null; }
+    if (BR.inp.fire) { BR.inp.fire = false; const t = BR.inp.ft || (BR.touch ? null : BR.aim) || [me.x + Math.cos(me.a) * 300, me.y + Math.sin(me.a) * 300]; if (t) brTryFire(me, false, t[0], t[1]); BR.inp.ft = null; }
+    if (BR.inp.sup) { BR.inp.sup = false; const t = BR.inp.st || (BR.touch ? null : BR.aim) || [me.x + Math.cos(me.a) * 200, me.y + Math.sin(me.a) * 200]; brTryFire(me, true, t[0], t[1]); BR.inp.st = null; }
     if (BR.mouseDown && BR.aim) brTryFire(me, false, BR.aim[0], BR.aim[1]);
   }
   // Entities
