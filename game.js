@@ -5970,6 +5970,7 @@ function buildTerminal(p, y, ap) {
   b.box('#cfd5db', GATE_X, 6.5, T_Z0, 4, 5, .6);
   // Dach (wird ausgeblendet, wenn man drin ist)
   r.box('#cfd5db', 0, T_H + .4, (T_Z0 + T_Z1) / 2, T_X * 2 + 1, .8, T_Z1 - T_Z0 + 1); for (let x = -24; x <= 24; x += 12) r.box('#9fd4ff', x, T_H + .85, 50, 6, .1, 22);
+  r.box('#bfc6ce', 0, T_H - .05, (T_Z0 + T_Z1) / 2, T_X * 2, .1, T_Z1 - T_Z0); const lamps = new PB(); for (let x = -26; x <= 26; x += 8.6) for (let z = T_Z0 + 4; z < T_Z1 - 2; z += 7) lamps.box('#fff6dc', x, T_H - .14, z, 3.2, .08, .7);
   // Check-in-Schalter
   const desks = [];
   for (const sx of [-1, 1]) { solid('#3f4a5a', sx * 15, .6, 58, 16, 1.2, 1.4); b.box('#e6e9ed', sx * 15, 1.25, 58, 16.2, .1, 1.6); b.box('#1f4e9c', sx * 15, 4.5, 55.4, 16, 1.6, .2); for (let k = -1; k <= 1; k++) b.box('#6a7280', sx * 15 + k * 5, .25, 59.6, 1.6, .5, 1); solid('#e6e9ed', sx * 15, 2, 54.5, 16, 4, .4); desks.push(sx * 15); }
@@ -5995,7 +5996,7 @@ function buildTerminal(p, y, ap) {
   for (let z = BR_Z + 1; z < T_Z0; z += 2) b.box('#fff7c0', GATE_X, .21, z, .3, .02, .8);
   solid('#aeb4bc', GATE_X, 1.6, BR_Z - .2, 3.8, 3.2, .4); b.box('#d7263d', GATE_X, 1.4, BR_Z + .05, 1.4, 2.4, .05);
   const m = b.mesh(); m.position.set(p.x, y, p.z); scene.add(m);
-  const roof = r.mesh(); roof.position.set(p.x, y, p.z); scene.add(roof); TERM.roofs.push(roof);
+  const roof = r.mesh(); roof.position.set(p.x, y, p.z); const lm = lamps.mesh(new T.MeshBasicMaterial({ vertexColors: true, toneMapped: false }), false); roof.add(lm); scene.add(roof); TERM.roofs.push(roof);
   const gm = glass.mesh(new T.MeshStandardMaterial({ color: '#9fd4ff', transparent: true, opacity: .32, roughness: .1, metalness: .3, depthWrite: false }), false); gm.position.set(p.x, y, p.z); scene.add(gm);
   // Anzeigetafel
   const board = new T.Mesh(new T.PlaneGeometry(8, 4), new T.MeshBasicMaterial({ map: departTex(p.name), toneMapped: false })); board.position.set(p.x - 18, y + 5.5, p.z + SEC_Z - .4); board.rotation.y = Math.PI; scene.add(board);
@@ -6013,7 +6014,7 @@ function buildTerminal(p, y, ap) {
 const inTerminal = a => P.pos.x > a.x - T_X - .5 && P.pos.x < a.x + T_X + .5 && ((P.pos.z > a.z + T_Z0 - .5 && P.pos.z < a.z + T_Z1 + .5) || (Math.abs(P.pos.x - a.x - GATE_X) < 2.4 && P.pos.z > a.z + BR_Z - 1 && P.pos.z < a.z + T_Z0)) && P.pos.y < a.y + 6;
 function terminalTick(dt) {
   let inside = null; for (const a of airports) if (a.gate && Math.abs(P.pos.x - a.x) < 40 && inTerminal(a)) inside = a;
-  TERM.roofs.forEach(r => r.visible = true); if (inside) TERM.roofs[airports.indexOf(inside)].visible = false;
+  TERM.roofs.forEach(r => r.visible = true); if (inside) TERM.roofs[airports.indexOf(inside)].visible = camera.position.y < inside.y + T_H - .4;
   TERM.secMsgT -= dt;
   if (inside) {
     const lz = P.pos.z - inside.z, lx = P.pos.x - inside.x, side = lz < SEC_Z ? 'air' : 'land';
