@@ -4987,7 +4987,7 @@ function summonPack(id, what, air) {
   else summonVehicle(it.base, { col: it.col, pack: pk, name: it.name });
 }
 
-/* ---------- Spielhallen: Arcade-Automaten mit eigenen Minispielen ---------- */
+/* ---------- Arcade-Hallen: Arcade-Automaten mit eigenen Minispielen ---------- */
 const ARC_GAMES = [
   { id: 'run', name: 'Ninja-Lauf', icon: '🥷', col: '#7a3fb0', desc: 'Spring über Bambus und Steine. Je weiter, desto besser!', ctl: 'Springen: Leertaste / ↑ / Tippen (2× = Doppelsprung)', pay: s => Math.floor(s / 8) },
   { id: 'sushi', name: 'Sushi-Fang', icon: '🍣', col: '#e8452c', desc: 'Fang Sushi mit dem Teller – aber keine Kugelfische!', ctl: 'Bewegen: ← → / A D / Knöpfe', pay: s => s * 3 },
@@ -5017,18 +5017,18 @@ function buildArcades() {
     for (const [lx, c] of [[-4.8, '#4ff6ff'], [4.8, '#3dff6b']]) { at(b, '#2a2040', lx, 2.6, 5.08, 3.2, 3, .06); at(glow, c, lx, 2.6, 5.12, 2.6, 2.2, .04); }
     addCollider({ x: sp.x, z: sp.z, hw: 7.2, hd: 7.2, top: h + 9.4 });
     const [dx, dz] = L(0, 6.6), [lx2, lz2] = L(0, 5);
-    const lb = makeLabel('🕹 Spielhalle', 3, { color: '#fff', bg: 'rgba(122,40,180,.9)', stroke: null }); lb.position.set(lx2, h + 11.2, lz2); scene.add(lb);
+    const lb = makeLabel('🕹 Arcade-Halle', 3, { color: '#fff', bg: 'rgba(122,40,180,.9)', stroke: null }); lb.position.set(lx2, h + 11.2, lz2); scene.add(lb);
     arcHalls.push({ name: nm, door: new T.Vector3(dx, h, dz) });
   }
   scene.add(b.mesh());
   scene.add(glow.mesh(new T.MeshBasicMaterial({ vertexColors: true, toneMapped: false }), false));
 }
-function arcadeInteract(consider) { for (const a of arcHalls) consider(a.door, 4, '🕹 Spielhalle betreten', () => openArcade()); }
+function arcadeInteract(consider) { for (const a of arcHalls) consider(a.door, 4, '🕹 Arcade-Halle betreten', () => openArcade()); }
 function openArcade() { if (G.ui) closeUI(); AR.game = null; arcMenu(); openUI('arcade'); }
 function arcMenu() {
   cancelAnimationFrame(AR.raf); AR.game = null;
   const hs = S.arcade || {};
-  $('arcade').querySelector('.arcin').innerHTML = `<div class="arch"><b>🕹 Spielhalle</b><span>¥ ${S.yen.toLocaleString('de-DE')}</span><button class="opt" id="arcx">✕ Raus</button></div><p class="pnote">Jedes Spiel kostet <b>¥${ARC_COST}</b>. Je besser du spielst, desto mehr Yen gewinnst du (bis ¥${ARC_MAX} pro Spiel).</p>
+  $('arcade').querySelector('.arcin').innerHTML = `<div class="arch"><b>🕹 Arcade-Halle</b><span>¥ ${S.yen.toLocaleString('de-DE')}</span><button class="opt" id="arcx">✕ Raus</button></div><p class="pnote">Jedes Spiel kostet <b>¥${ARC_COST}</b>. Je besser du spielst, desto mehr Yen gewinnst du (bis ¥${ARC_MAX} pro Spiel).</p>
     <div class="arcgrid">${ARC_GAMES.map(g => `<div class="arccab" style="--c:${g.col}"><div class="arcscr">${g.icon}</div><b>${g.name}</b><p>${g.desc}</p><small>🏆 Rekord: ${hs[g.id] || 0}</small><button class="opt on" data-arc="${g.id}" ${S.yen < ARC_COST ? 'disabled' : ''}>▶ Spielen · ¥${ARC_COST}</button></div>`).join('')}</div>`;
   $('arcade').querySelectorAll('[data-arc]').forEach(x => x.onclick = () => arcStart(x.dataset.arc));
   $('arcx').onclick = () => closeUI();
@@ -5045,7 +5045,9 @@ function arcStart(id) {
     for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) x.addEventListener(ev, () => { AR.btn[k] = false; });
   });
   const cv = $('arccv'); cv.addEventListener('pointerdown', e => { e.preventDefault(); if (AR.over) return; const X = e.offsetX * 480 / cv.clientWidth, Y = e.offsetY * 300 / cv.clientHeight;
-    if (id === 'run' || id === 'shuri' || id === 'stack') arcPress('act'); else if (id === 'taiko') arcPress(X < 240 ? 'don' : 'ka'); else if (id === 'mem' || id === 'whack') ARC_PRESS[id](AR.st, 'tap', X, Y); });
+    if (id === 'run' || id === 'shuri' || id === 'stack' || id === 'fish') arcPress('act'); else if (id === 'brick') AR.tapped = true; else if (id === 'taiko') arcPress(X < 240 ? 'don' : 'ka'); else if (id === 'mem' || id === 'whack') ARC_PRESS[id](AR.st, 'tap', X, Y); });
+  cv.addEventListener('pointermove', e => { if (id === 'brick' && e.pointerType !== 'mouse' || id === 'brick' && e.buttons === 0 && e.pointerType === 'mouse') AR.mouseX = e.offsetX * 480 / cv.clientWidth; });
+  AR.mouseX = null; AR.tapped = false;
   AR.st = ARC_INIT[id](); AR.last = performance.now(); cancelAnimationFrame(AR.raf); AR.raf = requestAnimationFrame(arcLoop);
 }
 function arcPress(k) { if (!AR.game || AR.over) return; const f = ARC_PRESS[AR.game.id]; if (f) f(AR.st, k); }
@@ -5077,6 +5079,8 @@ addEventListener('keydown', e => {
   if (id === 'taiko') { if (['Space', 'KeyF', 'KeyJ'].includes(e.code)) arcPress('don'); if (['KeyD', 'KeyK'].includes(e.code)) arcPress('ka'); }
   if (id === 'snake') { const m = { ArrowUp: 'u', KeyW: 'u', ArrowDown: 'd', KeyS: 'd', ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r' }[e.code]; if (m) arcPress(m); }
   if (id === 'stack' && (e.code === 'Space' || e.code === 'ArrowDown')) arcPress('act');
+  if (['gp', 'fish', 'brick'].includes(id) && (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW')) arcPress('act');
+  if (id === 'brick' && (e.code === 'ArrowLeft' || e.code === 'ArrowRight' || e.code === 'KeyA' || e.code === 'KeyD')) AR.mouseX = null;
   if (id === 'whack' && /^(Digit|Numpad)[1-9]$/.test(e.code)) ARC_PRESS.whack(AR.st, 'key', +e.code.slice(-1) - 1);
 }, true);
 addEventListener('keyup', e => { AR.keys[e.code] = false; }, true);
@@ -5233,6 +5237,143 @@ const ARC_DRAW = {
     g.fillStyle = '#fff'; g.font = 'bold 16px sans-serif'; g.fillText('⏱ ' + Math.ceil(s.left) + ' s', 8, 22);
   },
 };
+
+// ---- weitere Arcade-Spiele ----
+const ARC_GAMES2 = [
+  { id: 'race', name: 'Highway-Flucht', icon: '🏎', col: '#ff3df0', desc: 'Rase über den Neon-Highway, weich den Autos aus und sammle Münzen!', ctl: 'Lenken: ← → / A D / Knöpfe', pay: s => Math.floor(s / 6) },
+  { id: 'gp', name: 'Neon-Grand-Prix', icon: '🏁', col: '#4ff6ff', desc: 'Kurvige Rennstrecke! Bleib auf der Straße und überhole die Gegner in 60 Sekunden.', ctl: 'Lenken: ← →, Turbo: Leertaste / Knopf', pay: s => Math.floor(s / 12) },
+  { id: 'space', name: 'Yōkai-Invasion', icon: '👾', col: '#3dff6b', desc: 'Yōkai-Ufos greifen an! Schieß sie ab und weich den Feuerbällen aus.', ctl: 'Bewegen: ← →, Schießen: Leertaste halten', pay: s => Math.floor(s / 5) },
+  { id: 'brick', name: 'Laternen-Brecher', icon: '🏮', col: '#ff7a1a', desc: 'Lass den Ball abprallen und zerschlage alle Laternen.', ctl: 'Bewegen: ← → / Maus / Finger', pay: s => Math.floor(s / 3) },
+  { id: 'jump', name: 'Wolken-Hüpfer', icon: '☁️', col: '#9ad0ff', desc: 'Hüpf von Wolke zu Wolke immer höher in den Himmel!', ctl: 'Lenken: ← → / A D / Knöpfe', pay: s => Math.floor(s / 5) },
+  { id: 'fish', name: 'Koi-Angeln', icon: '🎣', col: '#ffd23f', desc: 'Wirf den Haken im richtigen Moment und fang goldene Koi. 45 Sekunden!', ctl: 'Haken werfen: Leertaste / Tippen', pay: s => s * 3 },
+];
+const neon = (g, c, b = 12) => { g.shadowColor = c; g.shadowBlur = b; };
+const noNeon = g => { g.shadowBlur = 0; };
+function arcCar(g, x, y, c, w = 26, h = 44, flip) { neon(g, c, 14); g.fillStyle = c; g.beginPath(); g.roundRect ? g.roundRect(x - w / 2, y - h / 2, w, h, 6) : g.rect(x - w / 2, y - h / 2, w, h); g.fill(); noNeon(g); g.fillStyle = 'rgba(10,10,30,.85)'; g.fillRect(x - w / 2 + 4, y + (flip ? 4 : -h / 2 + 8), w - 8, 10); g.fillStyle = '#fff'; g.fillRect(x - w / 2 + 3, y + (flip ? h / 2 - 4 : -h / 2), 5, 3); g.fillRect(x + w / 2 - 8, y + (flip ? h / 2 - 4 : -h / 2), 5, 3); }
+Object.assign(ARC_PAD, { race: '<button data-ab="l">◀</button><button data-ab="r">▶</button>', gp: '<button data-ab="l">◀</button><button data-ab="act" class="big">🔥 Turbo</button><button data-ab="r">▶</button>', space: '<button data-ab="l">◀</button><button data-ab="act" class="big">💥 Feuer</button><button data-ab="r">▶</button>', brick: '<button data-ab="l">◀</button><button data-ab="r">▶</button>', jump: '<button data-ab="l">◀</button><button data-ab="r">▶</button>', fish: '<button data-ab="act" class="big">🎣 Haken werfen</button>' });
+Object.assign(ARC_INIT, {
+  race: () => ({ score: 0, x: 240, d: 0, sp: 260, cars: [], coins: 0, items: [], next: .5, nextC: 1, dead: false, t: 0, fx: [] }),
+  gp: () => ({ score: 0, x: 240, d: 0, sp: 0, t: 0, left: 60, rivals: [0, 1, 2, 3, 4, 5].map(i => ({ d: 220 + i * 420, off: (i % 3 - 1) * 40, sp: 230 + i * 12, passed: false })), pass: 0, dead: false, boost: 3, bt: 0, off: false }),
+  space: () => ({ score: 0, x: 240, shots: [], en: [], bombs: [], cd: 0, wave: 0, lives: 3, inv: 0, dead: false, t: 0, fx: [] }),
+  brick: () => { const s = { score: 0, px: 240, bx: 240, by: 240, vx: 150, vy: -220, held: true, bricks: [], lives: 3, lvl: 1, dead: false }; arcBricks(s); return s; },
+  jump: () => { const pl = []; for (let i = 0; i < 9; i++) pl.push({ x: 40 + Math.random() * 400, y: 280 - i * 38, w: 64, mv: 0 }); pl[0].x = 240; return { score: 0, x: 240, y: 250, vy: -420, pl, cam: 0, max: 0, dead: false }; },
+  fish: () => ({ score: 0, t: 0, left: 45, hook: { y: 40, st: 'idle', got: null }, fish: [], next: .2, dead: false, fx: [] }),
+});
+function arcBricks(s) { s.bricks = []; const cols = ['#ff3df0', '#ff7a1a', '#ffd23f', '#3dff6b', '#4ff6ff']; for (let r = 0; r < 5; r++) for (let c = 0; c < 8; c++) s.bricks.push({ x: 24 + c * 54, y: 30 + r * 22, c: cols[r], hp: r === 0 && s.lvl > 1 ? 2 : 1 }); s.held = true; }
+Object.assign(ARC_PRESS, {
+  gp: (s) => { if (s.boost > 0 && s.bt <= 0) { s.boost--; s.bt = 1.6; sfx('beam'); } },
+  space: () => { },
+  brick: (s) => { if (s.held) { s.held = false; s.vy = -240 - s.lvl * 20; } },
+  fish: (s) => { if (s.hook.st === 'idle') { s.hook.st = 'down'; sfx('wind'); } },
+});
+Object.assign(ARC_TICK, {
+  race: (s, dt, mv) => {
+    s.t += dt; s.sp = 260 + s.t * 7; s.d += s.sp * dt; s.x = clamp(s.x + mv * 300 * dt, 100, 380); s.score = Math.floor(s.d / 10) + s.coins * 25;
+    if ((s.next -= dt) <= 0) { const lane = Math.floor(Math.random() * 4); s.cars.push({ x: 130 + lane * 73, y: -40, v: 60 + Math.random() * 90, c: pick(['#ff3d3d', '#ffd23f', '#3dff6b', '#4ff6ff', '#b07cff']) }); s.next = Math.max(.32, .9 - s.t * .012) * (.6 + Math.random() * .7); }
+    if ((s.nextC -= dt) <= 0) { s.items.push({ x: 130 + Math.floor(Math.random() * 4) * 73, y: -20 }); s.nextC = 1.2 + Math.random(); }
+    for (const c of s.cars) c.y += (s.sp - c.v) * dt; for (const it of s.items) it.y += s.sp * dt;
+    for (const c of s.cars) if (Math.abs(c.x - s.x) < 24 && Math.abs(c.y - 250) < 40) { s.dead = true; sfx('boom'); }
+    for (const it of s.items) if (!it.got && Math.abs(it.x - s.x) < 24 && Math.abs(it.y - 250) < 28) { it.got = true; s.coins++; sfx('coin'); }
+    s.cars = s.cars.filter(c => c.y < 360); s.items = s.items.filter(i => !i.got && i.y < 330);
+  },
+  gp: (s, dt, mv) => {
+    s.t += dt; s.left = Math.max(0, 60 - s.t); s.bt -= dt;
+    const cx = d => 240 + Math.sin(d * .0021) * 110 + Math.sin(d * .0007) * 50, road = 150;
+    s.x = clamp(s.x + mv * 290 * dt, 20, 460); s.off = Math.abs(s.x - cx(s.d + 60)) > road / 2 - 10;
+    const top = (s.off ? 160 : 380) * (s.bt > 0 ? 1.45 : 1); s.sp += ((top > s.sp ? 140 : -260)) * dt; s.sp = clamp(s.sp, 0, top + 1);
+    s.d += s.sp * dt;
+    for (const r of s.rivals) { r.d += r.sp * dt; const ry = 250 - (r.d - s.d) * .9, rx = cx(r.d + 60) + r.off; if (Math.abs(ry - 250) < 36 && Math.abs(rx - s.x) < 24) { s.sp *= .5; r.d += 30; sfx('thud'); } if (!r.passed && r.d < s.d - 40) { r.passed = true; s.pass++; sfx('ding'); } if (r.passed && r.d < s.d - 500) { r.d = s.d + 500 + Math.random() * 300; r.passed = false; r.sp = 240 + Math.random() * 90 + s.t * 2; } }
+    s.score = Math.floor(s.d / 10) + s.pass * 60; if (s.left <= 0) s.dead = true;
+  },
+  space: (s, dt, mv) => {
+    s.t += dt; s.cd -= dt; s.inv -= dt; s.x = clamp(s.x + mv * 320 * dt, 20, 460);
+    if ((AR.keys.Space || AR.btn.act) && s.cd <= 0) { s.cd = .22; s.shots.push({ x: s.x, y: 255 }); sfx('zap'); }
+    if (!s.en.length) { s.wave++; for (let r = 0; r < 3; r++) for (let c = 0; c < 7; c++) s.en.push({ x: 70 + c * 56, y: 30 + r * 36, e: ['👻', '👾', '👹'][r], ph: Math.random() * 6 }); }
+    const spd = 30 + s.wave * 12; for (const e of s.en) { e.ph += dt; e.x += Math.sin(e.ph * 1.5) * spd * dt; e.y += (4 + s.wave * 2) * dt; if (Math.random() < dt * (.06 + s.wave * .02)) s.bombs.push({ x: e.x, y: e.y + 10 }); if (e.y > 240) s.dead = true; }
+    for (const sh of s.shots) sh.y -= 460 * dt; for (const b of s.bombs) b.y += 170 * dt;
+    for (const sh of s.shots) for (const e of s.en) if (!e.hit && !sh.hit && Math.abs(sh.x - e.x) < 20 && Math.abs(sh.y - e.y) < 18) { e.hit = sh.hit = true; s.score += 10 * s.wave; sfx('hit'); s.fx.push({ x: e.x, y: e.y, t: .4 }); }
+    for (const b of s.bombs) if (!b.hit && s.inv <= 0 && Math.abs(b.x - s.x) < 18 && Math.abs(b.y - 262) < 16) { b.hit = true; s.lives--; s.inv = 1.2; sfx('hurt'); if (s.lives <= 0) s.dead = true; }
+    s.en = s.en.filter(e => !e.hit); s.shots = s.shots.filter(x => !x.hit && x.y > -10); s.bombs = s.bombs.filter(b => !b.hit && b.y < 310); for (const f of s.fx) f.t -= dt; s.fx = s.fx.filter(f => f.t > 0);
+  },
+  brick: (s, dt, mv) => {
+    if (AR.mouseX != null) s.px = clamp(AR.mouseX, 40, 440); s.px = clamp(s.px + mv * 380 * dt, 40, 440);
+    if (s.held) { s.bx = s.px; s.by = 262; if (AR.keys.Space || AR.btn.l || AR.btn.r || AR.tapped) { s.held = false; s.vy = -240 - s.lvl * 20; s.vx = (Math.random() - .5) * 260; AR.tapped = false; } return; }
+    s.bx += s.vx * dt; s.by += s.vy * dt;
+    if (s.bx < 6 || s.bx > 474) { s.vx = -s.vx; s.bx = clamp(s.bx, 6, 474); } if (s.by < 6) { s.vy = Math.abs(s.vy); }
+    if (s.vy > 0 && s.by > 262 && s.by < 276 && Math.abs(s.bx - s.px) < 44) { s.vy = -Math.abs(s.vy) * 1.02; s.vx = (s.bx - s.px) * 6; sfx('hit'); }
+    if (s.by > 310) { s.lives--; sfx('hurt'); if (s.lives <= 0) { s.dead = true; return; } s.held = true; }
+    for (const b of s.bricks) if (b.hp > 0 && s.bx > b.x - 4 && s.bx < b.x + 52 && s.by > b.y - 4 && s.by < b.y + 20) { b.hp--; s.vy = -s.vy; s.score += 10; sfx('ding'); break; }
+    if (!s.bricks.some(b => b.hp > 0)) { s.lvl++; s.score += 100; sfx('buy'); arcBricks(s); }
+  },
+  jump: (s, dt, mv) => {
+    s.x += mv * 300 * dt; if (s.x < -10) s.x = 490; if (s.x > 490) s.x = -10;
+    s.vy += 900 * dt; const oy = s.y; s.y += s.vy * dt;
+    if (s.vy > 0) for (const p of s.pl) if (oy <= p.y && s.y >= p.y && Math.abs(s.x - p.x) < p.w / 2 + 6) { s.vy = p.boost ? -720 : -470; s.y = p.y; sfx(p.boost ? 'beam' : 'jump'); break; }
+    for (const p of s.pl) if (p.mv) { p.x += p.mv * dt; if (p.x < 40 || p.x > 440) p.mv = -p.mv; }
+    const target = Math.min(s.cam, s.y - 150); s.cam = target; s.max = Math.max(s.max, -s.y + 250); s.score = Math.floor(s.max / 5);
+    s.pl = s.pl.filter(p => p.y < s.cam + 320);
+    let top = Math.min(...s.pl.map(p => p.y)); while (top > s.cam - 60) { top -= 34 + Math.random() * 26 + Math.min(20, s.score / 40); const hard = s.score > 120; s.pl.push({ x: 40 + Math.random() * 400, y: top, w: hard ? 50 : 64, mv: hard && Math.random() < .35 ? 70 : 0, boost: Math.random() < .07 }); }
+    if (s.y > s.cam + 330) { s.dead = true; sfx('hurt'); }
+  },
+  fish: (s, dt) => {
+    s.t += dt; s.left = Math.max(0, 45 - s.t); const h = s.hook;
+    if ((s.next -= dt) <= 0) { const r = Math.random(), dir = Math.random() < .5 ? 1 : -1; s.fish.push({ x: dir > 0 ? -30 : 510, y: 110 + Math.random() * 170, v: dir * (60 + Math.random() * 90), k: r < .12 ? 'gold' : r < .24 ? 'boot' : 'koi' }); s.next = .5 + Math.random() * .6; }
+    for (const f of s.fish) f.x += f.v * dt; s.fish = s.fish.filter(f => f.x > -60 && f.x < 540 && !f.caught);
+    if (h.st === 'down') { h.y += 260 * dt; for (const f of s.fish) if (Math.abs(f.x - 240) < 22 && Math.abs(f.y - h.y) < 16) { h.got = f.k; f.caught = true; h.st = 'up'; sfx(f.k === 'boot' ? 'thud' : 'coin'); break; } if (h.y > 290) h.st = 'up'; }
+    else if (h.st === 'up') { h.y -= 340 * dt; if (h.y <= 40) { h.y = 40; h.st = 'idle'; if (h.got) { const p = h.got === 'gold' ? 5 : h.got === 'koi' ? 1 : -2; s.score = Math.max(0, s.score + p); s.fx.push({ t: .8, txt: (p > 0 ? '+' : '') + p + (h.got === 'boot' ? ' 🥾' : ' 🐟') }); if (p > 0) sfx('ding'); } h.got = null; } }
+    for (const f of s.fx) f.t -= dt; s.fx = s.fx.filter(f => f.t > 0); if (s.left <= 0) s.dead = true;
+  },
+});
+Object.assign(ARC_DRAW, {
+  race: (g, s) => {
+    g.fillStyle = '#0a0618'; g.fillRect(0, 0, 480, 300); g.fillStyle = '#16102a'; g.fillRect(92, 0, 296, 300);
+    neon(g, '#ff3df0'); g.fillStyle = '#ff3df0'; g.fillRect(88, 0, 4, 300); g.fillRect(388, 0, 4, 300); noNeon(g);
+    g.fillStyle = 'rgba(79,246,255,.7)'; for (let l = 1; l < 4; l++) for (let y = -(s.d % 50); y < 300; y += 50) g.fillRect(92 + l * 74 - 2, y, 4, 24);
+    for (const it of s.items) { neon(g, '#ffd23f'); arcEmo(g, '🪙', it.x, it.y, 22); noNeon(g); }
+    for (const c of s.cars) arcCar(g, c.x, c.y, c.c, 26, 44, true);
+    arcCar(g, s.x, 250, '#4ff6ff'); g.fillStyle = '#fff'; g.font = 'bold 14px monospace'; g.fillText(Math.round(s.sp * .6) + ' km/h', 6, 20); g.fillText('🪙 ' + s.coins, 420, 20);
+  },
+  gp: (g, s) => {
+    g.fillStyle = '#071a14'; g.fillRect(0, 0, 480, 300);
+    const cx = d => 240 + Math.sin(d * .0021) * 110 + Math.sin(d * .0007) * 50;
+    for (let y = 300; y >= 0; y -= 6) { const d = s.d + 60 + (250 - y) / .9, x = cx(d), str = Math.floor(d / 40) % 2; g.fillStyle = str ? '#22223a' : '#1c1c30'; g.fillRect(x - 75, y, 150, 6); g.fillStyle = str ? '#ff3d3d' : '#f2f2f2'; g.fillRect(x - 81, y, 6, 6); g.fillRect(x + 75, y, 6, 6); }
+    const fd = Math.ceil((s.d + 60) / 1500) * 1500, fy = 250 - (fd - s.d - 60) * .9; if (fy > 0) { for (let i = 0; i < 10; i++) { g.fillStyle = i % 2 ? '#000' : '#fff'; g.fillRect(cx(fd) - 75 + i * 15, fy, 15, 8); } }
+    for (const r of s.rivals) { const ry = 250 - (r.d - s.d) * .9; if (ry > -40 && ry < 340) arcCar(g, cx(r.d + 60) + r.off, ry, ['#ffd23f', '#3dff6b', '#b07cff', '#ff7a1a', '#ff3df0', '#ff3d3d'][s.rivals.indexOf(r)]); }
+    if (s.bt > 0) { neon(g, '#ff7a1a', 20); arcEmo(g, '🔥', s.x, 280, 22); noNeon(g); }
+    arcCar(g, s.x, 250, '#4ff6ff');
+    g.fillStyle = '#fff'; g.font = 'bold 14px monospace'; g.fillText(Math.round(s.sp * .6) + ' km/h' + (s.off ? '  ⚠ Neben der Strecke!' : ''), 6, 20); g.fillText('⏱ ' + Math.ceil(s.left) + 's  🏎 ' + s.pass + ' überholt  🔥×' + s.boost, 6, 292);
+  },
+  space: (g, s) => {
+    g.fillStyle = '#05030f'; g.fillRect(0, 0, 480, 300); g.fillStyle = '#fff'; for (let i = 0; i < 40; i++) { const y = (i * 53 + s.t * 30 * (1 + i % 3)) % 300; g.fillRect((i * 97) % 480, y, 2, 2); }
+    for (const e of s.en) arcEmo(g, e.e, e.x, e.y, 26);
+    neon(g, '#3dff6b'); g.fillStyle = '#3dff6b'; for (const sh of s.shots) g.fillRect(sh.x - 2, sh.y - 8, 4, 12); noNeon(g);
+    neon(g, '#ff3d3d'); g.fillStyle = '#ff7a1a'; for (const b of s.bombs) { g.beginPath(); g.arc(b.x, b.y, 5, 0, TAU); g.fill(); } noNeon(g);
+    for (const f of s.fx) arcEmo(g, '💥', f.x, f.y, 30 * (1 - f.t));
+    if (s.inv <= 0 || (s.t * 10 | 0) % 2) { neon(g, '#4ff6ff', 16); arcEmo(g, '🚀', s.x, 266, 30); noNeon(g); }
+    g.font = '16px serif'; g.fillText('❤️'.repeat(Math.max(0, s.lives)), 6, 22); g.fillStyle = '#fff'; g.font = 'bold 13px monospace'; g.fillText('Welle ' + s.wave, 400, 20);
+  },
+  brick: (g, s) => {
+    g.fillStyle = '#0d0818'; g.fillRect(0, 0, 480, 300);
+    for (const b of s.bricks) if (b.hp > 0) { neon(g, b.c, 10); g.fillStyle = b.c; g.fillRect(b.x, b.y, 48, 16); noNeon(g); g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(b.x + 4, b.y + 4, 40, 2); g.fillRect(b.x + 4, b.y + 10, 40, 2); if (b.hp > 1) { g.strokeStyle = '#fff'; g.strokeRect(b.x + 1, b.y + 1, 46, 14); } }
+    neon(g, '#4ff6ff', 14); g.fillStyle = '#4ff6ff'; g.fillRect(s.px - 40, 268, 80, 8); g.fillStyle = '#fff'; g.beginPath(); g.arc(s.bx, s.by, 6, 0, TAU); g.fill(); noNeon(g);
+    g.font = '15px serif'; g.fillText('❤️'.repeat(Math.max(0, s.lives)), 6, 296); g.fillStyle = '#fff'; g.font = 'bold 13px monospace'; g.fillText('Level ' + s.lvl, 400, 294);
+    if (s.held) { g.textAlign = 'center'; g.font = 'bold 15px sans-serif'; g.fillText('Leertaste / Tippen = Ball los!', 240, 200); g.textAlign = 'left'; }
+  },
+  jump: (g, s) => {
+    const sky = g.createLinearGradient(0, 0, 0, 300), k = clamp(s.max / 3000, 0, 1); sky.addColorStop(0, k > .5 ? '#140a3a' : '#3a7adf'); sky.addColorStop(1, k > .5 ? '#5a2a8a' : '#bfe4ff'); g.fillStyle = sky; g.fillRect(0, 0, 480, 300);
+    for (const p of s.pl) { const y = p.y - s.cam; g.fillStyle = p.boost ? '#ffe14a' : p.mv ? '#d0e8ff' : '#fff'; g.beginPath(); g.ellipse(p.x, y + 4, p.w / 2, 8, 0, 0, TAU); g.fill(); g.beginPath(); g.ellipse(p.x - p.w / 5, y, p.w / 4, 7, 0, 0, TAU); g.ellipse(p.x + p.w / 6, y - 2, p.w / 4, 8, 0, 0, TAU); g.fill(); if (p.boost) arcEmo(g, '⭐', p.x, y - 12, 14); }
+    arcEmo(g, s.vy < 0 ? '🐸' : '🐸', s.x, s.y - s.cam - 14, 30); g.fillStyle = '#fff'; g.font = 'bold 14px monospace'; g.fillText('Höhe ' + Math.floor(s.max / 10) + ' m', 6, 20);
+  },
+  fish: (g, s) => {
+    g.fillStyle = '#9ad0ff'; g.fillRect(0, 0, 480, 80); g.fillStyle = '#2a6aa8'; g.fillRect(0, 80, 480, 220); g.fillStyle = 'rgba(255,255,255,.15)'; for (let i = 0; i < 12; i++) g.fillRect((i * 47 + s.t * 20) % 500 - 20, 90 + (i * 37) % 200, 30, 2);
+    g.fillStyle = '#5a3a22'; g.fillRect(200, 60, 80, 20); arcEmo(g, '🧒', 240, 44, 30);
+    for (const f of s.fish) { g.save(); g.translate(f.x, f.y); if (f.v < 0) g.scale(-1, 1); arcEmo(g, f.k === 'boot' ? '🥾' : '🐟', 0, 0, f.k === 'gold' ? 30 : 26); g.restore(); if (f.k === 'gold') { neon(g, '#ffd23f', 18); arcEmo(g, '✨', f.x, f.y - 14, 12); noNeon(g); } }
+    g.strokeStyle = '#eee'; g.lineWidth = 1; g.beginPath(); g.moveTo(240, 50); g.lineTo(240, s.hook.y); g.stroke(); arcEmo(g, s.hook.got ? (s.hook.got === 'boot' ? '🥾' : '🐟') : '🪝', 240, s.hook.y + 6, 18);
+    for (const f of s.fx) { g.fillStyle = '#fff'; g.font = 'bold 22px sans-serif'; g.fillText(f.txt, 270, 50 - (.8 - f.t) * 30); }
+    g.fillStyle = '#fff'; g.font = 'bold 14px monospace'; g.fillText('⏱ ' + Math.ceil(s.left) + ' s', 6, 20);
+  },
+});
+ARC_GAMES.push(...ARC_GAMES2);
 
 /* ---------- Reisen: U-Bahn (Ziel wählen, man fährt nicht selbst) und Linienflüge, auch zu den Inseln – mit Rückreise ---------- */
 const metroSt = [];
