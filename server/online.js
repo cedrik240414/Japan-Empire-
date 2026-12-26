@@ -14,6 +14,10 @@ function cleanTitle(t) {
   if (t.length < 2 || t.length > 40) return null; const lo = t.toLowerCase();
   if (BAD.some(b => lo.replace(/[^a-zäöüß]/g, '').includes(b)) || CONTACT.test(t)) return false; return t;
 }
+// Arena-Brawl: nur Zahlen und feste Befehle weiterleiten
+const AB_K = ['s', 'f', 'k', 'g', 'end', 'z'], AB_MODES = { ffa: 6, crys: 6, team: 6 };
+function cleanNum(v, d) { if (typeof v === 'number' && isFinite(v)) return Math.round(v * 100) / 100; if (Array.isArray(v) && d < 3 && v.length <= 60) return v.map(x => cleanNum(x, d + 1)); return 0; }
+function cleanAb(d) { if (!d || typeof d !== 'object' || !AB_K.includes(d.k)) return null; const o = { k: d.k }; let n = 0; for (const key in d) { if (key === 'k' || ++n > 14 || !/^[a-z]{1,4}$/.test(key)) continue; o[key] = cleanNum(d[key], 0); } return o; }
 async function sha(t) { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join(''); }
 const json = (o, st = 200) => new Response(JSON.stringify(o), { status: st, headers: { 'content-type': 'application/json', 'cache-control': 'no-store', 'access-control-allow-origin': '*' } });
 function cleanCfg(c) {
@@ -31,6 +35,30 @@ function cleanCfg(c) {
 }
 export class Room {
   constructor(ctx, env) { this.ctx = ctx; this.socks = new Map(); this.nextId = 1; this.posted = new Map(); this.banned = new Map(); this.fails = new Map(); this.saved = new Map(); }
+  abQueue(me, mode, hero) {
+    this.abLeave(me); const Q = this.abq || (this.abq = { ffa: [], crys: [], team: [] }), q = Q[mode];
+    q.push({ me, hero }); const need = AB_MODES[mode];
+    const info = () => { for (const e of q) try { e.me.ws.send(JSON.stringify({ t: 'abq', n: q.length, need })); } catch (er) { } };
+    if (q.length >= need) { this.abStart(mode, q.splice(0, need)); return; }
+    info();
+    if (!this.abTimer) this.abTimer = {};
+    if (!this.abTimer[mode]) this.abTimer[mode] = setTimeout(() => { this.abTimer[mode] = null; if (q.length) this.abStart(mode, q.splice(0, need)); }, 9000);
+  }
+  abStart(mode, list) {
+    const mid = (this.abN = (this.abN || 0) + 1), need = AB_MODES[mode], players = [];
+    list.forEach((e, i) => players.push({ id: e.me.id, name: e.me.name, hero: e.hero, team: mode === 'ffa' ? i : i % 2, bot: 0 }));
+    for (let i = players.length, b = 1; i < need; i++, b++) players.push({ id: -b, name: 'Bot ' + b, hero: Math.floor(Math.random() * 30), team: mode === 'ffa' ? i : i % 2, bot: 1 });
+    const ids = list.map(e => e.me.id), m = { mid, ids, host: ids[0] };
+    const msgS = JSON.stringify({ t: 'abstart', mid, mode, seed: Math.floor(Math.random() * 1e6), host: m.host, players });
+    for (const e of list) { e.me.ab = m; try { e.me.ws.send(msgS); } catch (er) { } }
+  }
+  abLeave(me) {
+    if (this.abq) for (const k in this.abq) { const q = this.abq[k]; for (let i = q.length - 1; i >= 0; i--) if (q[i].me === me) q.splice(i, 1); }
+    const m = me.ab; if (!m) return; me.ab = null; m.ids = m.ids.filter(x => x !== me.id);
+    if (m.host === me.id) m.host = m.ids[0];
+    const out = JSON.stringify({ t: 'abgone', id: me.id, host: m.host });
+    for (const pid of m.ids) { const p = this.socks.get(pid); if (p) try { p.ws.send(out); } catch (e) { } }
+  }
   bc(m, except) { const d = JSON.stringify(m); for (const p of this.socks.values()) if (p.id !== except) { try { p.ws.send(d); } catch (e) { } } }
   async fetch(req) {
     const url = new URL(req.url);
@@ -71,6 +99,13 @@ export class Room {
           const d = { k: m.d.k }; for (const key of ['x', 'y', 'vx', 'vy', 'hold', 'side', 'slot', 'a', 'b', 'srv', 'win']) { const v = m.d[key]; if (typeof v === 'number' && isFinite(v)) d[key] = Math.round(v * 1000) / 1000; }
           try { tg.ws.send(JSON.stringify({ t: 'bm', from: id, name, d })); } catch (e) { }
         }
+        else if (m.t === 'abq' && AB_MODES[m.mode] && Number.isInteger(m.hero) && m.hero >= 0 && m.hero < 40) this.abQueue(me, m.mode, m.hero);
+        else if (m.t === 'abx') this.abLeave(me);
+        else if (m.t === 'abm' && me.ab) {
+          const now = Date.now(); if (now - (me.abT || 0) < 1000) { if ((me.abN = (me.abN || 0) + 1) > 45) return; } else { me.abT = now; me.abN = 0; }
+          const d = cleanAb(m.d); if (!d) return; const out = JSON.stringify({ t: 'abm', from: id, d });
+          for (const pid of me.ab.ids) if (pid !== id) { const p = this.socks.get(pid); if (p) try { p.ws.send(out); } catch (e) { } }
+        }
         else if (m.t === 'adm' && me.admin && ADM_ACTS.includes(m.a)) {
           // Admin-Befehl an einen Spieler oder an alle
           const targets = m.to === 'all' ? [...this.socks.values()].filter(p => p.id !== id) : [this.socks.get(m.to)].filter(Boolean);
@@ -81,7 +116,7 @@ export class Room {
           }
         }
       });
-      const bye = () => { if (me.act) { const a = me.act; me.act = 0; this.ctx.storage.get('play:' + lname).then(v => this.ctx.storage.put('play:' + lname, (v || 0) + a)).catch(() => { }); } if (this.socks.get(id) === me) { this.socks.delete(id); this.bc({ t: 'leave', id }); } };
+      const bye = () => { this.abLeave(me); if (me.act) { const a = me.act; me.act = 0; this.ctx.storage.get('play:' + lname).then(v => this.ctx.storage.put('play:' + lname, (v || 0) + a)).catch(() => { }); } if (this.socks.get(id) === me) { this.socks.delete(id); this.bc({ t: 'leave', id }); } };
       s.addEventListener('close', bye); s.addEventListener('error', bye);
       return new Response(null, { status: 101, webSocket: c });
     }
@@ -138,6 +173,13 @@ export class Room {
       if (op === 'mine') return json({ ok: true, list: idx.filter(r => r.from === lname).map(r => ({ id: r.id, place: r.place, text: r.text, t: r.t, st: r.st })) });
       if (!admin) return json({ ok: false, err: 'nur Admins' }, 403);
       if (op === 'list') return json({ ok: true, list: idx.slice().reverse() });
+      if (op === 'players') {
+        const play = await this.ctx.storage.list({ prefix: 'play:' }), accs = await this.ctx.storage.list({ prefix: 'accT:' }), live = new Map();
+        for (const p of this.socks.values()) live.set(p.name.toLowerCase(), p);
+        const names = new Set([...[...play.keys()].map(k => k.slice(5)), ...[...accs.keys()].map(k => k.slice(5)), ...live.keys()]), list = [];
+        for (const n of names) { const L = live.get(n); list.push({ n: L ? L.name : n, min: (play.get('play:' + n) || 0) + (L && L.act || 0), t: accs.get('accT:' + n) || 0, on: !!L }); }
+        list.sort((a, b) => b.min - a.min); return json({ ok: true, list: list.slice(0, 500) });
+      }
       if (op === 'img') { const im = await this.ctx.storage.get('himg:' + d.id); return json({ ok: !!im, img: im || null }); }
       if (op === 'set') {
         const r = idx.find(x => x.id === d.id); if (!r) return json({ ok: false, err: 'weg' }, 404);

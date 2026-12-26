@@ -79,3 +79,6 @@ Three.js (MIT-Lizenz) liegt in `vendor/`.
 - 📚 Anime-Läden in 7 Städten: 8 eigene Manga-Pakete (Sturmwolf, Fluch-Akademie, Schatten-Shinobi, Mondklinge, Mecha-Sturm Zero, Geisterjäger 7, Sternen-Idol, Drachenfaust) mit je Skin, Auto, Flugzeug und Boot im Stil der Reihe
 - 🚘 Fahrzeugmenü: ⭐ Favoriten ganz oben, gekaufte Fahrzeuge für die Hälfte verkaufen
 - 🕹 Arcade-Hallen in 6 Städten mit 14 Arcade-Spielen (u. a. Ninja-Lauf, Highway-Flucht, Neon-Grand-Prix, Yōkai-Invasion, Laternen-Brecher, Wolken-Hüpfer, Koi-Angeln) – ¥20 pro Spiel, Yen-Gewinn und Rekorde
+- ⚔️ **Arena-Brawl** (Hauptmodus der Arcade-Halle): 3D-Arena, 30 eigene Brawler mit eigenem Angriff und Super, für immer kaufbar; Modi Team-Duell, Kristall-Rausch, Letzter Ninja; online mit anderen Spielern (Bots füllen auf), Trophäen
+- ⏱ **Spielzeit für Admins**: Handy-App listet die aktive Online-Spielzeit aller Spieler
+- 🛫 **Begehbares Flughafen-Terminal**: Check-in (Ticket) → Sicherheitskontrolle (einfach durchgehen) → Wartebereich mit Café und Anzeigetafel → Gate 1 → Fluggastbrücke → Flug; Landung am Ziel-Gate
