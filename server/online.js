@@ -15,7 +15,7 @@ function cleanTitle(t) {
   if (BAD.some(b => lo.replace(/[^a-zäöüß]/g, '').includes(b)) || CONTACT.test(t)) return false; return t;
 }
 // Arena-Brawl: nur Zahlen und feste Befehle weiterleiten
-const AB_K = ['s', 'f', 'k', 'g', 'end', 'z'], AB_MODES = { ffa: 6, crys: 6, team: 6 };
+const AB_K = ['s', 'f', 'k', 'g', 'end', 'z', 'bk'], AB_MODES = { ffa: 10, crys: 6, team: 6, ball: 6 }, LOB_CH = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 function cleanNum(v, d) { if (typeof v === 'number' && isFinite(v)) return Math.round(v * 100) / 100; if (Array.isArray(v) && d < 3 && v.length <= 60) return v.map(x => cleanNum(x, d + 1)); return 0; }
 function cleanAb(d) { if (!d || typeof d !== 'object' || !AB_K.includes(d.k)) return null; const o = { k: d.k }; let n = 0; for (const key in d) { if (key === 'k' || ++n > 14 || !/^[a-z]{1,4}$/.test(key)) continue; o[key] = cleanNum(d[key], 0); } return o; }
 async function sha(t) { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join(''); }
@@ -36,7 +36,7 @@ function cleanCfg(c) {
 export class Room {
   constructor(ctx, env) { this.ctx = ctx; this.socks = new Map(); this.nextId = 1; this.posted = new Map(); this.banned = new Map(); this.fails = new Map(); this.saved = new Map(); }
   abQueue(me, mode, hero) {
-    this.abLeave(me); const Q = this.abq || (this.abq = { ffa: [], crys: [], team: [] }), q = Q[mode];
+    this.abLeave(me); const Q = this.abq || (this.abq = {}), q = Q[mode] || (Q[mode] = []);
     q.push({ me, hero }); const need = AB_MODES[mode];
     const info = () => { for (const e of q) try { e.me.ws.send(JSON.stringify({ t: 'abq', n: q.length, need })); } catch (er) { } };
     if (q.length >= need) { this.abStart(mode, q.splice(0, need)); return; }
@@ -52,7 +52,27 @@ export class Room {
     const msgS = JSON.stringify({ t: 'abstart', mid, mode, seed: Math.floor(Math.random() * 1e6), host: m.host, players });
     for (const e of list) { e.me.ab = m; try { e.me.ws.send(msgS); } catch (er) { } }
   }
+  // Eigene Lobby mit Code: der Ersteller wählt den Modus und startet
+  lobSend(l) {
+    const players = l.mem.map(e => ({ name: e.me.name, hero: e.hero }));
+    for (const e of l.mem) try { e.me.ws.send(JSON.stringify({ t: 'ablob', code: l.code, mode: l.mode, host: e.me.id === l.host ? 1 : 0, players })); } catch (er) { }
+  }
+  lobMake(me, mode, hero) {
+    this.abLeave(me); const L = this.lobs || (this.lobs = new Map()); let code;
+    do { code = Array.from({ length: 5 }, () => LOB_CH[Math.floor(Math.random() * LOB_CH.length)]).join(''); } while (L.has(code));
+    const l = { code, mode, host: me.id, mem: [{ me, hero }] }; L.set(code, l); me.lob = l; this.lobSend(l);
+  }
+  lobJoin(me, code, hero) {
+    const l = this.lobs && this.lobs.get(code), err = t => { try { me.ws.send(JSON.stringify({ t: 'ablob', err: t })); } catch (e) { } };
+    if (!l) return err('Keine Lobby mit diesem Code gefunden.');
+    if (l.mem.some(e => e.me === me)) return this.lobSend(l);
+    if (l.mem.length >= AB_MODES[l.mode]) return err('Diese Lobby ist schon voll.');
+    this.abLeave(me); l.mem.push({ me, hero }); me.lob = l; this.lobSend(l);
+  }
+  lobSet(me, d) { const l = me.lob; if (!l) return; if (d.mode && l.host === me.id) l.mode = d.mode; if (d.hero != null) { const e = l.mem.find(x => x.me === me); if (e) e.hero = d.hero; } this.lobSend(l); }
+  lobGo(me) { const l = me.lob; if (!l || l.host !== me.id) return; this.lobs.delete(l.code); for (const e of l.mem) e.me.lob = null; this.abStart(l.mode, l.mem); }
   abLeave(me) {
+    const l = me.lob; if (l) { me.lob = null; l.mem = l.mem.filter(e => e.me !== me); if (!l.mem.length) this.lobs.delete(l.code); else { if (l.host === me.id) l.host = l.mem[0].me.id; this.lobSend(l); } }
     if (this.abq) for (const k in this.abq) { const q = this.abq[k]; for (let i = q.length - 1; i >= 0; i--) if (q[i].me === me) q.splice(i, 1); }
     const m = me.ab; if (!m) return; me.ab = null; m.ids = m.ids.filter(x => x !== me.id);
     if (m.host === me.id) m.host = m.ids[0];
@@ -100,6 +120,10 @@ export class Room {
           try { tg.ws.send(JSON.stringify({ t: 'bm', from: id, name, d })); } catch (e) { }
         }
         else if (m.t === 'abq' && AB_MODES[m.mode] && Number.isInteger(m.hero) && m.hero >= 0 && m.hero < 40) this.abQueue(me, m.mode, m.hero);
+        else if (m.t === 'lobmk' && AB_MODES[m.mode] && Number.isInteger(m.hero) && m.hero >= 0 && m.hero < 40) this.lobMake(me, m.mode, m.hero);
+        else if (m.t === 'lobjn' && typeof m.code === 'string' && /^[A-Z0-9]{5}$/.test(m.code) && Number.isInteger(m.hero) && m.hero >= 0 && m.hero < 40) this.lobJoin(me, m.code, m.hero);
+        else if (m.t === 'lobset') this.lobSet(me, { mode: AB_MODES[m.mode] ? m.mode : null, hero: Number.isInteger(m.hero) && m.hero >= 0 && m.hero < 40 ? m.hero : null });
+        else if (m.t === 'lobgo') this.lobGo(me);
         else if (m.t === 'abx') this.abLeave(me);
         else if (m.t === 'abm' && me.ab) {
           const now = Date.now(); if (now - (me.abT || 0) < 1000) { if ((me.abN = (me.abN || 0) + 1) > 45) return; } else { me.abT = now; me.abN = 0; }

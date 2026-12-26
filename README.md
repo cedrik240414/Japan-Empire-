@@ -84,3 +84,4 @@ Three.js (MIT-Lizenz) liegt in `vendor/`.
 - 🛫 **Begehbares Flughafen-Terminal**: Check-in (Ticket) → Sicherheitskontrolle (einfach durchgehen) → Wartebereich mit Café und Anzeigetafel → Gate 1 → Fluggastbrücke → Flug; Landung am Ziel-Gate
 - 📲 **Als Handy-App installierbar** (Home-Bildschirm, Vollbild, eigenes Symbol); Arena-Brawl auf dem Handy im Vollbild-Querformat mit festen Joysticks
 - 🎨 Arena-Brawl im Comic-Stil: knubbelige Brawler mit großem Kopf, Toon-Schattierung und schwarzen Umrissen, sonnige Gras-Arena mit Holzkisten
+- ⚽ Arena-Brawl: Tor-Ball-Modus, Ziel-Visier, riesige Karte bei Letzter Ninja (10 Spieler), eigene Lobby mit 5-stelligem Code, Ansicht von oben, Bot-Übernahme wenn der Bot-Steuerer hängt

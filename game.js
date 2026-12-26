@@ -5410,8 +5410,8 @@ const BRAWLERS = [
   { n: 'Kaiju', e: '🦖', role: 'Mini-Monster', r: 'l', hp: 6000, sp: 180, rl: .9, sc: .05, a: { t: 'shot', n: 6, sp: .35, v: 500, range: 230, dmg: 230, r: 12, pierce: 1, fire: 1 }, s: { t: 'charge', dist: 380, dmg: 1800, r: 52 }, ad: 'Atom-Atem', sd: 'Monster-Ansturm', c: BRC(0, 'hoodie', 'spiky', '#2f8a4a', '#2f8a4a', '#1d3a2a', '#9ad0a8', ['hood'], { scale: 1.1, skin: '#7ac08a' }) },
   { n: 'Ume', e: '🍡', role: 'Dango-Koch', r: 'r', hp: 4000, sp: 182, rl: 1.1, a: { t: 'lob', n: 2, range: 430, dmg: 600, r: 60, T: .65 }, s: { t: 'zone', range: 0, r: 170, T: 4, hps: 650 }, ad: 'Zwei Dango-Bomben', sd: 'Picknick heilt dein Team', c: BRC(0, 'jacket', 'swept', '#3a2416', '#f2f2f2', '#2a2a33', '#ff9ad0', ['headband']) },
 ];
-const AB_MODES = { team: { n: 'Team-Duell', e: '⚔️', d: '3 gegen 3. Das Team mit zuerst 10 K.o.s gewinnt.' }, crys: { n: 'Kristall-Rausch', e: '💎', d: '3 gegen 3. Sammelt zuerst zusammen 10 Kristalle aus der Mitte!' }, ffa: { n: 'Letzter Ninja', e: '🥷', d: 'Jeder gegen jeden. Das Gift kommt näher – wer zuletzt steht, gewinnt!' } };
-const AW = 1500, AH = 1000, PR = 20, SC3 = 1 / 20;
+const AB_MODES = { ball: { n: 'Tor-Ball', e: '⚽', d: '3 gegen 3. Lauf über den Ball, dann schießt du ihn mit Angriff (Super = Kracher). 2 Tore gewinnen!' }, team: { n: 'Team-Duell', e: '⚔️', d: '3 gegen 3. Das Team mit zuerst 10 K.o.s gewinnt.' }, crys: { n: 'Kristall-Rausch', e: '💎', d: '3 gegen 3. Sammelt zuerst zusammen 10 Kristalle aus der Mitte!' }, ffa: { n: 'Letzter Ninja', e: '🥷', d: 'Jeder gegen jeden. Das Gift kommt näher – wer zuletzt steht, gewinnt!' } };
+let AW = 1500, AH = 1000; const PR = 20, SC3 = 1 / 20;
 const BR = { on: false };
 const brS = () => S.brawl || (S.brawl = { own: [0, 1], sel: 0, tro: 0, wins: 0, mode: 'team' });
 function brOwn(i) { return brS().own.includes(i) || isAdmin(); }
@@ -5422,12 +5422,14 @@ function brawlLobby(note = '') {
   $('arcade').querySelector('.arcin').classList.add('wide');
   $('arcade').querySelector('.arcin').innerHTML = `<div class="arch"><b>⚔️ Arena-Brawl</b><span>🏆 ${B.tro} · ¥ ${S.yen.toLocaleString('de-DE')}</span><button class="opt" id="brback">‹ Arcade</button></div>${note ? `<p class="pnote">${note}</p>` : ''}
     <div class="brtop"><div class="brsel" style="--rc:${R[1]}"><img id="brbig" src="${brThumb(B.sel)}" alt=""><div><small style="color:${R[1]}">${R[0]}</small><b>${b.e} ${b.n}</b><i>${b.role}</i><p>❤️ ${b.hp} · 👟 ${b.sp}</p><p>🔫 <b>Angriff:</b> ${b.ad}</p><p>🌟 <b>Super:</b> ${b.sd}</p></div></div>
-    <div class="brmodes">${Object.entries(AB_MODES).map(([k, m]) => `<button class="brmode ${B.mode === k ? 'on' : ''}" data-brm="${k}"><b>${m.e} ${m.n}</b><small>${m.d}</small></button>`).join('')}<button class="brplay" id="brplay">▶ SPIELEN</button><small class="pnote">Online gegen echte Spieler (wenn welche suchen) – sonst kämpfen Bots mit.</small></div></div>
+    <div class="brmodes">${Object.entries(AB_MODES).map(([k, m]) => `<button class="brmode ${B.mode === k ? 'on' : ''}" data-brm="${k}"><b>${m.e} ${m.n}</b><small>${m.d}</small></button>`).join('')}<button class="brplay" id="brplay">▶ SPIELEN</button><div class="brlobb"><button class="opt" id="brmk">👥 Lobby erstellen</button><button class="opt" id="brjn">🔑 Code eingeben</button></div><small class="pnote">Online gegen echte Spieler (wenn welche suchen) – sonst kämpfen Bots mit.</small></div></div>
     <div class="sub2">Brawler (${BRAWLERS.filter((x, i) => brOwn(i)).length}/${BRAWLERS.length})</div><div class="brgrid">${BRAWLERS.map((x, i) => { const own = brOwn(i), rr = RAR[x.r]; return `<button class="brcard ${i === B.sel ? 'on' : ''} ${own ? '' : 'lock'}" data-brc="${i}" style="--rc:${rr[1]}"><img data-brt="${i}" alt=""><b>${x.e} ${x.n}</b><small>${own ? x.role : '¥' + rr[2].toLocaleString('de-DE')}</small></button>`; }).join('')}</div>`;
   $('brback').onclick = () => { $('arcade').querySelector('.arcin').classList.remove('wide'); arcMenu(); };
   $('arcade').querySelectorAll('[data-brm]').forEach(x => x.onclick = () => { B.mode = x.dataset.brm; save(); brawlLobby(); });
   $('arcade').querySelectorAll('[data-brc]').forEach(x => x.onclick = () => brPick(+x.dataset.brc));
   $('brplay').onclick = () => brQueue();
+  $('brmk').onclick = () => { if (!brOnline()) return; BR.queue = true; BR.lob = { wait: 1 }; netSend({ t: 'lobmk', mode: B.mode, hero: B.sel }); brLobView(); };
+  $('brjn').onclick = () => { if (!brOnline()) return; brJoinView(); };
   const imgs = [...$('arcade').querySelectorAll('[data-brt]')]; let k = 0;
   const step = () => { if (!$('arcade').contains(imgs[0]) && imgs.length) return; for (let j = 0; j < 3 && k < imgs.length; j++, k++) imgs[k].src = brThumb(+imgs[k].dataset.brt); if (k < imgs.length) setTimeout(step, 30); };
   step();
@@ -5466,30 +5468,58 @@ function brQueue() {
     $('brcancel').onclick = () => { netSend({ t: 'abx' }); BR.queue = false; brawlLobby(); };
   } else brStart(null);
 }
+function brOnline() { if (NET.ws && NET.ws.readyState === 1 && G.user) return true; brawlLobby('🌐 Für eigene Lobbys musst du online sein (im Startmenü mit Online-Modus anmelden).'); return false; }
+function brJoinView(err = '') {
+  $('arcade').querySelector('.arcin').innerHTML = `<div class="arch"><b>🔑 Lobby beitreten</b><button class="opt" id="brback">‹ Zurück</button></div><div class="brwait"><p>Gib den 5-stelligen Code von deinem Freund ein:</p><input id="brcode" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABC23"><button class="brplay" id="brgoin">Beitreten</button>${err ? `<p class="pnote" style="color:#ff8a7a">${esc(err)}</p>` : ''}</div>`;
+  const inp = $('brcode'); inp.oninput = () => { inp.value = inp.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5); }; setTimeout(() => inp.focus(), 50);
+  $('brback').onclick = () => brawlLobby();
+  $('brgoin').onclick = () => { if (inp.value.length !== 5) return; BR.queue = true; BR.lob = { wait: 1 }; netSend({ t: 'lobjn', code: inp.value, hero: brS().sel }); brLobView(); };
+  inp.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') $('brgoin').click(); };
+}
+function brLobInfo(m) {
+  if (!BR.lob) return;
+  if (m.err) { BR.lob = null; BR.queue = false; brJoinView(m.err); return; }
+  BR.lob = m; brLobView();
+}
+function brLobView() {
+  const L = BR.lob; if (!L || !$('arcade') || G.ui !== 'arcade') return;
+  const leave = () => { netSend({ t: 'abx' }); BR.lob = null; BR.queue = false; brawlLobby(); };
+  if (L.wait) { $('arcade').querySelector('.arcin').innerHTML = `<div class="brwait"><div class="brspin">⚔️</div><b>Verbinde …</b><button class="opt" id="brlx">Abbrechen</button></div>`; $('brlx').onclick = leave; return; }
+  const M = AB_MODES[L.mode], max = L.mode === 'ffa' ? 10 : 6;
+  $('arcade').querySelector('.arcin').innerHTML = `<div class="arch"><b>👥 Eigene Lobby</b><button class="opt" id="brlx">Verlassen</button></div>
+    <div class="brcodebox"><small>Lobby-Code – sag ihn deinen Freunden:</small><b>${esc(L.code)}</b></div>
+    <div class="brmodes">${L.host ? Object.entries(AB_MODES).map(([k, x]) => `<button class="brmode ${L.mode === k ? 'on' : ''}" data-lm="${k}"><b>${x.e} ${x.n}</b><small>${x.d}</small></button>`).join('') : `<div class="brmode on"><b>${M.e} ${M.n}</b><small>${M.d}</small></div>`}</div>
+    <div class="sub2">Spieler (${L.players.length}/${max}) – freie Plätze bekommen Bots</div><div class="brlobp">${L.players.map((p, i) => { const b = BRAWLERS[p.hero] || BRAWLERS[0]; return `<div><img src="${brThumb(BRAWLERS.indexOf(b))}" alt=""><b>${i === 0 ? '👑 ' : ''}${esc(p.name)}</b><small>${b.e} ${b.n}</small></div>`; }).join('')}</div>
+    ${L.host ? '<button class="brplay" id="brlgo">▶ MATCH STARTEN</button>' : '<p class="pnote">Warte, bis der Ersteller (👑) das Match startet …</p>'}`;
+  $('brlx').onclick = leave;
+  $('arcade').querySelectorAll('[data-lm]').forEach(x => x.onclick = () => netSend({ t: 'lobset', mode: x.dataset.lm }));
+  if ($('brlgo')) $('brlgo').onclick = () => netSend({ t: 'lobgo' });
+}
 function brQueueInfo(m) { const q = $('brqn'); if (q) q.textContent = m.n + ' / ' + m.need; }
 /* --- Karte --- */
 function brMap(seed) {
   const r = mulberry(seed), W = [], B = [], quad = [];
-  const ok = (x, y, w, h) => x > 60 && y > 50 && x + w < 700 && y + h < 470 && !(x < 260 && y + h > 330) && Math.hypot(Math.max(x, Math.min(750, x + w)) - 750, Math.max(y, Math.min(500, y + h)) - 500) > 150 && !quad.some(q => x < q.x + q.w + 60 && x + w + 60 > q.x && y < q.y + q.h + 60 && y + h + 60 > q.y);
+  const QW = AW / 2, QH = AH / 2, area = AW * AH / 1.5e6;
+  const ok = (x, y, w, h) => x > 60 && y > 50 && x + w < QW - 50 && y + h < QH - 30 && !(x < AW * .17 && y + h > QH - 170) && Math.hypot(Math.max(x, Math.min(QW, x + w)) - QW, Math.max(y, Math.min(QH, y + h)) - QH) > 150 && !quad.some(q => x < q.x + q.w + 60 && x + w + 60 > q.x && y < q.y + q.h + 60 && y + h + 60 > q.y);
   const shapes = [[40, 170], [170, 40], [90, 90], [130, 40], [40, 130], [60, 60]];
-  for (let i = 0, tries = 0; i < 7 && tries < 200; tries++) { const [w, h] = shapes[Math.floor(r() * shapes.length)], x = 60 + r() * 640, y = 50 + r() * 420; if (ok(x, y, w, h)) { quad.push({ x, y, w, h }); i++; } }
+  for (let i = 0, tries = 0; i < Math.round(7 * area) && tries < 200 * area; tries++) { const [w, h] = shapes[Math.floor(r() * shapes.length)], x = 60 + r() * (QW - 110), y = 50 + r() * (QH - 80); if (ok(x, y, w, h)) { quad.push({ x, y, w, h }); i++; } }
   for (const q of quad) for (const [mx, my] of [[0, 0], [1, 0], [0, 1], [1, 1]]) W.push({ x: mx ? AW - q.x - q.w : q.x, y: my ? AH - q.y - q.h : q.y, w: q.w, h: q.h });
-  for (let i = 0, tries = 0; i < 5 && tries < 200; tries++) { const x = 80 + r() * 600, y = 70 + r() * 400, rr = 45 + r() * 30; if (W.some(w => x + rr > w.x && x - rr < w.x + w.w && y + rr > w.y && y - rr < w.y + w.h) || (x < 240 && y > 320)) continue; for (const [mx, my] of [[0, 0], [1, 0], [0, 1], [1, 1]]) B.push({ x: mx ? AW - x : x, y: my ? AH - y : y, r: rr }); i++; }
+  for (let i = 0, tries = 0; i < Math.round(5 * area) && tries < 200 * area; tries++) { const x = 80 + r() * (QW - 150), y = 70 + r() * (QH - 100), rr = 45 + r() * 30; if (W.some(w => x + rr > w.x && x - rr < w.x + w.w && y + rr > w.y && y - rr < w.y + w.h) || (x < AW * .16 && y > QH - 180)) continue; for (const [mx, my] of [[0, 0], [1, 0], [0, 1], [1, 1]]) B.push({ x: mx ? AW - x : x, y: my ? AH - y : y, r: rr }); i++; }
   return { W, B };
 }
 const brWallAt = (x, y, m = 0) => x < m || y < m || x > AW - m || y > AH - m || BR.map.W.some(w => x > w.x - m && x < w.x + w.w + m && y > w.y - m && y < w.y + w.h + m);
 const brBush = (x, y) => BR.map.B.some(b => Math.hypot(x - b.x, y - b.y) < b.r);
 function brLOS(x0, y0, x1, y1) { const d = Math.hypot(x1 - x0, y1 - y0), n = Math.ceil(d / 14); for (let i = 1; i < n; i++) { const u = i / n; if (brWallAt(x0 + (x1 - x0) * u, y0 + (y1 - y0) * u)) return false; } return true; }
 function brSpawn(e) {
-  if (BR.mode === 'ffa') { const k = BR.list.indexOf(e), a = k / BR.list.length * TAU; return [750 + Math.cos(a) * 560, 500 + Math.sin(a) * 380]; }
-  const k = BR.list.filter(x => x.team === e.team).indexOf(e); return [e.team ? AW - 110 : 110, 500 + (k - 1) * 120];
+  if (BR.mode === 'ffa') { const k = BR.list.indexOf(e), a = k / BR.list.length * TAU; let x = AW / 2 + Math.cos(a) * AW * .38, y = AH / 2 + Math.sin(a) * AH * .38; for (let i = 0; i < 30 && brWallAt(x, y, PR + 4); i++) { x += (AW / 2 - x) * .06; y += (AH / 2 - y) * .06; } return [x, y]; }
+  const k = BR.list.filter(x => x.team === e.team).indexOf(e), dx = BR.mode === 'ball' ? 230 : 110; return [e.team ? AW - dx : dx, AH / 2 + (k - 1) * 120];
 }
 /* --- Start / Ende --- */
 function brStart(m) {
-  BR.queue = false; const B = brS(), online = !!m;
-  const players = m ? m.players : [{ id: 1, name: G.user ? G.user.name : 'Du', hero: B.sel, team: 0, bot: 0 }].concat([1, 2, 3, 4, 5].map(i => ({ id: -i, name: 'Bot ' + i, hero: Math.floor(Math.random() * BRAWLERS.length), team: B.mode === 'ffa' ? i : i % 2, bot: 1 })));
-  Object.assign(BR, { on: true, online, mid: m ? m.mid : 0, mode: m ? m.mode : B.mode, myId: m ? NET.id : 1, host: m ? m.host === NET.id : true, t: B.mode === 'ffa' ? 150 : 150, sc: [0, 0], ring: 1000, proj: [], areas: [], zones: [], fx: [], cr: [], crN: 0, crT: 2, feed: [], over: false, sendT: 0, gT: 0, place: 0, aim: null, inp: { mx: 0, my: 0, fire: false, sup: false }, deaths: [] });
-  if (m) BR.t = 150;
+  BR.queue = false; BR.lob = null; const B = brS(), online = !!m;
+  const mode = m ? m.mode : B.mode, nP = mode === 'ffa' ? 10 : 6; AW = mode === 'ffa' ? 3000 : 1500; AH = mode === 'ffa' ? 2000 : 1000;
+  const players = m ? m.players : [{ id: 1, name: G.user ? G.user.name : 'Du', hero: B.sel, team: 0, bot: 0 }].concat(Array.from({ length: nP - 1 }, (_, j) => j + 1).map(i => ({ id: -i, name: 'Bot ' + i, hero: Math.floor(Math.random() * BRAWLERS.length), team: mode === 'ffa' ? i : i % 2, bot: 1 })));
+  Object.assign(BR, { clock: 0, gAt: 0, hostId: 0, on: true, online, mid: m ? m.mid : 0, mode, myId: m ? NET.id : 1, host: m ? m.host === NET.id : true, t: mode === 'ffa' ? 180 : 150, sc: [0, 0], ring: AW * .67, ball: { x: AW / 2, y: AH / 2, vx: 0, vy: 0, hold: 0, cd: 0, kid: 0, gl: 0 }, glSeen: 0, proj: [], areas: [], zones: [], fx: [], cr: [], crN: 0, crT: 2, feed: [], over: false, sendT: 0, gT: 0, place: 0, aim: null, inp: { mx: 0, my: 0, fire: false, sup: false }, deaths: [] });
   BR.map = brMap(m ? m.seed : Math.floor(Math.random() * 1e6));
   brScene();
   BR.ents = new Map(); BR.list = [];
@@ -5501,7 +5531,7 @@ function brStart(m) {
 }
 function brEnd(w) {
   if (BR.over) return; BR.over = true; const B = brS(), me = BR.me; let res, yen, tro;
-  if (BR.mode === 'ffa') { const place = BR.place || (w === me.team ? 1 : 2); res = place === 1 ? '🏆 Platz 1 – Sieg!' : 'Platz ' + place; yen = [80, 50, 35, 20, 10, 10][place - 1]; tro = [10, 6, 3, 0, -3, -4][place - 1]; if (place === 1) B.wins++; }
+  if (BR.mode === 'ffa') { const place = BR.place || (w === me.team ? 1 : 2); res = place === 1 ? '🏆 Platz 1 – Sieg!' : 'Platz ' + place; yen = [80, 60, 45, 35, 25, 20, 15, 10, 10, 10][place - 1] || 10; tro = [10, 8, 6, 4, 2, 0, -1, -2, -3, -4][place - 1] || -4; if (place === 1) B.wins++; }
   else if (w === -1) { res = '🤝 Unentschieden'; yen = 30; tro = 0; }
   else if (w === me.team) { res = '🏆 SIEG!'; yen = 60; tro = 8; B.wins++; } else { res = '💀 Niederlage'; yen = 15; tro = -4; }
   B.tro = Math.max(0, B.tro + tro); S.yen += yen; addXp(yen * 2); save(); sfx(tro > 0 ? 'buy' : 'thud');
@@ -5534,6 +5564,9 @@ function brScene() {
     for (let a = 0; a < n; a++) for (let c = 0; c < m2; c++) { const bx = x - ww / 2 + cw * (a + .5), bz = z - hh / 2 + ch * (c + .5), col = (a + c) % 2 ? '#c47a3a' : '#b86e32'; wb.box(col, bx, 1, bz, cw - .08, 2, ch - .08); wb.box('#e2a35e', bx, 2.03, bz, cw - .22, .06, ch - .22); wb.box('#8a4f22', bx, 1, bz, cw + .02, .18, ch + .02); edge.box('#3a2210', bx, 2.07, bz, cw * .7, .02, .12); }
   }
   for (const [x, z, w, h] of [[AW / 2, -10, AW + 40, 20], [AW / 2, AH + 10, AW + 40, 20], [-10, AH / 2, 20, AH], [AW + 10, AH / 2, 20, AH]]) { wb.box('#8f96a3', x * SC3, 1.4, z * SC3, w * SC3, 2.8, h * SC3); wb.box('#b8bec8', x * SC3, 2.85, z * SC3, w * SC3, .12, h * SC3); }
+  if (BR.mode === 'ball') for (const gx of [0, AW]) { const x = gx * SC3, z = AH / 2 * SC3, w = GOAL_W * SC3, s2 = gx ? -1 : 1, col = gx ? '#ff5a4a' : '#3d8bff';
+    for (const zz of [z - w, z + w]) wb.box('#ffffff', x + s2 * .3, 1.3, zz, .35, 2.6, .35); wb.box('#ffffff', x + s2 * .3, 2.6, z, .35, .3, w * 2 + .35); wb.box(col, x + s2 * .05, .03, z, 2.2, .04, w * 2);
+    const net = new T.Mesh(new T.BoxGeometry(1.6, 2.4, w * 2), new T.MeshBasicMaterial({ color: '#ffffff', wireframe: true, transparent: true, opacity: .5 })); net.position.set(x - s2 * .5, 1.2, z); sc.add(net); }
   const wm = wb.mesh(); brToon(wm, false); sc.add(wm); const em = edge.mesh(); brToon(em, false); sc.add(em);
   BR.bushM = new T.MeshToonMaterial({ color: '#3fbf3a', transparent: true, opacity: 1 });
   for (const b of BR.map.B) for (let i = 0; i < 6; i++) { const a = i / 6 * TAU, rr = b.r * .55 * SC3, m = new T.Mesh(GEO.ico || new T.IcosahedronGeometry(1, 0), BR.bushM); m.userData.keep = true; m.position.set(b.x * SC3 + Math.cos(a) * rr, .7, b.y * SC3 + Math.sin(a) * rr); m.scale.set(b.r * .5 * SC3, 1.1, b.r * .5 * SC3); sc.add(m); }
@@ -5555,6 +5588,11 @@ const brMine = e => e.id === BR.myId || (BR.host && e.bot);
 /* --- Kämpfen --- */
 function brTryFire(e, sup, tx, ty) {
   if (!e.alive || e.stunT > 0 || e.air > 0) return false;
+  if (BR.mode === 'ball' && BR.ball.hold === e.id) {
+    if (sup ? e.sup < 1 : e.atkT > 0) return false; if (sup) e.sup = 0; e.atkT = .35;
+    if (BR.host) brKick(e, tx, ty, sup); else { brSend({ k: 'bk', o: e.id, tx, ty, s: sup ? 1 : 0 }); BR.ball.hold = 0; BR.ball.kid = e.id; BR.ball.cd = .5; }
+    return true;
+  }
   if (sup) { if (e.sup < 1) return false; e.sup = 0; } else { if (e.ammo < 1 || e.atkT > 0) return false; e.ammo--; e.atkT = .28; }
   brFire(e, sup, tx, ty); brSend({ k: 'f', o: e.id, s: sup ? 1 : 0, x: e.x, y: e.y, tx, ty }); return true;
 }
@@ -5617,17 +5655,20 @@ function brNet(from, d) {
   if (d.k === 's' && Array.isArray(d.p)) for (const r of d.p) { const e = BR.ents.get(r[0]); if (!e || brMine(e)) continue; e.tx = r[1]; e.ty = r[2]; e.a = r[3]; e.hp = r[4]; if (r[5] && !e.alive) { e.alive = true; e.x = e.tx; e.y = e.ty; } if (!r[5]) e.alive = false; e.air = r[6] ? .1 : 0; e.shieldT = r[7] ? .2 : 0; }
   else if (d.k === 'f') { const e = BR.ents.get(d.o); if (!e || brMine(e)) return; e.x = d.x; e.y = d.y; brFire(e, !!d.s, d.tx, d.ty); }
   else if (d.k === 'k') { const t = BR.ents.get(d.v); if (t && t.alive && !brMine(t)) brKill(t, d.by, false); }
-  else if (d.k === 'g' && !BR.host) { BR.t = d.t; BR.sc = d.sc || BR.sc; BR.ring = d.ri; BR.cr = (d.cr || []).map((c, i) => ({ id: i, x: c[0], y: c[1] })); for (const c of d.ca || []) { const e = BR.ents.get(c[0]); if (e) e.carry = c[1]; } }
+  else if (d.k === 'z') { if (d.h < BR.myId && BR.host) BR.host = false; else if (d.h > BR.myId && BR.host) brSend({ k: 'z', h: BR.myId }); BR.gAt = BR.clock; if (!BR.host && d.h !== BR.myId) BR.hostId = d.h; }
+  else if (d.k === 'g' && !BR.host) { BR.gAt = BR.clock; if (d.b && d.b.length === 6) { const bl = BR.ball; bl.tx = d.b[0]; bl.ty = d.b[1]; bl.vx = d.b[2]; bl.vy = d.b[3]; bl.hold = d.b[4]; if (d.b[5] !== bl.gl) { bl.gl = d.b[5]; bl.x = bl.tx; bl.y = bl.ty; brGoalReset(); } } BR.t = d.t; BR.sc = d.sc || BR.sc; BR.ring = d.ri; BR.cr = (d.cr || []).map((c, i) => ({ id: i, x: c[0], y: c[1] })); for (const c of d.ca || []) { const e = BR.ents.get(c[0]); if (e) e.carry = c[1]; } }
   else if (d.k === 'end' && !BR.host) brEnd(d.w);
+  else if (d.k === 'bk' && BR.host) { const e = BR.ents.get(d.o); if (e && BR.ball.hold === e.id) brKick(e, d.tx, d.ty, !!d.s); }
 }
 /* --- Bots --- */
 function brBot(e, dt) {
   const ai = e.ai; ai.t -= dt; const B = BRAWLERS[e.b], A = B.a, rng = A.range || A.r || 120;
   let tg = null, td = 1e9; for (const t of BR.list) if (t.alive && brEnemy(e, t) && !(brBush(t.x, t.y) && Math.hypot(t.x - e.x, t.y - e.y) > 130)) { const d = Math.hypot(t.x - e.x, t.y - e.y); if (d < td) { td = d; tg = t; } }
-  let gx = 750, gy = 500;
+  let gx = AW / 2, gy = AH / 2;
+  if (BR.mode === 'ball') { const t = brBallBot(e); gx = t[0]; gy = t[1]; if (BR.ball.hold === e.id) { tg = null; } }
   if (BR.mode === 'crys' && BR.cr.length && e.carry < 4) { let bd = 1e9; for (const c of BR.cr) { const d = Math.hypot(c.x - e.x, c.y - e.y); if (d < bd) { bd = d; gx = c.x; gy = c.y; } } if (tg && td < rng * .8) { gx = tg.x; gy = tg.y; } }
   else if (BR.mode === 'crys' && e.carry >= 4) { [gx, gy] = brSpawn(e); }
-  else if (tg) { gx = tg.x; gy = tg.y; }
+  else if (tg && BR.mode !== 'ball') { gx = tg.x; gy = tg.y; }
   if (e.hp < e.max * .3 && tg && td < 300) { gx = e.x - (tg.x - e.x); gy = e.y - (tg.y - e.y); }
   let dx = gx - e.x, dy = gy - e.y; const dd = Math.hypot(dx, dy) || 1;
   if (tg && (gx === tg.x) && td < rng * .55) { dx = -dx; dy = -dy; }
@@ -5673,7 +5714,7 @@ function brFrame(dt) {
       if (e.bot && !BR.over) { brBot(e, dt); if (!e.dash && !e.leap && e.mv) brMove(e, e.mv[0], e.mv[1], dt); }
       if (e.hitT > (B.regen || 3) && e.hp < e.max) e.hp = Math.min(e.max, e.hp + e.max * .13 * dt);
       if (e.poi) { const P2 = e.poi; P2.t -= dt; brHurt(e, P2.dps * dt, P2.by, { quiet: 1 }); if (P2.t <= 0) e.poi = null; }
-      if (BR.mode === 'ffa' && Math.hypot(e.x - 750, (e.y - 500) * 1.5) > BR.ring) brHurt(e, 900 * dt, e.id, { quiet: 1 });
+      if (BR.mode === 'ffa' && Math.hypot(e.x - AW / 2, (e.y - AH / 2) * 1.5) > BR.ring) brHurt(e, 900 * dt, e.id, { quiet: 1 });
     }
   }
   // Geschosse
@@ -5700,21 +5741,82 @@ function brFrame(dt) {
   // Host: Spielregeln
   if (BR.host && !BR.over) {
     BR.t -= dt;
-    if (BR.mode === 'ffa') BR.ring = Math.max(170, 1000 - Math.max(0, 150 - BR.t - 20) * 7.5);
+    if (BR.mode === 'ffa') BR.ring = Math.max(200, AW * .67 - Math.max(0, 180 - BR.t - 25) * (AW * .67 - 200) / 120);
     if (BR.mode === 'crys') {
-      if ((BR.crT -= dt) <= 0 && BR.cr.length < 12) { BR.crT = 5; BR.cr.push({ id: ++BR.crN, x: 750 + (Math.random() - .5) * 50, y: 500 + (Math.random() - .5) * 50 }); }
+      if ((BR.crT -= dt) <= 0 && BR.cr.length < 12) { BR.crT = 5; BR.cr.push({ id: ++BR.crN, x: AW / 2 + (Math.random() - .5) * 50, y: AH / 2 + (Math.random() - .5) * 50 }); }
       for (const c of BR.cr) for (const e of BR.list) if (e.alive && !c.got && Math.hypot(e.x - c.x, e.y - c.y) < 32) { c.got = true; e.carry++; if (e.id === BR.myId) sfx('coin'); }
       BR.cr = BR.cr.filter(c => !c.got); BR.sc = [0, 1].map(tm => BR.list.filter(e => e.team === tm).reduce((s, e) => s + e.carry, 0));
     }
     let w = null;
-    if (BR.mode !== 'ffa' && (BR.sc[0] >= 10 || BR.sc[1] >= 10)) w = BR.sc[0] >= 10 ? 0 : 1;
+    const GOAL = BR.mode === 'ball' ? 2 : 10; if (BR.mode !== 'ffa' && (BR.sc[0] >= GOAL || BR.sc[1] >= GOAL)) w = BR.sc[0] >= GOAL ? 0 : 1;
+    if (BR.mode === 'ball') brBallHost(dt);
     if (BR.mode === 'ffa') { const al = BR.list.filter(e => e.alive); if (al.length <= 1) { w = al[0] ? al[0].team : -1; if (al[0] === me) BR.place = 1; } }
     if (BR.t <= 0 && w === null) { if (BR.mode === 'ffa') { const al = BR.list.filter(e => e.alive).sort((a, b) => b.hp - a.hp); w = al[0] ? al[0].team : -1; if (me.alive) BR.place = al.indexOf(me) + 1; } else w = BR.sc[0] === BR.sc[1] ? -1 : BR.sc[0] > BR.sc[1] ? 0 : 1; }
     if (w !== null) { brSend({ k: 'end', w }); brEnd(w); }
-    if ((BR.gT -= dt) <= 0) { BR.gT = .25; brSend({ k: 'g', t: BR.t, sc: BR.sc, ri: BR.ring, cr: BR.cr.slice(0, 30).map(c => [c.x, c.y]), ca: BR.list.filter(e => e.carry).map(e => [e.id, e.carry]) }); }
-  } else if (!BR.host) BR.t -= dt;
+    if ((BR.gT -= dt) <= 0) { BR.gT = BR.mode === 'ball' ? .08 : .25; const bl = BR.ball; brSend({ k: 'g', t: BR.t, sc: BR.sc, ri: BR.ring, b: [bl.x, bl.y, bl.vx, bl.vy, bl.hold, bl.gl], cr: BR.cr.slice(0, 30).map(c => [c.x, c.y]), ca: BR.list.filter(e => e.carry).map(e => [e.id, e.carry]) }); }
+  } else if (!BR.host) { BR.t -= dt; if (BR.online && !BR.over && BR.clock - (BR.gAt || 0) > 3) { BR.host = true; brSend({ k: 'z', h: BR.myId }); BR.feed.unshift({ txt: '🤖 Du steuerst jetzt die Bots', t: 3 }); } }
   if (BR.online && (BR.sendT -= dt) <= 0) { BR.sendT = 1 / 12; brSend({ k: 's', p: BR.list.filter(brMine).map(e => [e.id, e.x, e.y, e.a, Math.round(e.hp), e.alive ? 1 : 0, e.air > 0 ? 1 : 0, e.shieldT > 0 ? 1 : 0]) }); }
   brRender(dt);
+}
+/* --- Tor-Ball --- */
+const GOAL_W = 110;
+function brKick(e, tx, ty, sup) {
+  const b = BR.ball, a = Math.atan2(ty - e.y, tx - e.x), v = sup ? 1350 : 900; b.hold = 0; b.kid = e.id; b.cd = .45;
+  b.x = e.x + Math.cos(a) * 28; b.y = e.y + Math.sin(a) * 28; b.vx = Math.cos(a) * v; b.vy = Math.sin(a) * v; sfx(sup ? 'boom' : 'thud');
+}
+function brGoalReset() {
+  for (const e of BR.list) if (brMine(e)) { [e.x, e.y] = brSpawn(e); e.tx = e.x; e.ty = e.y; e.dash = e.leap = null; e.air = 0; if (!e.alive) { e.alive = true; e.hp = e.max; } }
+  BR.proj = []; BR.banner = 0; BR.goalT = 2;
+}
+function brBallHost(dt) {
+  const b = BR.ball; b.cd -= dt;
+  if (b.hold) { const h = BR.ents.get(b.hold); if (!h || !h.alive) { b.hold = 0; b.vx = b.vy = 0; } else { b.x = h.x + Math.cos(h.a) * 24; b.y = h.y + Math.sin(h.a) * 24; } }
+  if (!b.hold) {
+    const k = Math.exp(-1.5 * dt); b.vx *= k; b.vy *= k;
+    const nx = b.x + b.vx * dt, ny = b.y + b.vy * dt;
+    if (brWallAt(nx, b.y, 12) && !(nx < 15 || nx > AW - 15)) b.vx = -b.vx * .7; else b.x = nx;
+    if (brWallAt(b.x, ny, 12)) b.vy = -b.vy * .7; else b.y = ny;
+    for (const e of BR.list) if (e.alive && e.air <= 0 && Math.hypot(e.x - b.x, e.y - b.y) < PR + 14 && !(b.cd > 0 && e.id === b.kid)) { b.hold = e.id; b.vx = b.vy = 0; if (e.id === BR.myId) sfx('coin'); break; }
+  }
+  const inG = Math.abs(b.y - AH / 2) < GOAL_W;
+  if (inG && (b.x < 22 || b.x > AW - 22)) {
+    const tm = b.x < 22 ? 1 : 0; BR.sc[tm]++; b.gl++; sfx('buy');
+    BR.feed.unshift({ txt: '⚽ TOR für ' + (tm === BR.me.team ? 'dein Team!' : 'die Gegner!'), t: 4 });
+    b.x = AW / 2; b.y = AH / 2; b.vx = b.vy = 0; b.hold = 0; brGoalReset();
+  }
+  b.x = clamp(b.x, 12, AW - 12); b.y = clamp(b.y, 12, AH - 12);
+}
+function brBallBot(e) {
+  const b = BR.ball, eg = e.team ? 0 : AW, myG = e.team ? AW : 0;
+  if (b.hold === e.id) { const d = Math.abs(eg - e.x); if (d < 520 && Math.random() < .05) brTryFire(e, e.sup >= 1, eg, AH / 2 + (Math.random() - .5) * 120); return [eg, AH / 2]; }
+  const h = b.hold && BR.ents.get(b.hold);
+  if (h && h.team === e.team) return [eg - (e.team ? -1 : 1) * 200, AH / 2 + (BR.list.indexOf(e) % 3 - 1) * 180];
+  if (h) return [h.x, h.y];
+  const near = BR.list.filter(x => x.team === e.team && x.alive).sort((a, c) => Math.hypot(a.x - b.x, a.y - b.y) - Math.hypot(c.x - b.x, c.y - b.y));
+  return near[0] === e || near[1] === e ? [b.x, b.y] : [(myG + b.x) / 2, (AH / 2 + b.y) / 2];
+}
+/* --- Ziel-Visier (wie man es aus Brawl-Spielen kennt) --- */
+function brAimTarget() {
+  const me = BR.me; if (!me || !me.alive || BR.over) return null;
+  if (BR.stR && BR.stR.far) return { t: brStickTarget(), sup: !!BR.stR.sup };
+  if (!BR.touch && BR.aim) return { t: BR.aim, sup: !!BR.keys.ShiftLeft };
+  return null;
+}
+function brAimDraw() {
+  if (!BR.aimG) { const g = new T.Group(); BR.aimM = new T.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: .32, depthWrite: false, side: T.DoubleSide, toneMapped: false }); BR.aimRect = new T.Mesh(new T.PlaneGeometry(1, 1).translate(0, .5, 0), BR.aimM); BR.aimRect.rotation.x = -Math.PI / 2; BR.aimCirc = new T.Mesh(BR.discGeo, BR.aimM); BR.aimCirc.rotation.x = -Math.PI / 2; BR.aimSec = new T.Mesh(new T.CircleGeometry(1, 30, 0, 1), BR.aimM); BR.aimSec.rotation.x = -Math.PI / 2; g.add(BR.aimRect, BR.aimCirc, BR.aimSec); BR.scene.add(g); BR.aimG = g; }
+  const A0 = brAimTarget(), me = BR.me; BR.aimRect.visible = BR.aimCirc.visible = BR.aimSec.visible = false; if (!A0) return;
+  const holding = BR.mode === 'ball' && BR.ball.hold === me.id, B = BRAWLERS[me.b], A = A0.sup ? B.s : B.a, [tx, ty] = A0.t;
+  const a = Math.atan2(ty - me.y, tx - me.x), d0 = Math.hypot(tx - me.x, ty - me.y), y = .12, cx = me.x * SC3, cz = me.y * SC3;
+  BR.aimM.color.set(A0.sup ? '#ffd23f' : '#ffffff'); BR.aimM.opacity = A0.sup ? .42 : .3;
+  const rect = (len, wid) => { BR.aimRect.visible = true; BR.aimRect.position.set(cx, y, cz); BR.aimRect.scale.set(wid * SC3, len * SC3, 1); BR.aimRect.rotation.set(-Math.PI / 2, 0, -a - Math.PI / 2); };
+  const sector = (r, arc) => { BR.aimSec.visible = true; BR.aimSec.position.set(cx, y, cz); BR.aimSec.scale.set(r * SC3, r * SC3, 1); BR.aimSec.geometry.dispose(); BR.aimSec.geometry = new T.CircleGeometry(1, 30, a - arc / 2, arc); BR.aimSec.rotation.set(Math.PI / 2, 0, 0); };
+  const circ = (x, z, r) => { BR.aimCirc.visible = true; BR.aimCirc.position.set(x * SC3, y + .01, z * SC3); BR.aimCirc.scale.setScalar(r * SC3); };
+  if (holding) { rect(A0.sup ? 700 : 480, 30); return; }
+  if (A.t === 'shot') { if (A.n > 1 && A.sp > .25) sector(A.range, A.sp + .08); else rect(A.range, Math.max(26, A.r * 3)); }
+  else if (A.t === 'melee') sector(A.range + PR, A.arc);
+  else if (A.t === 'wave' || A.t === 'heal' || A.t === 'shield' || A.t === 'rage' || (A.t === 'zone' && !A.range)) circ(me.x, me.y, A.r || 90);
+  else if (A.t === 'charge') rect(A.dist, A.r * 2);
+  else { const rng = A.range || A.dist || 300, dd = Math.min(d0, rng); circ(me.x + Math.cos(a) * dd, me.y + Math.sin(a) * dd, A.r || 60); rect(dd, 8); }
 }
 function brAuto(me) { let b = null, bd = 1e9; for (const t of BR.list) if (t.alive && brEnemy(me, t)) { const d = Math.hypot(t.x - me.x, t.y - me.y); if (d < bd && !(brBush(t.x, t.y) && d > 130)) { bd = d; b = t; } } return b ? [b.x, b.y] : null; }
 /* --- Zeichnen --- */
@@ -5737,6 +5839,13 @@ function brRender(dt) {
   for (const p of BR.proj) { let m = BR.pm[i]; if (!m) { m = new T.Mesh(BR.pGeo, BR.matT); sc.add(m); BR.pm[i] = m; } i++; const o = BR.ents.get(p.o); m.material = p.A.fire ? BR.matF : o && !brEnemy(me, o) ? BR.matT : BR.matE; m.visible = !(p.wait > 0);
     const s = Math.max(.6, p.r / 7); m.scale.setScalar(p.lob ? 1.6 : s); m.position.set(p.x * SC3, p.lob ? 1 + Math.sin(Math.min(1, p.u) * Math.PI) * 4 : 1.2, p.y * SC3); }
   for (; i < BR.pm.length; i++) BR.pm[i].visible = false;
+  // Ball
+  if (BR.mode === 'ball') {
+    const b = BR.ball;
+    if (!BR.host) { const h = b.hold && BR.ents.get(b.hold); if (h) { b.x = h.x + Math.cos(h.a) * 24; b.y = h.y + Math.sin(h.a) * 24; } else if (b.tx != null) { b.tx += b.vx * dt; b.ty += b.vy * dt; b.x += (b.tx - b.x) * Math.min(1, dt * 10); b.y += (b.ty - b.y) * Math.min(1, dt * 10); } }
+    if (!BR.ballM) { const g = new T.Group(), bm = new T.Mesh(new T.IcosahedronGeometry(.65, 1), new T.MeshToonMaterial({ color: '#ffffff', gradientMap: BR_GRAD })), sp = new T.Mesh(new T.IcosahedronGeometry(.66, 0), new T.MeshBasicMaterial({ color: '#1a1a1a', wireframe: true })); g.add(bm, sp); const sh = new T.Mesh(BR.discGeo, BR.shadowM); sh.rotation.x = -Math.PI / 2; sh.scale.setScalar(.6); sh.position.y = -.6; g.add(sh); sc.add(g); BR.ballM = g; }
+    BR.ballM.position.set(b.x * SC3, b.hold ? 1 : .7, b.y * SC3); BR.ballM.rotation.x += Math.hypot(b.vx, b.vy) * dt * .05; BR.ballM.rotation.z += b.vx * dt * .02;
+  }
   // Kristalle
   BR.cm = BR.cm || []; i = 0;
   for (const c of BR.cr) { let m = BR.cm[i]; if (!m) { m = new T.Mesh(BR.crGeo, BR.matC); sc.add(m); BR.cm[i] = m; } i++; m.visible = true; m.position.set(c.x * SC3, .8 + Math.sin(BR.clock * 3 + c.id) * .15, c.y * SC3); m.rotation.y = BR.clock * 2; }
@@ -5749,8 +5858,9 @@ function brRender(dt) {
   for (; i < BR.zm.length; i++) BR.zm[i].visible = false;
   if (BR.mode === 'ffa') { BR.gas.visible = true; BR.gas.scale.set(BR.ring * SC3, BR.ring * SC3 / 1.5, 1); }
   // Kamera
-  const port = innerHeight > innerWidth, H = port ? 34 : 27, Z = port ? 12 : 15;
-  const cx = me.x * SC3, cz = me.y * SC3; BR.cam.position.set(cx, H, cz + Z); BR.cam.lookAt(cx, 0, cz - (port ? 1 : 2)); if (C.shake > 0) { BR.cam.position.x += (Math.random() - .5) * C.shake; C.shake -= dt; }
+  brAimDraw();
+  const port = innerHeight > innerWidth, H = port ? 46 : 34, Z = port ? 4 : 5;
+  const cx = me.x * SC3, cz = me.y * SC3; BR.cam.position.set(cx, H, cz + Z); BR.cam.lookAt(cx, 0, cz); if (C.shake > 0) { BR.cam.position.x += (Math.random() - .5) * C.shake; C.shake -= dt; }
   BR.cam.aspect = innerWidth / innerHeight; BR.cam.updateProjectionMatrix();
   renderer.render(sc, BR.cam);
   brHud(dt);
@@ -5773,7 +5883,8 @@ function brHud(dt) {
   const tt = Math.max(0, BR.t), ts = Math.floor(tt / 60) + ':' + String(Math.floor(tt % 60)).padStart(2, '0');
   g.font = `900 ${22 * dpr}px system-ui`; g.fillStyle = '#fff';
   if (BR.mode === 'ffa') { g.fillText(`⏱ ${ts}   🥷 ${BR.list.filter(e => e.alive).length} übrig`, W / 2, 34 * dpr); }
-  else { const mt = me.team, ic = BR.mode === 'crys' ? '💎' : '⚔️'; g.fillStyle = '#3d8bff'; g.fillText(`${ic} ${BR.sc[mt]}`, W / 2 - 90 * dpr, 34 * dpr); g.fillStyle = '#fff'; g.fillText(ts, W / 2, 34 * dpr); g.fillStyle = '#ff3d5a'; g.fillText(`${BR.sc[1 - mt]} ${ic}`, W / 2 + 90 * dpr, 34 * dpr); g.font = `700 ${11 * dpr}px system-ui`; g.fillStyle = '#fff'; g.fillText('Ziel: 10', W / 2, 50 * dpr); }
+  else { const mt = me.team, ic = BR.mode === 'crys' ? '💎' : BR.mode === 'ball' ? '⚽' : '⚔️'; g.fillStyle = '#3d8bff'; g.fillText(`${ic} ${BR.sc[mt]}`, W / 2 - 90 * dpr, 34 * dpr); g.fillStyle = '#fff'; g.fillText(ts, W / 2, 34 * dpr); g.fillStyle = '#ff3d5a'; g.fillText(`${BR.sc[1 - mt]} ${ic}`, W / 2 + 90 * dpr, 34 * dpr); g.font = `700 ${11 * dpr}px system-ui`; g.fillStyle = '#fff'; g.fillText('Ziel: ' + (BR.mode === 'ball' ? 2 : 10), W / 2, 50 * dpr); }
+  if (BR.goalT > 0) { BR.goalT -= dt; g.font = `900 ${44 * dpr}px system-ui`; g.fillStyle = '#ffd23f'; g.fillText('⚽ TOR!', W / 2, H * .35); }
   g.textAlign = 'right'; g.font = `700 ${12 * dpr}px system-ui`; BR.feed.forEach((f, k) => { f.t -= dt; g.globalAlpha = Math.min(1, f.t); g.fillStyle = '#fff'; g.fillText(f.txt, W - 12 * dpr, 70 * dpr + k * 16 * dpr); }); g.globalAlpha = 1; BR.feed = BR.feed.filter(f => f.t > 0);
   g.textAlign = 'center';
   if (!me.alive && !BR.over) { g.font = `900 ${26 * dpr}px system-ui`; g.fillStyle = '#ff3d5a'; g.fillText(BR.mode === 'ffa' ? 'K.O.!' : 'K.O.! Zurück in ' + Math.ceil(Math.max(0, me.rsp)) + ' …', W / 2, H / 2); }
@@ -7416,7 +7527,7 @@ function netMsg(m) {
   else if (m.t === 'join') { addOther(m.id, m.name, null); msg('🌐 ' + m.name + ' ist da!'); }
   else if (m.t === 'leave') { const o = others.get(m.id); if (o) msg('🌐 ' + o.name + ' ist gegangen'); dropOther(m.id); }
   else if (m.t === 'chat') { CH.pollT = -99; }
-  else if (m.t === 'abq') brQueueInfo(m); else if (m.t === 'abstart') { if (BR.queue) brStart(m); else netSend({ t: 'abx' }); } else if (m.t === 'abm') brNet(m.from, m.d); else if (m.t === 'abgone') brGone(m);
+  else if (m.t === 'abq') brQueueInfo(m); else if (m.t === 'ablob') brLobInfo(m); else if (m.t === 'abstart') { if (BR.queue) brStart(m); else netSend({ t: 'abx' }); } else if (m.t === 'abm') brNet(m.from, m.d); else if (m.t === 'abgone') brGone(m);
   else if (m.t === 's') { const o = others.get(m.id); if (o) { if (!o.tgt) { o.pos.set(m.s[0], m.s[1], m.s[2]); } o.tgt = m.s; } }
   else if (m.t === 'cfg') { const o = others.get(m.id); if (o) { o.cfg = m.cfg; buildOther(o); } }
   else if (m.t === 'adm') admApply(m.a, m.arg, m.from);
@@ -7743,5 +7854,5 @@ async function boot(data) {
 const hot = window.claude?.hot;
 if (hot && hot.ready) hot.ready(d => boot(d)); else boot(null);
 // Test-Hook
-window.__JE = { findInteract, TERM, airports, openCheckin, terminalInteract, BR, BRAWLERS, brawlLobby, brStart, brS, brNet, brTryFire, AR, arcHalls, openArcade, arcStart, sellVehicle, renderFleet, PACKS, openAnime, buyPack, summonPack, animeShops, hasPack, pkItemImg, PH, photoOpen, photoClose, galAll, GAL, CH, sights, nearSight, renderChat, chatOpenConv, chatState, TB, tapi, renderTube, tubeUploadForm, REC, toggleRec, metroSt, openTravel, travelTo, buyPet, petsLive, homeSpot, PETS, petMesh, villas, islPorts, buyVilla, myProps, updatePlane, fleetList, spawnSky, get mySky() { return mySky; }, spyPhoto, CHARS, ownsChar, ISLANDS, islandAt, islChests, ykPrize, groundAt, heightAt2: (x, z) => heightAt(x, z), YK, ykStart, ykRemove, ykTick, kisLeave, redRoom, renderYokaiBook, buildOkiku, get renderer() { return renderer; }, towerLocal, applyTowerSetup, HELI_SKINS, myProps, sellProp, buyPlot, temples, plots, hForm, hAdm, hapi, applyTune, renderGarage, openPhone, boardPlane, get pboard() { return P.pboard; }, finds, startPick, FIND, enterHotel, leaveHotel, get HT() { return HT; }, hcabs, hChoose, hPanel, hCall, get hotel() { return hotel; }, get figMesh() { return figMesh; }, hInside, hCenter, hFront, get hMaze() { return hMaze; }, F666, snapshot, restoreVeh, planeMesh, get BM() { return BM; }, startBM, endBM, bmHalls, openBadminton, bmFinish, hitEnemy, startBoss, usePortal, get boss() { return boss; }, get portal() { return portal; }, ARENA, etemples, hitTemple, harbors, makeShip, summonVehicle, attachKatana, updatePlane, inp, planes, PLANE_INFO, KATA, buildKatana, KAT, towersList, rideLift, buyTower, openLift, placeBy, towerAt, surfaceBelow, GESTURES, buildHumanoid, animH, playerCfg, scene, camera, NET, others, sendEmote, openPhone, doSpecial: () => doSpecial(stats()), summonVehicle, setWeather, get myRide() { return myRide; }, VEH, STYLES, doLogin, buySkin, buyKatana, KATANAS, get vm() { return vmKatana; }, openShop, usePower, POWERS, selectPower, enemyTarget: () => enemies.find(e => !e.dead), arenas, openDuel, startDuel, DUELS, onRoad, get duel() { return duel; }, S, P, C, G, places, etemples, temples, plots, airports, cars, planes, enemies, startGame, spawnPlane, enterVehicle, heightAt };
+window.__JE = { brLobInfo, brLobView, findInteract, TERM, airports, openCheckin, terminalInteract, BR, BRAWLERS, brawlLobby, brStart, brS, brNet, brTryFire, AR, arcHalls, openArcade, arcStart, sellVehicle, renderFleet, PACKS, openAnime, buyPack, summonPack, animeShops, hasPack, pkItemImg, PH, photoOpen, photoClose, galAll, GAL, CH, sights, nearSight, renderChat, chatOpenConv, chatState, TB, tapi, renderTube, tubeUploadForm, REC, toggleRec, metroSt, openTravel, travelTo, buyPet, petsLive, homeSpot, PETS, petMesh, villas, islPorts, buyVilla, myProps, updatePlane, fleetList, spawnSky, get mySky() { return mySky; }, spyPhoto, CHARS, ownsChar, ISLANDS, islandAt, islChests, ykPrize, groundAt, heightAt2: (x, z) => heightAt(x, z), YK, ykStart, ykRemove, ykTick, kisLeave, redRoom, renderYokaiBook, buildOkiku, get renderer() { return renderer; }, towerLocal, applyTowerSetup, HELI_SKINS, myProps, sellProp, buyPlot, temples, plots, hForm, hAdm, hapi, applyTune, renderGarage, openPhone, boardPlane, get pboard() { return P.pboard; }, finds, startPick, FIND, enterHotel, leaveHotel, get HT() { return HT; }, hcabs, hChoose, hPanel, hCall, get hotel() { return hotel; }, get figMesh() { return figMesh; }, hInside, hCenter, hFront, get hMaze() { return hMaze; }, F666, snapshot, restoreVeh, planeMesh, get BM() { return BM; }, startBM, endBM, bmHalls, openBadminton, bmFinish, hitEnemy, startBoss, usePortal, get boss() { return boss; }, get portal() { return portal; }, ARENA, etemples, hitTemple, harbors, makeShip, summonVehicle, attachKatana, updatePlane, inp, planes, PLANE_INFO, KATA, buildKatana, KAT, towersList, rideLift, buyTower, openLift, placeBy, towerAt, surfaceBelow, GESTURES, buildHumanoid, animH, playerCfg, scene, camera, NET, others, sendEmote, openPhone, doSpecial: () => doSpecial(stats()), summonVehicle, setWeather, get myRide() { return myRide; }, VEH, STYLES, doLogin, buySkin, buyKatana, KATANAS, get vm() { return vmKatana; }, openShop, usePower, POWERS, selectPower, enemyTarget: () => enemies.find(e => !e.dead), arenas, openDuel, startDuel, DUELS, onRoad, get duel() { return duel; }, S, P, C, G, places, etemples, temples, plots, airports, cars, planes, enemies, startGame, spawnPlane, enterVehicle, heightAt };
 })();
