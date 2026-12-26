@@ -83,3 +83,4 @@ Three.js (MIT-Lizenz) liegt in `vendor/`.
 - ⏱ **Spielzeit für Admins**: Handy-App listet die aktive Online-Spielzeit aller Spieler
 - 🛫 **Begehbares Flughafen-Terminal**: Check-in (Ticket) → Sicherheitskontrolle (einfach durchgehen) → Wartebereich mit Café und Anzeigetafel → Gate 1 → Fluggastbrücke → Flug; Landung am Ziel-Gate
 - 📲 **Als Handy-App installierbar** (Home-Bildschirm, Vollbild, eigenes Symbol); Arena-Brawl auf dem Handy im Vollbild-Querformat mit festen Joysticks
+- 🎨 Arena-Brawl im Comic-Stil: knubbelige Brawler mit großem Kopf, Toon-Schattierung und schwarzen Umrissen, sonnige Gras-Arena mit Holzkisten

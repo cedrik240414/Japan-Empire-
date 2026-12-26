@@ -5432,11 +5432,22 @@ function brawlLobby(note = '') {
   const step = () => { if (!$('arcade').contains(imgs[0]) && imgs.length) return; for (let j = 0; j < 3 && k < imgs.length; j++, k++) imgs[k].src = brThumb(+imgs[k].dataset.brt); if (k < imgs.length) setTimeout(step, 30); };
   step();
 }
+let BR_GRAD = null, BR_OUT = null;
+function brToon(root, outline = true) { // Comic-Look: Toon-Schattierung + dicke schwarze Umrisse + großer Kopf
+  if (!BR_GRAD) { const d = new Uint8Array([70, 150, 230]); BR_GRAD = new T.DataTexture(d, 3, 1, T.RedFormat); BR_GRAD.minFilter = BR_GRAD.magFilter = T.NearestFilter; BR_GRAD.needsUpdate = true; BR_OUT = new T.MeshBasicMaterial({ color: '#141018', side: T.BackSide }); }
+  const ms = []; root.traverse(o => { if (o.isMesh && !o.userData.out) ms.push(o); });
+  for (const m of ms) {
+    const om = m.material; if (!om || !om.color || om.transparent || om.opacity < 1 || om.blending !== T.NormalBlending) continue;
+    m.material = new T.MeshToonMaterial(om.vertexColors ? { vertexColors: true, gradientMap: BR_GRAD } : { color: om.color.clone().offsetHSL(0, .12, .04), gradientMap: BR_GRAD, emissive: om.emissive ? om.emissive.clone() : undefined });
+    if (outline) { const o = new T.Mesh(m.geometry, BR_OUT); o.userData.out = true; o.scale.setScalar(1.13); o.castShadow = false; m.add(o); }
+  }
+}
+function brChibi(h) { h.head.scale.setScalar(1.75); h.head.position.y += .05; for (const a of [h.sL, h.sR]) a.scale.set(1.25, 1, 1.25); h.spine.scale.set(1.15, .95, 1.15); for (const l of [h.hL, h.hR]) l.scale.set(1.3, .85, 1.3); }
 function brThumb(i) {
-  if (PK_IMG['brw' + i]) return PK_IMG['brw' + i];
+  if (PK_IMG['bt' + i]) return PK_IMG['bt' + i];
   if (!pkScene) pkThumb('brinit', () => new T.Group());
-  const bg = pkScene.background; pkScene.background = new T.Color('#2a2046');
-  const r = pkThumb('brw' + i, () => { const g = new T.Group(), h = buildHumanoid(BRAWLERS[i].c, { noShadow: true }); animH(h, .1, { speed: 0 }); h.root.rotation.y = Math.PI + .9; g.add(h.root); const bx = new T.Box3().setFromObject(h.root), c = bx.getCenter(new T.Vector3()), hh = bx.getSize(new T.Vector3()).y; const pad = new T.Mesh(new T.BoxGeometry(hh * .72, hh * .72, hh * .72)); pad.visible = false; pad.position.copy(c); g.add(pad); return g; });
+  const bg = pkScene.background; pkScene.background = new T.Color(['#3d8bff', '#ffb02e', '#3dd46b', '#ff5a6e', '#b07cff', '#2ec4d4'][i % 6]);
+  const r = pkThumb('bt' + i, () => { const g = new T.Group(), h = buildHumanoid(BRAWLERS[i].c, { noShadow: true }); animH(h, .1, { speed: 0 }); brChibi(h); brToon(h.root); h.root.rotation.y = -.15; g.add(h.root); const bx = new T.Box3().setFromObject(h.root), c = bx.getCenter(new T.Vector3()), hh = bx.getSize(new T.Vector3()).y; const pad = new T.Mesh(new T.BoxGeometry(hh * .72, hh * .72, hh * .72)); pad.visible = false; pad.position.copy(c); g.add(pad); return g; });
   pkScene.background = bg; return r;
 }
 function brPick(i) {
@@ -5508,29 +5519,34 @@ function brGone(m) {
 }
 /* --- 3D-Szene --- */
 function brScene() {
-  const sc = new T.Scene(); sc.background = new T.Color('#140e22'); sc.fog = new T.Fog('#140e22', 60, 120);
-  sc.add(new T.HemisphereLight(0xdde8ff, 0x3a2a4a, .9)); const d = new T.DirectionalLight(0xffffff, 1.1); d.position.set(-20, 40, 20); sc.add(d);
+  const sc = new T.Scene(); sc.background = new T.Color('#5fb8ee');
+  sc.add(new T.HemisphereLight(0xffffff, 0x5a7a3a, .7)); const d = new T.DirectionalLight(0xfff2d8, .95); d.position.set(-20, 40, 25); sc.add(d);
+  BR.shadowM = new T.MeshBasicMaterial({ color: '#000', transparent: true, opacity: .28, depthWrite: false });
   const c = document.createElement('canvas'); c.width = 600; c.height = 400; const g = c.getContext('2d');
-  for (let x = 0; x < 30; x++) for (let y = 0; y < 20; y++) { g.fillStyle = (x + y) % 2 ? '#3a2f56' : '#33294c'; g.fillRect(x * 20, y * 20, 20, 20); }
-  if (BR.mode !== 'ffa') { g.fillStyle = 'rgba(61,139,255,.18)'; g.fillRect(0, 0, 120, 400); g.fillStyle = 'rgba(255,61,90,.18)'; g.fillRect(480, 0, 120, 400); }
-  g.strokeStyle = 'rgba(255,61,240,.5)'; g.lineWidth = 3; g.beginPath(); g.arc(300, 200, 50, 0, TAU); g.stroke();
+  for (let x = 0; x < 30; x++) for (let y = 0; y < 20; y++) { g.fillStyle = (x + y) % 2 ? '#7cc94e' : '#6cb942'; g.fillRect(x * 20, y * 20, 20, 20); }
+  for (let i = 0; i < 260; i++) { g.fillStyle = Math.random() < .5 ? 'rgba(255,255,255,.12)' : 'rgba(40,90,20,.14)'; g.fillRect(Math.random() * 600, Math.random() * 400, 2, 4); }
+  if (BR.mode !== 'ffa') { g.fillStyle = 'rgba(61,139,255,.28)'; g.fillRect(0, 0, 60, 400); g.fillStyle = 'rgba(255,61,90,.28)'; g.fillRect(540, 0, 60, 400); g.fillStyle = 'rgba(255,255,255,.5)'; g.fillRect(299, 0, 2, 400); }
+  g.fillStyle = 'rgba(222,190,120,.8)'; g.beginPath(); g.arc(300, 200, 46, 0, TAU); g.fill(); g.strokeStyle = 'rgba(255,255,255,.75)'; g.lineWidth = 4; g.beginPath(); g.arc(300, 200, 46, 0, TAU); g.stroke();
   const tex = new T.CanvasTexture(c); tex.encoding = T.sRGBEncoding; tex.anisotropy = 4;
   const fl = new T.Mesh(new T.PlaneGeometry(AW * SC3, AH * SC3), new T.MeshStandardMaterial({ map: tex, roughness: .9 })); fl.rotation.x = -Math.PI / 2; fl.position.set(AW * SC3 / 2, 0, AH * SC3 / 2); sc.add(fl);
   const wb = new PB(), edge = new PB();
-  for (const w of BR.map.W) { const x = (w.x + w.w / 2) * SC3, z = (w.y + w.h / 2) * SC3, ww = w.w * SC3, hh = w.h * SC3; wb.box('#4a3d6a', x, 1.1, z, ww, 2.2, hh); wb.box('#6a5a94', x, 2.22, z, ww - .1, .04, hh - .1); for (const [ex, ez, ew, eh] of [[x, z - hh / 2, ww + .06, .1], [x, z + hh / 2, ww + .06, .1], [x - ww / 2, z, .1, hh], [x + ww / 2, z, .1, hh]]) edge.box('#ff3df0', ex, 2.26, ez, ew, .08, eh); }
-  for (const [x, z, w, h] of [[AW / 2, -10, AW + 40, 20], [AW / 2, AH + 10, AW + 40, 20], [-10, AH / 2, 20, AH], [AW + 10, AH / 2, 20, AH]]) { wb.box('#2a2040', x * SC3, 1.4, z * SC3, w * SC3, 2.8, h * SC3); edge.box('#4ff6ff', x * SC3, 2.85, z * SC3, w * SC3, .1, h * SC3); }
-  sc.add(wb.mesh()); sc.add(edge.mesh(new T.MeshBasicMaterial({ vertexColors: true, toneMapped: false }), false));
-  BR.bushM = new T.MeshStandardMaterial({ color: '#2f9a4a', roughness: .8, transparent: true, opacity: 1 });
+  for (const w of BR.map.W) { const x = (w.x + w.w / 2) * SC3, z = (w.y + w.h / 2) * SC3, ww = w.w * SC3, hh = w.h * SC3; const n = Math.max(1, Math.round(ww / 2)), m2 = Math.max(1, Math.round(hh / 2)), cw = ww / n, ch = hh / m2;
+    for (let a = 0; a < n; a++) for (let c = 0; c < m2; c++) { const bx = x - ww / 2 + cw * (a + .5), bz = z - hh / 2 + ch * (c + .5), col = (a + c) % 2 ? '#c47a3a' : '#b86e32'; wb.box(col, bx, 1, bz, cw - .08, 2, ch - .08); wb.box('#e2a35e', bx, 2.03, bz, cw - .22, .06, ch - .22); wb.box('#8a4f22', bx, 1, bz, cw + .02, .18, ch + .02); edge.box('#3a2210', bx, 2.07, bz, cw * .7, .02, .12); }
+  }
+  for (const [x, z, w, h] of [[AW / 2, -10, AW + 40, 20], [AW / 2, AH + 10, AW + 40, 20], [-10, AH / 2, 20, AH], [AW + 10, AH / 2, 20, AH]]) { wb.box('#8f96a3', x * SC3, 1.4, z * SC3, w * SC3, 2.8, h * SC3); wb.box('#b8bec8', x * SC3, 2.85, z * SC3, w * SC3, .12, h * SC3); }
+  const wm = wb.mesh(); brToon(wm, false); sc.add(wm); const em = edge.mesh(); brToon(em, false); sc.add(em);
+  BR.bushM = new T.MeshToonMaterial({ color: '#3fbf3a', transparent: true, opacity: 1 });
   for (const b of BR.map.B) for (let i = 0; i < 6; i++) { const a = i / 6 * TAU, rr = b.r * .55 * SC3, m = new T.Mesh(GEO.ico || new T.IcosahedronGeometry(1, 0), BR.bushM); m.userData.keep = true; m.position.set(b.x * SC3 + Math.cos(a) * rr, .7, b.y * SC3 + Math.sin(a) * rr); m.scale.set(b.r * .5 * SC3, 1.1, b.r * .5 * SC3); sc.add(m); }
   BR.scene = sc; BR.cam = new T.PerspectiveCamera(48, innerWidth / innerHeight, .5, 200);
   BR.pGeo = new T.SphereGeometry(.3, 10, 8); BR.pGeo.userData = {}; BR.crGeo = new T.OctahedronGeometry(.45);
-  BR.matT = new T.MeshBasicMaterial({ color: '#4ff6ff', toneMapped: false }); BR.matE = new T.MeshBasicMaterial({ color: '#ff3d5a', toneMapped: false }); BR.matF = new T.MeshBasicMaterial({ color: '#ff9a2a', toneMapped: false });
+  BR.matT = new T.MeshBasicMaterial({ color: '#5ad8ff', toneMapped: false }); BR.matE = new T.MeshBasicMaterial({ color: '#ff4a3a', toneMapped: false }); BR.matF = new T.MeshBasicMaterial({ color: '#ff9a2a', toneMapped: false });
   BR.matC = new T.MeshStandardMaterial({ color: '#c06aff', emissive: '#8a3aff', emissiveIntensity: .8 });
   BR.ringGeo = new T.RingGeometry(.9, 1, 40); BR.discGeo = new T.CircleGeometry(1, 36);
   BR.gas = new T.Mesh(new T.RingGeometry(1, 60, 60), new T.MeshBasicMaterial({ color: '#7a3fb0', transparent: true, opacity: .45, side: T.DoubleSide, depthWrite: false })); BR.gas.rotation.x = -Math.PI / 2; BR.gas.position.set(AW * SC3 / 2, .08, AH * SC3 / 2); BR.gas.visible = false; sc.add(BR.gas);
 }
 function brModel(e) {
-  const b = BRAWLERS[e.b], h = buildHumanoid(b.c, { noShadow: true }); h.root.scale.multiplyScalar(2); BR.scene.add(h.root); e.h = h;
+  const b = BRAWLERS[e.b], h = buildHumanoid(b.c, { noShadow: true }); brChibi(h); brToon(h.root); h.root.scale.multiplyScalar(2.6); BR.scene.add(h.root); e.h = h;
+  const sh = new T.Mesh(BR.discGeo, BR.shadowM); sh.rotation.x = -Math.PI / 2; sh.scale.setScalar(.42); h.root.add(sh); sh.position.y = .03;
   const col = e.id === BR.myId ? '#3dff6b' : BR.mode === 'ffa' ? '#ff3d5a' : e.team === (BR.ents.get(BR.myId) || e).team ? '#3d8bff' : '#ff3d5a';
   const ring = new T.Mesh(BR.ringGeo, new T.MeshBasicMaterial({ color: col, toneMapped: false, side: T.DoubleSide })); ring.rotation.x = -Math.PI / 2; ring.scale.setScalar(1.2); BR.scene.add(ring); e.ring = ring;
 }
@@ -5744,7 +5760,7 @@ function brHud(dt) {
   const proj = (x, y, h) => { const v = new T.Vector3(x * SC3, h, y * SC3).project(BR.cam); return [(v.x + 1) / 2 * W, (1 - v.y) / 2 * H]; };
   g.textAlign = 'center';
   for (const e of BR.list) {
-    if (!e.h.root.visible) continue; const [sx, sy] = proj(e.x, e.y, 4.6 * (BRAWLERS[e.b].c.scale || 1) + e.h.root.position.y);
+    if (!e.h.root.visible) continue; const [sx, sy] = proj(e.x, e.y, 5.8 * (BRAWLERS[e.b].c.scale || 1) + e.h.root.position.y);
     const w = 64 * dpr, en = brEnemy(me, e) && e !== me, col = e === me ? '#3dff6b' : en ? '#ff3d5a' : '#3d8bff';
     g.fillStyle = 'rgba(0,0,0,.6)'; g.fillRect(sx - w / 2 - 2, sy - 2, w + 4, 9 * dpr + 4); g.fillStyle = col; g.fillRect(sx - w / 2, sy, w * Math.max(0, e.hp / e.max), 9 * dpr);
     g.font = `800 ${11 * dpr}px system-ui`; g.fillStyle = '#fff'; g.fillText(e.name + (e.carry ? ' 💎' + e.carry : ''), sx, sy - 5 * dpr);
