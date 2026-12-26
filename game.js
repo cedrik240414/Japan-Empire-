@@ -5269,11 +5269,11 @@ Object.assign(ARC_PRESS, {
 Object.assign(ARC_TICK, {
   race: (s, dt, mv) => {
     s.t += dt; s.sp = 260 + s.t * 7; s.d += s.sp * dt; s.x = clamp(s.x + mv * 300 * dt, 100, 380); s.score = Math.floor(s.d / 10) + s.coins * 25;
-    if ((s.next -= dt) <= 0) { const lane = Math.floor(Math.random() * 4); s.cars.push({ x: 130 + lane * 73, y: -40, v: 60 + Math.random() * 90, c: pick(['#ff3d3d', '#ffd23f', '#3dff6b', '#4ff6ff', '#b07cff']) }); s.next = Math.max(.32, .9 - s.t * .012) * (.6 + Math.random() * .7); }
-    if ((s.nextC -= dt) <= 0) { s.items.push({ x: 130 + Math.floor(Math.random() * 4) * 73, y: -20 }); s.nextC = 1.2 + Math.random(); }
-    for (const c of s.cars) c.y += (s.sp - c.v) * dt; for (const it of s.items) it.y += s.sp * dt;
-    for (const c of s.cars) if (Math.abs(c.x - s.x) < 24 && Math.abs(c.y - 250) < 40) { s.dead = true; sfx('boom'); }
-    for (const it of s.items) if (!it.got && Math.abs(it.x - s.x) < 24 && Math.abs(it.y - 250) < 28) { it.got = true; s.coins++; sfx('coin'); }
+    if ((s.next -= dt) <= 0) { const lane = Math.floor(Math.random() * 4); s.cars.push({ x: 129 + lane * 74, y: -50, v: 60 + Math.random() * 90, sw: Math.random() < .25 + Math.min(.2, s.t * .005) ? (lane < 2 ? 1 : -1) : 0, c: pick(['#ff3d3d', '#ffd23f', '#3dff6b', '#4ff6ff', '#b07cff']) }); s.next = Math.max(.32, .9 - s.t * .012) * (.6 + Math.random() * .7); }
+    if ((s.nextC -= dt) <= 0) { s.items.push({ x: 129 + Math.floor(Math.random() * 4) * 74, y: -20 }); s.nextC = 1.2 + Math.random(); }
+    for (const c of s.cars) { c.y += (s.sp - c.v) * dt; if (c.sw && c.y > 40 && c.y < 200) c.x = clamp(c.x + c.sw * 60 * dt, 129, 351); } for (const it of s.items) it.y += s.sp * dt;
+    for (const c of s.cars) if (Math.abs(c.x - s.x) < 41 && Math.abs(c.y - 250) < 58) { s.dead = true; sfx('boom'); }
+    for (const it of s.items) if (!it.got && Math.abs(it.x - s.x) < 30 && Math.abs(it.y - 250) < 36) { it.got = true; s.coins++; sfx('coin'); }
     s.cars = s.cars.filter(c => c.y < 360); s.items = s.items.filter(i => !i.got && i.y < 330);
   },
   gp: (s, dt, mv) => {
@@ -5330,8 +5330,8 @@ Object.assign(ARC_DRAW, {
     neon(g, '#ff3df0'); g.fillStyle = '#ff3df0'; g.fillRect(88, 0, 4, 300); g.fillRect(388, 0, 4, 300); noNeon(g);
     g.fillStyle = 'rgba(79,246,255,.7)'; for (let l = 1; l < 4; l++) for (let y = -(s.d % 50); y < 300; y += 50) g.fillRect(92 + l * 74 - 2, y, 4, 24);
     for (const it of s.items) { neon(g, '#ffd23f'); arcEmo(g, '🪙', it.x, it.y, 22); noNeon(g); }
-    for (const c of s.cars) arcCar(g, c.x, c.y, c.c, 26, 44, true);
-    arcCar(g, s.x, 250, '#4ff6ff'); g.fillStyle = '#fff'; g.font = 'bold 14px monospace'; g.fillText(Math.round(s.sp * .6) + ' km/h', 6, 20); g.fillText('🪙 ' + s.coins, 420, 20);
+    for (const c of s.cars) arcCar(g, c.x, c.y, c.c, 46, 66, true);
+    arcCar(g, s.x, 250, '#4ff6ff', 40, 60); g.fillStyle = '#fff'; g.font = 'bold 14px monospace'; g.fillText(Math.round(s.sp * .6) + ' km/h', 6, 20); g.fillText('🪙 ' + s.coins, 420, 20);
   },
   gp: (g, s) => {
     g.fillStyle = '#071a14'; g.fillRect(0, 0, 480, 300);
