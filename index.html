@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><link rel="manifest" href="/manifest.webmanifest"><meta name="theme-color" content="#140e22"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Japan Empire"><link rel="apple-touch-icon" href="/icon-192.png">
 <title>Japan Empire</title>
 <meta name="claude:search" content="Japan Empire ist ein 3D-Open-World-Spiel im Browser auf einer Karte von ganz Japan mit Bergen, Wäldern, Städten, Dörfern, Flughäfen, Autos und Tempeln. Man wählt einen von 50 Anime-Helden, sammelt Yen, kauft in Tempeln Zauber, Anime-Kräfte und Flugzeuge, zerstört Dämonentempel und kauft eigene Tempel. Spielbar in Ego-Sicht oder Third-Person-Sicht von hinten, ähnlich einem Action-Abenteuer.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -266,7 +266,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
 
 body.brawling>*:not(#game):not(#brawl){display:none!important}
 #brawl{position:fixed;inset:0;z-index:60}#brhud{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair}
-#brsup{position:absolute;right:28px;bottom:120px;width:78px;height:78px;border-radius:50%;border:3px solid #fff4;font-size:34px;background:conic-gradient(#ffd23f var(--p,0%),#0008 0);color:#fff;opacity:.75;touch-action:none}
+#brsup{position:absolute;right:28px;bottom:200px;width:78px;height:78px;border-radius:50%;border:3px solid #fff4;font-size:34px;background:conic-gradient(#ffd23f var(--p,0%),#0008 0);color:#fff;opacity:.75;touch-action:none}
 #brsup.ready{opacity:1;box-shadow:0 0 22px #ffd23f;animation:brp 1s infinite}@keyframes brp{50%{transform:scale(1.08)}}
 #brquit{position:absolute;left:12px;top:12px;width:40px;height:40px;border-radius:10px;border:0;background:#0009;color:#fff;font-size:18px}
 #brhelp{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);color:#fffa;font:600 12px system-ui;pointer-events:none}@media (pointer:coarse){#brhelp{display:none}}
@@ -282,6 +282,10 @@ body.brawling>*:not(#game):not(#brawl){display:none!important}
 .brcard img{width:76px;height:76px;object-fit:cover;border-radius:8px;background:radial-gradient(#4a3a6a,#1a1430)}.brcard b{font-size:12px;margin-top:3px}.brcard small{font-size:10px;opacity:.8}.brcard.on{box-shadow:0 0 0 3px #3dff6b}.brcard.lock img{filter:grayscale(.85) brightness(.6)}
 .brwait{text-align:center;padding:30px;color:#fff}.brwait b{font-size:22px;display:block}.brspin{font-size:48px;animation:brs 1.2s linear infinite;display:inline-block}@keyframes brs{to{transform:rotate(360deg)}}
 .ptlist{display:flex;flex-direction:column;gap:4px;margin-top:8px}.ptrow{display:grid;grid-template-columns:28px 1fr auto;gap:2px 8px;padding:7px 10px;border-radius:10px;background:#ffffff12}.ptrow i{font-style:normal;font-weight:800;color:#ffd23f}.ptrow small{grid-column:2/4;opacity:.6;font-size:11px}
+@media (pointer:coarse){#brsup{right:44px;bottom:190px;width:86px;height:86px}#brquit{width:46px;height:46px}
+.arcin.wide .brplay#brplay{position:sticky;bottom:0;z-index:2;font-size:22px;padding:16px;box-shadow:0 -6px 18px #0009}}
+@media (pointer:coarse) and (orientation:landscape){.arcin.wide .brtop{flex-wrap:nowrap}.arcin.wide .brsel img{width:110px;height:110px}}
+#appinst{width:100%;margin-top:8px}#apphelp{margin-top:8px;padding:10px 12px;border-radius:12px;background:#ffffff14;font-size:14px;line-height:1.45}
 </style>
 </head>
 <body>
@@ -309,7 +313,7 @@ body.brawling>*:not(#game):not(#brawl){display:none!important}
     <h2>Wähle deinen Helden</h2>
     <div class="sub">Anime-Helden mit eigenen Stärken – gesperrte Skins kaufst du im Spiel</div>
     <div id="chars"></div>
-    <div id="mbtns"><button id="cont" class="hide">Weiterspielen</button><button id="play" class="sec">Neues Spiel starten</button></div>
+    <div id="mbtns"><button id="cont" class="hide">Weiterspielen</button><button id="play" class="sec">Neues Spiel starten</button></div><button id="appinst" class="sec hide">📲 Als Handy-App installieren</button><div id="apphelp" class="hide"></div>
   </div>
 </div>
 

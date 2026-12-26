@@ -5486,7 +5486,7 @@ function brStart(m) {
   for (const e of BR.list) { [e.x, e.y] = brSpawn(e); e.tx = e.x; e.ty = e.y; e.a = e.team && BR.mode !== 'ffa' ? Math.PI : 0; brModel(e); }
   BR.me = BR.ents.get(BR.myId);
   if (G.ui) closeUI(); openUI('brawl'); document.body.classList.add('brawling'); $('brend').classList.add('hide');
-  brResize(); sfx('taiko'); BR.banner = 2.2;
+  brResize(); sfx('taiko'); BR.banner = 2.2; BR.touch = matchMedia('(pointer:coarse)').matches; if (BR.touch) brPhoneMode();
 }
 function brEnd(w) {
   if (BR.over) return; BR.over = true; const B = brS(), me = BR.me; let res, yen, tro;
@@ -5765,8 +5765,16 @@ function brHud(dt) {
   // Super-Knopf
   const sb = $('brsup'); sb.classList.toggle('ready', me.sup >= 1); sb.style.setProperty('--p', Math.round(me.sup * 100) + '%');
   // Touch-Sticks
+  if (BR.touch && me.alive && !BR.over) {
+    const gs = [[!BR.stL, 120, innerHeight - 120, '🏃'], [!BR.stR, innerWidth - 150, innerHeight - 110, '🎯']];
+    for (const [show, x, y, ic] of gs) if (show) { g.globalAlpha = .32; g.fillStyle = '#000'; g.beginPath(); g.arc(x * dpr, y * dpr, 56 * dpr, 0, TAU); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 3 * dpr; g.stroke(); g.globalAlpha = .8; g.font = `${26 * dpr}px system-ui`; g.fillText(ic, x * dpr, y * dpr + 9 * dpr); g.globalAlpha = 1; }
+  }
   for (const s of [BR.stL, BR.stR]) if (s) { g.globalAlpha = .5; g.strokeStyle = '#fff'; g.lineWidth = 3 * dpr; g.beginPath(); g.arc(s.x0 * dpr, s.y0 * dpr, 50 * dpr, 0, TAU); g.stroke(); g.fillStyle = s === BR.stR ? '#ffd23f' : '#fff'; g.beginPath(); g.arc(s.x * dpr, s.y * dpr, 22 * dpr, 0, TAU); g.fill(); g.globalAlpha = 1; }
   if (BR.stR && BR.stR.far) { const t = brStickTarget(); const [ax, ay] = proj(me.x, me.y, .2), [bx, by] = proj(t[0], t[1], .2); g.strokeStyle = 'rgba(255,210,63,.8)'; g.lineWidth = 4 * dpr; g.setLineDash([10 * dpr, 8 * dpr]); g.beginPath(); g.moveTo(ax, ay); g.lineTo(bx, by); g.stroke(); g.setLineDash([]); }
+}
+function brPhoneMode() {
+  const el = document.documentElement;
+  try { if (!document.fullscreenElement && el.requestFullscreen) el.requestFullscreen({ navigationUI: 'hide' }).then(() => { try { screen.orientation.lock('landscape').catch(() => { }); } catch (e) { } }).catch(() => { }); } catch (e) { }
 }
 function brResize() { const cv = $('brhud'), d = Math.min(2, devicePixelRatio || 1); cv.width = innerWidth * d; cv.height = innerHeight * d; }
 addEventListener('resize', () => { if (BR.on) brResize(); });
@@ -7642,6 +7650,23 @@ function applySave(s) {
   for (const id of S.destroyed) { const t = etemples.find(t => t.id === id); if (t && t.alive) destroyTemple(t, false); }
 }
 let worldDirty = false;
+/* ---------- Als Handy-App installieren (Home-Bildschirm, Vollbild) ---------- */
+const APPI = { ev: null };
+(function appInstall() {
+  try { if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => { }); } catch (e) { }
+  const standalone = matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches || navigator.standalone;
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const phone = matchMedia('(pointer:coarse)').matches;
+  const btn = document.getElementById('appinst'), help = document.getElementById('apphelp'); if (!btn || standalone) return;
+  addEventListener('beforeinstallprompt', e => { e.preventDefault(); APPI.ev = e; btn.classList.remove('hide'); });
+  if (ios || phone) btn.classList.remove('hide');
+  btn.onclick = async () => {
+    if (APPI.ev) { APPI.ev.prompt(); const r = await APPI.ev.userChoice.catch(() => null); if (r && r.outcome === 'accepted') btn.classList.add('hide'); APPI.ev = null; return; }
+    help.classList.toggle('hide');
+    help.innerHTML = ios ? '<b>So geht’s auf dem iPhone/iPad (Safari):</b><br>1. Unten auf <b>Teilen</b> tippen (Viereck mit Pfeil ⬆️)<br>2. <b>„Zum Home-Bildschirm“</b> wählen<br>3. <b>Hinzufügen</b> tippen – fertig! Dann startet Japan Empire wie eine App im Vollbild.'
+      : '<b>So geht’s auf Android (Chrome):</b><br>1. Oben rechts auf <b>⋮</b> tippen<br>2. <b>„App installieren“</b> oder <b>„Zum Startbildschirm hinzufügen“</b> wählen<br>3. Bestätigen – fertig! Das Symbol ist jetzt auf deinem Handy.';
+  };
+})();
 function startGame(s) {
   if (worldDirty) { location.reload(); return; }
   worldDirty = true;
