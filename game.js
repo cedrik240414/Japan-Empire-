@@ -2388,7 +2388,7 @@ const KATANAS = [
   { id: 'schatten', name: 'Schatten-Katana', price: 2800, dmg: 55, blade: '#3a2060', glow: '#9a5cff', hilt: '#0d0a14', tsuba: '#4a2a7a', fx: 'steal', desc: 'Stiehlt Leben bei jedem Treffer.' },
   { id: 'drache', name: 'Drachen-Katana', price: 4000, dmg: 70, blade: '#ff4a2a', glow: '#ff3010', hilt: '#3a0a06', tsuba: '#ffb020', fx: 'wave', desc: 'Schleudert eine Feuerklinge weit nach vorne.' },
   { id: 'kaiser', name: 'Kaiser-Katana', price: 6000, dmg: 85, blade: '#ffe9a0', glow: '#ffd23f', hilt: '#1a1408', tsuba: '#ffc61a', fx: 'wave', desc: 'Das goldene Schwert des Kaisers. Schneidet durch alles.' },
-  { id: 'yokai', hidden: true, name: 'Yōkai-Klinge', price: 9999, dmg: 80, blade: '#d8f0ff', glow: '#b07cff', hilt: '#120a1c', tsuba: '#e8e8f0', fx: 'steal', desc: 'Belohnung für alle 9 japanischen Mythen. Geisterhaft leuchtend, stiehlt Leben bei jedem Treffer.' },
+  { id: 'yokai', hidden: true, name: 'Yōkai-Klinge', price: 9999, dmg: 80, blade: '#d8f0ff', glow: '#b07cff', hilt: '#120a1c', tsuba: '#e8e8f0', fx: 'steal', desc: 'Belohnung für alle 8 japanischen Mythen. Geisterhaft leuchtend, stiehlt Leben bei jedem Treffer.' },
   { id: 'yari', type: 'spear', name: 'Samurai-Speer (Yari)', price: 2500, dmg: 46, blade: '#e3e8ec', glow: null, hilt: '#e0a020', tsuba: '#d8dde2', desc: 'Langer Speer mit großer Reichweite: Wirbel, Hiebe und Stoß. SPEZIAL: Blitz-Speerwurf!' },
   { id: 'donnerspeer', type: 'spear', name: 'Donner-Speer', price: 5500, dmg: 66, blade: '#fff7a8', glow: '#fff36b', hilt: '#2b2b40', tsuba: '#e0c040', fx: 'chain', desc: 'Speer voller Blitze. SPEZIAL: Blitz-Speerwurf mit Kettenblitz.' },
   { id: 'nito', type: 'dual', name: 'Doppel-Katana (Nitōryū)', price: 3500, dmg: 38, blade: '#d9dde2', glow: null, hilt: '#1b1b22', tsuba: '#6b6b70', desc: 'Zwei Katanas – eins in jeder Hand. Schnelle Doppel-Kombos. SPEZIAL: Klingensturm!' },
@@ -4098,7 +4098,6 @@ const YOKAI = {
   kuchisake: { name: 'Kuchisake-onna', icon: '😷', where: 'Nachts in Städten und Dörfern, auf der Straße', info: 'Eine Frau mit Mundschutz fragt dich, ob sie schön ist. Nimmt sie die Maske ab, wird es gefährlich.', tip: 'Antworte: „Du siehst ganz normal aus.“ Dann ist sie verwirrt und verschwindet.' },
   yuki: { name: 'Yuki-onna', icon: '❄️', where: 'Im Schneesturm oder nachts im kalten Norden', info: 'Die Schneefrau lockt Reisende zu sich in die Kälte.', tip: 'Geh nicht zu ihr! Dreh dich um und lauf weit weg, bevor du erfrierst.' },
   akamanto: { name: 'Aka Manto', icon: '🧻', where: 'Öffentliche Toiletten (WC), Kabine 1 oder 2', info: 'Eine Stimme aus der Kabine fragt: „Rotes oder blaues Papier?“', tip: 'Sag, dass du gar kein Papier willst.' },
-  hanako: { name: 'Toire no Hanako-san', icon: '🚪', where: 'Öffentliche Toiletten (WC), Kabine 3', info: 'Klopf dreimal an die dritte Kabine und frag nach Hanako…', tip: 'Bleib höflich – aber geh lieber nicht mit ihr spielen.' },
   teketeke: { name: 'Teketeke', icon: '🦀', where: 'Nachts auf Straßen', info: 'Du hörst „teke… teke… teke…“ hinter dir. Es kriecht auf den Armen – und ist schnell.', tip: 'Renn oder fahr weg und halte 25 Sekunden durch.' },
   hachi: { name: 'Hachishakusama', icon: '👒', where: 'Tagsüber auf dem Land', info: 'Eine riesige Frau (2,40 m) mit weißem Hut. Man hört nur: „Po… po… po…“', tip: 'Lauf zu einem Tempel – dort kann sie dir nichts tun.' },
   kisaragi: { name: 'Kisaragi-Bahnhof', icon: '🚉', where: 'Nachts – plötzlich wirst du müde…', info: 'Du wachst in einem leeren Zug auf. Er hält an einem Bahnhof, den es auf keinem Fahrplan gibt. Die Gleise führen in einen dunklen Tunnel.', tip: 'Folge den Gleisen bis zum Tunnel und geh hindurch.' },
@@ -4108,10 +4107,10 @@ const YOKAI = {
 const YK = { next: 150, cur: null, zone: null, freeze: false, carry: false, toilets: [], okiku: null, kis: null };
 const ykNight = () => { const h = G.clock % 24; return h < 5 || h >= 20; };
 function ykBook(id, won) { const b = S.yokai || (S.yokai = {}), e = b[id] || (b[id] = { seen: 0, won: 0 }); if (won) e.won++; else e.seen++; ykPrize(); return e; }
-function ykPrize() { // alle 9 Mythen gefunden → Yōkai-Klinge
+function ykPrize() { // alle 8 Mythen gefunden → Yōkai-Klinge
   const b = S.yokai || {}; if (S.yokaiPrize || !Object.keys(YOKAI).every(k => b[k])) return;
   S.yokaiPrize = true; if (!S.katanas.includes('yokai')) S.katanas.push('yokai'); S.yen += 6666; addXp(1500);
-  const d = document.createElement('div'); d.className = 'medalpop ykprize'; d.innerHTML = `<div class="medal">🗡️</div><b>Alle 9 Mythen gefunden!</b><span>Du bekommst die <b>Yōkai-Klinge</b> + ¥6.666</span>`;
+  const d = document.createElement('div'); d.className = 'medalpop ykprize'; d.innerHTML = `<div class="medal">🗡️</div><b>Alle 8 Mythen gefunden!</b><span>Du bekommst die <b>Yōkai-Klinge</b> + ¥6.666</span>`;
   document.body.appendChild(d); sfx('buy'); setTimeout(() => d.remove(), 4200);
   msg('🗡️ Die Yōkai-Klinge gehört dir! Ausrüsten im Tempel-Shop unter Katanas.', true); save();
 }
@@ -4273,7 +4272,7 @@ function redRoom() {
   };
   return true;
 }
-/* --- Öffentliche Toiletten: Aka Manto (Kabine 1/2) & Hanako-san (Kabine 3) --- */
+/* --- Öffentliche Toiletten: Aka Manto --- */
 function buildToilets() {
   for (const nm of ['Tokio', 'Osaka', 'Kyoto', 'Sapporo', 'Fukuoka', 'Nagoya', 'Sendai', 'Hiroshima']) {
     const pl = placeBy[nm]; if (!pl) continue; let spot = null;
@@ -4300,7 +4299,7 @@ function buildToilets() {
 function toiletInteract(consider) {
   for (const t of YK.toilets) {
     if (Math.abs(t.front.x - P.pos.x) > 12 || Math.abs(t.front.z - P.pos.z) > 12) continue;
-    t.doors.forEach((d, i) => consider(d, 1.4, i === 2 ? `✊ An Kabine 3 klopfen (${t.knock}/3)` : `🚪 Kabine ${i + 1} benutzen`, () => i === 2 ? hanakoKnock(t) : akaManto(t, i)));
+    t.doors.forEach((d, i) => consider(d, 1.4, `🚪 Kabine ${i + 1} benutzen`, () => akaManto(t, i)));
   }
 }
 function akaManto(t, i) {
@@ -4314,25 +4313,6 @@ function akaManto(t, i) {
     ['🟥 Rotes Papier', () => { fig.root.visible = true; setTimeout(() => { ykRemove(); ykScare('Aka Manto – der rote Umhang…', 'red'); }, 600); }],
     ['🟦 Blaues Papier', () => { fig.root.visible = true; setTimeout(() => { ykRemove(); ykScare('Aka Manto – dir wird eiskalt…', 'ice'); }, 600); }],
     ['Ich will gar kein Papier, danke!', () => { ykRemove(); ykWin('akamanto', 'Die Stimme ist verstummt. Richtige Antwort!'); }],
-  ]);
-}
-function hanakoKnock(t) {
-  if (YK.cur) return; t.knock++; sfx('thud');
-  if (t.knock < 3) { msg('✊ Klopf… (' + t.knock + '/3)'); return; }
-  t.knock = 0;
-  ykAsk('🚪 Kabine 3', 'Du klopfst dreimal: „Hanako-san… bist du da?“', [
-    ['Warten…', () => {
-      if (!ykNight() && Math.random() < .5) { msg('…Keine Antwort. Vielleicht nur nachts?'); return; }
-      ykBook('hanako'); sfx('giggle');
-      const g = ykMesh({ f: 1, skin: '#f1d6c4', hair: 'bob', hairC: '#0b0b0b', outfit: 'school', top: '#ffffff', bottom: '#b01822', acc1: '#b01822' }, .82);
-      const d = t.doors[2]; g.root.position.set(d.x - Math.sin(t.yaw) * .9, t.h, d.z - Math.cos(t.yaw) * .9); g.root.rotation.y = t.yaw; animH(g, .016, { speed: 0 });
-      YK.cur = { id: 'hanako', dom: true, meshes: [g.root] };
-      setTimeout(() => ykAsk('🚪 „…Ja. Ich bin hier.“', 'Die Tür geht knarrend auf. Ein Mädchen mit rotem Rock schaut dich an: „Willst du mit mir spielen?“', [
-        ['Ja, klar!', () => { ykRemove(); ykScare('Hanako-san zieht dich in die Kabine…', 'dark', () => { P.pos.set(t.x + Math.sin(t.yaw) * 8, t.h + .3, t.z + Math.cos(t.yaw) * 8); }); }],
-        ['Nein, danke. Tschüss, Hanako-san!', () => { ykRemove(); sfx('door'); ykWin('hanako', 'Hanako-san kichert und schließt die Tür. Auf dem Boden liegen Münzen…'); }],
-      ]), 900);
-    }],
-    ['Lieber weggehen', () => msg('Gute Idee…')],
   ]);
 }
 /* --- Kisaragi-Bahnhof (hinter der Weltgrenze) --- */
@@ -4504,7 +4484,7 @@ function buildYokai() { buildToilets(); buildOkiku(); }
 function renderYokaiBook() {
   const b = S.yokai || {}, n = Object.keys(YOKAI).filter(k => b[k]).length;
   return phoneHead('👻 Yōkai-Buch') + `<p class="pnote">Japanische Mythen tauchen manchmal auf – meistens nachts. Gefunden: <b>${n}/${Object.keys(YOKAI).length}</b></p>` +
-    `<div class="scard"><div class="t">🗡️ Belohnung: Yōkai-Klinge</div><p>${S.yokaiPrize ? '✅ Du hast sie! Geisterhaft leuchtendes Katana, stiehlt Leben. Ausrüsten im Tempel-Shop unter Katanas.' : 'Finde alle 9 Mythen und du bekommst ein geheimes Katana + ¥6.666.'}</p></div>` +
+    `<div class="scard"><div class="t">🗡️ Belohnung: Yōkai-Klinge</div><p>${S.yokaiPrize ? '✅ Du hast sie! Geisterhaft leuchtendes Katana, stiehlt Leben. Ausrüsten im Tempel-Shop unter Katanas.' : 'Finde alle 8 Mythen und du bekommst ein geheimes Katana + ¥6.666.'}</p></div>` +
     Object.entries(YOKAI).map(([k, y]) => { const e = b[k]; return `<div class="scard"><div class="t">${e ? y.icon : '❔'} ${e ? y.name : '???'}</div><p><b>Wo:</b> ${y.where}</p>${e ? `<p>${y.info}</p><p>💡 ${y.tip}</p><p class="pnote">Begegnet: ${e.seen}× · Überlebt: ${e.won}×</p>` : '<p class="pnote">Noch nicht begegnet…</p>'}${G.user && G.user.admin ? `<button class="opt" data-ykgo="${k}">👻 Jetzt erscheinen lassen (Admin)</button>` : ''}</div>`; }).join('');
 }
 function wireYokaiBook(root) { root.querySelectorAll('[data-ykgo]').forEach(x => x.onclick = () => { closeUI(); if (YK.cur) ykRemove(); setTimeout(() => { if (!ykStart(x.dataset.ykgo, true)) msg('Hier geht das gerade nicht – versuch es woanders.'); }, 300); }); }
