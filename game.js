@@ -458,6 +458,7 @@ function waterNormals() {
 let grass = null, grassCX = 1e9, grassCZ = 1e9;
 const grassTime = { value: 0 };
 const GS = isTouch ? .95 : .62, GR = isTouch ? 30 : 38;
+const SCATTER = [];
 function buildGrass() {
   const g = new T.PlaneGeometry(.055, .5, 1, 3); g.translate(0, .25, 0);
   const g2 = g.clone(); g2.rotateY(Math.PI / 2);
@@ -482,7 +483,7 @@ function updateGrass() {
     const x = (ci + r1) * GS, z = (cj + r2) * GS;
     if ((x - grassCX) ** 2 + (z - grassCZ) ** 2 > GR * GR) continue;
     const h = heightAt(x, z);
-    if (h < 2.3 || h > 62 || onRoad(x, z) || insideBuilding(_v.set(x, h, z))) continue;
+    if (h < 2.3 || h > 62 || onRoad(x, z) || insideBuilding(_v.set(x, h, z)) || crFoot(x, z, .5)) continue;
     if (airports.some(a => Math.abs(x - a.x) < 118 && z > a.z - 12 && z < a.z + 68)) continue;
     const gi = islandAt(x, z); if (gi && gi.type !== 'pirate' && gi.type !== 'sakura' && (gi.type !== 'paradise' || Math.hypot(x - gi.x, z - gi.z) > gi.r * .76)) continue;
     const s = .55 + r1 * .8;
@@ -1271,7 +1272,7 @@ function buildTrees() {
     new PB().cyl('#5a3d33', 0, 1.3, 0, .2, 2.6, 0, 0, 0, GEO.cylL).sph('#f4b6cc', 0, 3.8, 0, 2, 1.6, 2, GEO.ico).sph('#f9cddb', .8, 4.4, -.4, 1.3, 1.1, 1.3, GEO.ico).geo(),
   ];
   const max = [isTouch ? 7000 : 11000, isTouch ? 3500 : 6000, 900];
-  const mats = kinds.map(g => new T.InstancedMesh(g, VCOL, max[kinds.indexOf(g)]));
+  const mats = kinds.map(g => new T.InstancedMesh(g, VCOL, max[kinds.indexOf(g)])); SCATTER.push(...mats.map(m => [m, 3]));
   const cnt = [0, 0, 0], col = new T.Color();
   const tryPlace = (k, x, z, h) => {
     if (cnt[k] >= max[k]) return;
@@ -1313,13 +1314,13 @@ function buildScenery() {
       prev = tops;
     }
   }
-  const pm = new T.InstancedMesh(poleG, VCOL, poles.length);
+  const pm = new T.InstancedMesh(poleG, VCOL, poles.length); SCATTER.push([pm, 1]);
   poles.forEach(([x, y, z, yaw], i) => { _m4.compose(_v.set(x, y - .2, z), _q.setFromAxisAngle(_v2.set(0, 1, 0), yaw), _s.set(1, 1, 1)); pm.setMatrixAt(i, _m4); });
   pm.castShadow = true; scene.add(pm);
   const wg = new T.BufferGeometry(); wg.setAttribute('position', new T.Float32BufferAttribute(wires, 3));
   scene.add(new T.LineSegments(wg, new T.LineBasicMaterial({ color: 0x2a2a2a })));
   // Reisfelder bei Dörfern & auf dem Land
-  const paddy = new T.InstancedMesh(new PB().box('#ffffff', 0, 0, 0, 1, 1, 1).geo(), new T.MeshStandardMaterial({ vertexColors: true, roughness: .35, metalness: .1 }), 1400);
+  const paddy = new T.InstancedMesh(new PB().box('#ffffff', 0, 0, 0, 1, 1, 1).geo(), new T.MeshStandardMaterial({ vertexColors: true, roughness: .35, metalness: .1 }), 1400); SCATTER.push([paddy, 4]);
   const dyke = new PB();
   let np = 0; const col = new T.Color();
   const tryPaddy = (x, z) => {
@@ -1340,7 +1341,7 @@ function buildScenery() {
   if (dyke.parts.length) { const dm = dyke.mesh(VCOL, false); scene.add(dm); }
   // Felsen & Büsche
   const rock = new T.InstancedMesh(new T.IcosahedronGeometry(1, 0), new T.MeshStandardMaterial({ color: 0x8a8378, roughness: .95, flatShading: true }), 3500);
-  const bush = new T.InstancedMesh(new T.IcosahedronGeometry(1, 1), new T.MeshStandardMaterial({ color: 0x3f6a2a, roughness: 1, flatShading: true }), 5000);
+  const bush = new T.InstancedMesh(new T.IcosahedronGeometry(1, 1), new T.MeshStandardMaterial({ color: 0x3f6a2a, roughness: 1, flatShading: true }), 5000); SCATTER.push([rock, 2], [bush, 2]);
   let nr = 0, nb = 0;
   for (let a = 0; a < 90000 && (nr < 3500 || nb < 5000); a++) {
     const x = (rand() - .5) * W, z = (rand() - .5) * W, h = heightAt(x, z);
@@ -2456,7 +2457,7 @@ const enemies = [], projectiles = [], effects = [], clones = [];
 let selChar = 0;
 
 function loadSave() { try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); return s && s.v === 1 ? s : null; } catch (e) { return null; } }
-function snapshot() { return { v: 1, brawl: S.brawl || null, arcade: S.arcade || {}, favs: S.favs || [], park: S.park || [], msDone: S.msDone || [], contacts: S.contacts || [], msCd: S.msCd || {}, train: S.train || {}, auras: S.auras || [], aura: S.aura || null, auraInt: S.auraInt == null ? 2 : S.auraInt, trailOff: !!S.trailOff, doener: S.doener || null, race: S.race || null, raceWins: S.raceWins || 0, msCount: S.msCount || 0, packs: S.packs || [], sights: S.sights || [], sightPics: S.sightPics || [], trip: S.trip || null, villas: S.villas || [], pets: S.pets || [], spyPics: S.spyPics || [], islChest: S.islChest || {}, islFound: S.islFound || [], yokaiPrize: !!S.yokaiPrize, yokai: S.yokai, okikuHair: S.okikuHair, twSetup: S.twSetup, towers: S.towers, skins: S.skins, look: S.look, style: S.style, sxp: S.sxp, xp: S.xp, vehicles: S.vehicles, tune: S.tune, clock: G.clock, katanas: S.katanas, katana: S.katana, yen: S.yen, powers: S.powers, equip: S.equip, lvl: S.lvl, planes: S.planes, owned: S.owned, destroyed: S.destroyed, char: S.char, sel: S.sel, kills: S.kills, pos: HT && hotel ? [hotel.out.x, hotel.out.y, hotel.out.z] : YK.kis ? [YK.kis.back.x, YK.kis.back.y, YK.kis.back.z] : [P.pos.x, P.pos.y, P.pos.z], hp: P.hp, bossWon: !!S.bossWon, hotelWon: !!S.hotelWon, found: S.found || 0, veh: vehSnap(), saved: Date.now() }; }
+function snapshot() { return { v: 1, brawl: S.brawl || null, arcade: S.arcade || {}, favs: S.favs || [], park: S.park || [], msDone: S.msDone || [], contacts: S.contacts || [], msCd: S.msCd || {}, train: S.train || {}, auras: S.auras || [], aura: S.aura || null, auraInt: S.auraInt == null ? 2 : S.auraInt, trailOff: !!S.trailOff, doener: S.doener || null, race: S.race || null, raceWins: S.raceWins || 0, biz: S.biz || {}, jewel: S.jewel || null, jobs: S.jobs || {}, crCd: S.crCd || {}, msCount: S.msCount || 0, packs: S.packs || [], sights: S.sights || [], sightPics: S.sightPics || [], trip: S.trip || null, villas: S.villas || [], pets: S.pets || [], spyPics: S.spyPics || [], islChest: S.islChest || {}, islFound: S.islFound || [], yokaiPrize: !!S.yokaiPrize, yokai: S.yokai, okikuHair: S.okikuHair, twSetup: S.twSetup, towers: S.towers, skins: S.skins, look: S.look, style: S.style, sxp: S.sxp, xp: S.xp, vehicles: S.vehicles, tune: S.tune, clock: G.clock, katanas: S.katanas, katana: S.katana, yen: S.yen, powers: S.powers, equip: S.equip, lvl: S.lvl, planes: S.planes, owned: S.owned, destroyed: S.destroyed, char: S.char, sel: S.sel, kills: S.kills, pos: HT && hotel ? [hotel.out.x, hotel.out.y, hotel.out.z] : YK.kis ? [YK.kis.back.x, YK.kis.back.y, YK.kis.back.z] : [P.pos.x, P.pos.y, P.pos.z], hp: P.hp, bossWon: !!S.bossWon, hotelWon: !!S.hotelWon, found: S.found || 0, veh: vehSnap(), saved: Date.now() }; }
 // Fahrzeug, in dem man sitzt, mitspeichern (damit es nach einem Update / Weiterspielen noch da ist)
 function vehSnap() {
   const v = P.veh; if (!v || BM) return null;
@@ -6429,7 +6430,7 @@ function msSpotAt(spec, need) {
   return new T.Vector3(s.x, groundAt(s.x, s.z), s.z);
 }
 function msInit() {
-  MS.init = true;
+  MS.init = true; crBuild();
   for (const k in SITES) MS.sites[k] = msSpotAt(SITES[k], SITES[k][3]);
   for (const id in CONTACTS) {
     const c = CONTACTS[id], pos = (c.pos && c.pos()) || msSpotAt(c.at, c.garage || c.shop ? 8 : 3), h = buildHumanoid(c.cfg());
@@ -7617,6 +7618,7 @@ function raceClean() {
 /* ----- Online: Einladungen, Start, Fortschritt ----- */
 function rcNet(m) {
   const d = m.d || {}, from = m.from, name = m.name || 'Spieler';
+  if (d.k === 'cuff') { cuffed(name); return; }
   if (d.k === 'inv') {
     if (RC.on || RC.guest || G.ui === 'brawl' || BR.on) { netSend({ t: 'rc', to: from, d: { k: 'no' } }); return; }
     const cls = d.cls ? 'bike' : 'car', kinds = RACE_KINDS[cls]; let veh = 0;
@@ -7690,6 +7692,263 @@ function wireSettings(b) {
   const kr = b.querySelector('#sKeyReset'); if (kr) kr.onclick = () => { SET.keys = {}; setSave(); setApply(); renderPhone(); msg('Tasten zurückgesetzt'); };
   const ar = b.querySelector('#sAllReset'); if (ar) ar.onclick = () => { if (!confirm('Alle Einstellungen auf Standard zurücksetzen?')) return; SET = Object.assign({}, SET_DEF, { keys: {} }); setSave(); setApply(); renderPhone(); };
 }
+/* ================= Stadtleben: Banken, Tankstellen, Einbrüche, Juweliere, eigene Geschäfte und Jobs ================= */
+const CR = { banks: [], gas: [], jewel: [], houses: [], biz: [], roofs: [], built: false, sel: null };
+function wSet(n, why) { if (duel || BR.on || P.dead > 0) return; if (WT.lvl < n) { WT.lvl = n; WT.lost = 0; msg('🚨 ' + '★'.repeat(n) + ' Fahndung! ' + why, true); sfx('hurt'); } }
+const crCd = id => Math.max(0, Math.ceil((((S.crCd || {})[id] || 0) - Date.now()) / 60000));
+const crSetCd = (id, min) => { (S.crCd || (S.crCd = {}))[id] = Date.now() + min * 60000; };
+// Gebäude mit begehbarem Innenraum (Tür an der Südseite +z); das Dach verschwindet, wenn man drin ist
+function crShell(x, z, w, d, h, wall, roofCol, opt = {}) {
+  const b = new PB(), y = Math.max(heightAt(x - w / 2, z - d / 2), heightAt(x + w / 2, z - d / 2), heightAt(x - w / 2, z + d / 2), heightAt(x + w / 2, z + d / 2), heightAt(x, z)) + .05, t = .3, dw = opt.door || 2.4;
+  const wallB = (cx, cz, ww, dd) => { b.box(wall, cx, y + h / 2, cz, ww, h, dd); addCollider({ x: cx, z: cz, hw: ww / 2, hd: dd / 2, top: y + h }); };
+  b.box(opt.floor || '#b89a70', x, y - .25, z, w + .4, .6, d + .4);
+  wallB(x, z - d / 2, w, t); wallB(x - w / 2, z, t, d); wallB(x + w / 2, z, t, d);
+  const sw = (w - dw) / 2; wallB(x - dw / 2 - sw / 2, z + d / 2, sw, t); wallB(x + dw / 2 + sw / 2, z + d / 2, sw, t);
+  b.box(wall, x, y + h - .4, z + d / 2, dw, .8, t).box('#3a2a1a', x - dw / 2 - .1, y + (h - .8) / 2, z + d / 2 + .02, .15, h - .8, .34).box('#3a2a1a', x + dw / 2 + .1, y + (h - .8) / 2, z + d / 2 + .02, .15, h - .8, .34);
+  for (const s2 of [-1, 1]) if (sw > 3) b.box('#9fd4ff', x + s2 * (dw / 2 + sw / 2), y + h * .55, z + d / 2 + .17, Math.min(2.4, sw - 1), 1.2, .05);
+  scene.add(b.mesh());
+  const rb = new PB(); if (opt.flat) rb.box(roofCol, x, y + h + .15, z, w + .8, .3, d + .8); else rb.box(roofCol, x, y + h + .1, z, w + .6, .2, d + .6).pyr(roofCol, x, y + h + .2, z, w + 1.4, opt.rh || 2.2, d + 1.4);
+  const roof = rb.mesh(); scene.add(roof); CR.roofs.push({ x, z, w, d, top: y + h, roof });
+  return { x, z, y, w, d, h, door: new T.Vector3(x, y, z + d / 2 + 1.4), b2: new PB() };
+}
+function crFin(s) { scene.add(s.b2.mesh()); }
+function crSpot(pl, r0, r1, need) { const sp = freeSpot(pl.x, pl.z, r0, r1, need); return sp && !islandAt(sp.x, sp.z, 10) ? sp : null; }
+function crNpc(cfg, x, y, z, face) { const h = buildHumanoid(cfg); h.root.position.set(x, y, z); h.root.rotation.y = face; scene.add(h.root); animH(h, .016, { speed: 0 }); return h; }
+function crBuild() {
+  if (CR.built) return; CR.built = true;
+  const city = n => placeBy[n];
+  // Banken
+  for (const n of ['Tokio', 'Osaka', 'Sapporo', 'Fukuoka']) { const pl = city(n); if (!pl) continue; const sp = crSpot(pl, pl.size * .25 || 40, 160, 13); if (!sp) continue;
+    const s = crShell(sp.x, sp.z, 22, 16, 6, '#ece6d8', '#6a7a8a', { flat: true, door: 3 }); const y = s.y, b = s.b2;
+    for (const cx of [-8, -4, 4, 8]) b.cyl('#f4f0e6', sp.x + cx, y + 3, sp.z + 8.6, .4, 6);
+    b.box('#f4f0e6', sp.x, y + 6.4, sp.z + 8.6, 22, .8, 1.2).box('#8a6a3a', sp.x, y + .55, sp.z + 1.5, 14, 1.1, 1).box('#e8d9b0', sp.x, y + 1.15, sp.z + 1.5, 14.2, .1, 1.2);
+    addCollider({ x: sp.x, z: sp.z + 1.5, hw: 7, hd: .5, top: y + 1.2 });
+    // Tresorraum hinten
+    b.box('#b8b4ac', sp.x - 6.5, y + 3, sp.z - 3, 9, 6, .5).box('#b8b4ac', sp.x + 6.5, y + 3, sp.z - 3, 9, 6, .5); addCollider({ x: sp.x - 6.5, z: sp.z - 3, hw: 4.5, hd: .25, top: y + 6 }); addCollider({ x: sp.x + 6.5, z: sp.z - 3, hw: 4.5, hd: .25, top: y + 6 });
+    for (let i = 0; i < 6; i++) b.box('#2fbf6b', sp.x - 3 + (i % 3) * 3, y + .4 + Math.floor(i / 3) * .6, sp.z - 6.5, 1.4, .55, .9);
+    const vd = new PB().cyl('#8a8e96', 0, 0, 0, 1.9, .5, Math.PI / 2).cyl('#c9ccd1', 0, 0, .3, .6, .3, Math.PI / 2).box('#c9ccd1', 0, 0, .45, 1.6, .15, .1).mesh(); vd.position.set(sp.x, y + 2, sp.z - 3); scene.add(vd);
+    const vcol = { x: sp.x, z: sp.z - 3, hw: 2, hd: .3, top: y + 6 }; addCollider(vcol); b.box('#b8b4ac', sp.x, y + 5, sp.z - 3, 4, 2, .5);
+    crFin(s); const lb = makeLabel('🏦 BANK ' + n.toUpperCase(), 1.3, { color: '#fff', bg: 'rgba(31,58,106,.92)', stroke: null }); lb.position.set(sp.x, y + 8, sp.z + 8.6); scene.add(lb);
+    const emp = crNpc(hum({ outfit: 'uniform', top: '#1f3a6a', bottom: '#1f2a3a', shirt: '#fff', acc1: '#c62f2f', hair: 'bob' }), sp.x, y, sp.z + .4, 0);
+    CR.banks.push({ id: 'bank_' + n, name: n, s, emp, vd, vcol, vault: new T.Vector3(sp.x, y, sp.z - 2.2), cash: new T.Vector3(sp.x, y, sp.z - 6), desk: new T.Vector3(sp.x, y, sp.z + 2.6) }); }
+  // Tankstellen
+  for (const n of ['Tokio', 'Osaka', 'Nagoya', 'Kyoto', 'Sendai', 'Hiroshima', 'Sapporo', 'Kagoshima', 'Niigata', 'Kanazawa']) { const pl = city(n); if (!pl) continue; const sp = crSpot(pl, (pl.size || 60) * .5, 220, 10); if (!sp) continue;
+    const s = crShell(sp.x, sp.z - 4, 8, 6, 3.4, '#f2f2f2', '#c62f2f', { flat: true }), y = s.y, b = s.b2;
+    for (const cx of [-5, 5]) for (const cz of [3, 9]) { b.box('#d8d8d8', sp.x + cx, y + 2.4, sp.z + cz, .35, 4.8, .35); addCollider({ x: sp.x + cx, z: sp.z + cz, hw: .2, hd: .2, top: y + 4.8 }); }
+    b.box('#c62f2f', sp.x, y + 5, sp.z + 6, 12, .6, 8).box('#ffd23f', sp.x, y + 4.62, sp.z + 6, 12.1, .15, 8.1);
+    for (const cx of [-2, 2]) { b.box('#3a3a40', sp.x + cx, y + .8, sp.z + 6, .8, 1.6, .5).box('#ffd23f', sp.x + cx, y + 1.3, sp.z + 6.26, .5, .3, .02); addCollider({ x: sp.x + cx, z: sp.z + 6, hw: .4, hd: .25, top: y + 1.6 }); }
+    b.box('#8a6a3a', sp.x, y + .55, sp.z - 5, 4, 1.1, .8); addCollider({ x: sp.x, z: sp.z - 5, hw: 2, hd: .4, top: y + 1.1 }); crFin(s);
+    const lb = makeLabel('⛽ TANKE ' + n, 1, { color: '#fff', bg: 'rgba(198,47,47,.92)', stroke: null }); lb.position.set(sp.x, y + 6, sp.z + 6); scene.add(lb);
+    const emp = crNpc(hum({ outfit: 'uniform', top: '#c62f2f', bottom: '#2a2a30', shirt: '#fff', acc1: '#ffd23f', hair: 'short' }), sp.x, y, sp.z - 5.9, 0);
+    CR.gas.push({ id: 'gas_' + n, name: n, emp, desk: new T.Vector3(sp.x, y, sp.z - 4.1), pos: new T.Vector3(sp.x, y, sp.z + 6) }); }
+  // Juweliere
+  for (const n of ['Tokio', 'Osaka', 'Kyoto']) { const pl = city(n); if (!pl) continue; const sp = crSpot(pl, 30, 170, 7); if (!sp) continue;
+    const s = crShell(sp.x, sp.z, 10, 8, 4, '#2a2a34', '#ffd23f', { flat: true }), y = s.y, b = s.b2;
+    for (const cx of [-3, 0, 3]) { b.box('#e8e2d4', sp.x + cx, y + .5, sp.z - 1, 2, 1, .8).box('#c8f0ff', sp.x + cx, y + 1.2, sp.z - 1, 2, .4, .8).box('#ffd23f', sp.x + cx, y + 1.05, sp.z - 1, .3, .1, .3); addCollider({ x: sp.x + cx, z: sp.z - 1, hw: 1, hd: .4, top: y + 1.4 }); }
+    crFin(s); const lb = makeLabel('💍 JUWELIER ' + n, 1, { color: '#111', bg: 'rgba(255,210,63,.95)', stroke: null }); lb.position.set(sp.x, y + 5.4, sp.z + 4); scene.add(lb);
+    crNpc(hum({ f: 1, outfit: 'school', top: '#111', bottom: '#111', shirt: '#f2f2f2', acc1: '#ffd23f', hair: 'ponytail' }), sp.x, y, sp.z - 2.4, 0);
+    CR.jewel.push({ name: n, desk: new T.Vector3(sp.x, y, sp.z - .2) }); }
+  // Häuser, in die man einbrechen kann
+  for (const n of ['Tokio', 'Osaka', 'Kyoto', 'Nagoya', 'Sapporo', 'Fukuoka', 'Sendai', 'Hiroshima']) { const pl = city(n); if (!pl) continue;
+    for (let k = 0; k < 2; k++) { const sp = crSpot(pl, 50 + k * 40, 240, 8); if (!sp) continue;
+      const s = crShell(sp.x, sp.z, 12, 10, 3.6, pick(['#f2eee6', '#e8dcc8', '#dfe6ea']), pick(['#b02a20', '#2a2a34', '#3a4a6a']), { rh: 2.6 }), y = s.y, b = s.b2, X = sp.x, Z = sp.z;
+      b.box('#b8b4ac', X - 2, y + 1.8, Z - 1, .2, 3.6, 8).box('#6a3a2a', X - 4.2, y + .4, Z - 3.5, 3, .8, 1.2).box('#3a4a7a', X + 3.5, y + .45, Z - 3.4, 3, .9, 2).box('#f2f2f2', X + 3.5, y + .95, Z - 3.4, 2.8, .1, 1.8)
+       .box('#5a3d33', X + 2, y + .4, Z + 1.5, 1.6, .8, 1).box('#111', X - 4.6, y + 1.2, Z + .5, .2, .9, 1.6).box('#8a6a3a', X + 5.4, y + 1, Z + 1.5, .6, 2, 2);
+      addCollider({ x: X - 2, z: Z - 1, hw: .1, hd: 4, top: y + 3.6 }); crFin(s);
+      const loot = [[X - 4.2, Z - 3.5], [X + 3.5, Z - 3.4], [X + 2, Z + 1.5], [X + 5.2, Z + 1.5], [X - 4.3, Z + .5], [X + 0, Z - 3.8]].map(([a, c]) => new T.Vector3(a, y + 1, c));
+      CR.houses.push({ id: 'haus_' + n + k, name: n, s, door: s.door, loot }); } }
+  // Eigene Geschäfte
+  setTimeout(crClearScatter, 0);
+  for (const [id, d] of Object.entries(BIZ)) { const pl = city(d.city); if (!pl) continue; const sp = crSpot(pl, 30, 200, 7); if (!sp) continue;
+    const s = crShell(sp.x, sp.z, 12, 9, 4, d.wall, d.roof, { flat: true }), y = s.y, b = s.b2;
+    b.box(d.roof, sp.x, y + 3.3, sp.z + 5.4, 10, .15, 1.8, 0, -.25).box('#8a6a3a', sp.x, y + .55, sp.z - 1, 7, 1.1, .9).box('#f2f2f2', sp.x, y + 1.15, sp.z - 1, 7.2, .1, 1.1); addCollider({ x: sp.x, z: sp.z - 1, hw: 3.5, hd: .45, top: y + 1.2 });
+    crFin(s); const lb = makeLabel(d.ic + ' ' + d.name, 1.1, { color: '#fff', bg: 'rgba(20,16,28,.88)', stroke: null }); lb.position.set(sp.x, y + 5.4, sp.z + 4.6); scene.add(lb);
+    CR.biz.push({ id, d, desk: new T.Vector3(sp.x, y, sp.z + .2), lab: lb }); }
+}
+function crFoot(x, z, m) { for (const r of CR.roofs) if (Math.abs(x - r.x) < r.w / 2 + m && Math.abs(z - r.z) < r.d / 2 + m) return true; return false; }
+function crClearScatter() {
+  const m4 = new T.Matrix4(), p = new T.Vector3(), q = new T.Quaternion(), sc = new T.Vector3(), zero = new T.Matrix4().makeScale(0, 0, 0);
+  for (const [im, mg] of SCATTER) { let ch = false; for (let i = 0; i < im.count; i++) { im.getMatrixAt(i, m4); m4.decompose(p, q, sc); if (sc.x === 0) continue; const ex = mg + Math.max(sc.x, sc.z) * .6;
+    if (crFoot(p.x, p.z, ex + 1.5)) { im.setMatrixAt(i, zero); ch = true; } } if (ch) im.instanceMatrix.needsUpdate = true; }
+  grassCX = 1e9;
+}
+function crRoofTick() { CR.inside = false; for (const r of CR.roofs) { if (Math.abs(r.x - camera.position.x) > 40 || Math.abs(r.z - camera.position.z) > 40) { if (!r.roof.visible) r.roof.visible = true; continue; }
+  const inside = Math.abs(P.pos.x - r.x) < r.w / 2 && Math.abs(P.pos.z - r.z) < r.d / 2 && P.pos.y < r.top; r.roof.visible = !inside; if (inside) CR.inside = true; } }
+/* ----- Banküberfall ----- */
+MBY.bankraub = { id: 'bankraub', crime: true, name: 'Banküberfall', reward: 0,
+  start(st) { st.k = CR.sel; if (!st.k) return 'abort'; st.s = 0; st.bag = 0; const k = st.k, s = k.s;
+    st.g = [-1, 1].map(sd => msThug('polizei', s.x + sd * 7, s.y, s.z + 3, { gun: true, face: Math.PI, hp: 80 })); st.g.forEach(e => { e.alert = true; }); wSet(2, 'Der Banküberfall hat begonnen!'); msg('😠 „Hände hoch! Das ist ein Überfall!“', true); },
+  tick(st, dt) { const k = st.k; k.emp.sL.rotation.x = k.emp.sR.rotation.x = -2.9;
+    if (st.s === 0) { msGoal('🏦 Geh zum Tresor und bring Sprengstoff an (E)', k.vault); MS.acts = [{ pos: k.vault, r: 2.6, label: '💣 Sprengstoff anbringen', act: () => { st.s = 1; st.t = 5; sfx('beep'); msg('💣 Sprengstoff scharf! Geh in Deckung!', true); } }]; }
+    else if (st.s === 1) { MS.acts = []; st.t -= dt; msGoal('💣 Geh in Deckung! Explosion in ' + Math.ceil(st.t) + ' s', k.vault); if (Math.floor(st.t * 2) !== st.bp) { st.bp = Math.floor(st.t * 2); sfx('beep'); }
+      if (st.t <= 0) { st.s = 2; sfx('boom'); C.shake = .8; particles.emit(_v.copy(k.vault).setY(k.vault.y + 2), 120, '#ffb347', { speed: 12, size: 2, life: .8 }); particles.emit(_v.copy(k.vault).setY(k.vault.y + 2), 60, '#666', { speed: 5, size: 3, life: 1.6, up: 2 });
+        k.vd.visible = false; removeCollider(k.vcol); if (d2(P.pos, k.vault) < 4) hurtPlayer(35); wSet(4, 'Der Tresor wurde gesprengt!'); st.left = [0, 1, 2].map(i => ({ p: new T.Vector3(k.cash.x - 3 + i * 3, k.cash.y, k.cash.z), m: glowItem('💰 Geld', '#2fbf6b', new T.Vector3(k.cash.x - 3 + i * 3, k.cash.y + .8, k.cash.z)) })); } }
+    else if (st.s === 2) { const left = st.left.filter(q => q.m); msGoal('💰 Schnapp dir das Geld aus dem Tresor (E) · ¥' + st.bag.toLocaleString('de-DE'), left[0] && left[0].p);
+      MS.acts = left.map(q => ({ pos: q.p, r: 2.4, label: '💰 Geld einpacken', act: () => { scene.remove(q.m); q.m = null; const v = 5000 + ((rand() * 4000) | 0); st.bag += v; sfx('coin'); msg('💰 +¥' + v.toLocaleString('de-DE') + ' in der Tasche!'); } }));
+      if (!left.length) { st.s = 3; MS.acts = []; msg('🏃 Raus hier! Hänge die Polizei ab, um die Beute zu behalten!', true); } }
+    else { const d = d2(msMe(), k.s); msGoal(WT.lvl ? '🚔 Hänge die Polizei ab (' + '★'.repeat(WT.lvl) + ') · Beute ¥' + st.bag.toLocaleString('de-DE') : '🏃 Weg von der Bank (' + Math.round(d) + ' / 200 m)', null);
+      if (!WT.lvl && d > 200) { st.pay = st.bag; return 'done'; } } },
+  end(st) { const k = st.k; if (!k) return; crSetCd(k.id, 20); setTimeout(() => { k.vd.visible = true; if (!colliders.includes(k.vcol)) addCollider(k.vcol); }, 4000); k.emp.sL.rotation.x = k.emp.sR.rotation.x = 0; } };
+/* ----- Tankstelle ausrauben ----- */
+MBY.tankraub = { id: 'tankraub', crime: true, name: 'Tankstellen-Überfall', reward: 0,
+  start(st) { st.k = CR.sel; if (!st.k) return 'abort'; st.t = 6; msg('😠 „Kasse auf! Schnell!“', true); },
+  tick(st, dt) { const k = st.k; k.emp.sL.rotation.x = k.emp.sR.rotation.x = -2.9; const d = d2(P.pos, k.desk);
+    if (d > 5) { return 'fail:Du bist zu früh weggelaufen.'; }
+    st.t -= dt; msGoal('💰 Der Kassierer packt das Geld ein … bleib hier (' + Math.ceil(st.t) + ' s)', k.desk); if (rand() < .1) sfx('coin');
+    if (st.t <= 0) { st.pay = 1200 + ((rand() * 1500) | 0); wSet(2, 'Die Tankstelle hat Alarm geschlagen!'); return 'done'; } },
+  end(st) { if (st.k) { crSetCd(st.k.id, 10); st.k.emp.sL.rotation.x = st.k.emp.sR.rotation.x = 0; } } };
+/* ----- Einbruch ----- */
+MBY.einbruch = { id: 'einbruch', crime: true, name: 'Einbruch', reward: 0,
+  start(st) { st.k = CR.sel; if (!st.k) return 'abort'; st.t = 45; st.cash = 0; st.jw = []; st.items = st.k.loot.map(p => { const j = rand() < .5; return { p, j, m: glowItem(j ? '💍 Schmuck' : '💴 Geld', j ? '#ffd23f' : '#2fbf6b', new T.Vector3(p.x, p.y - .2, p.z)) }; }); msg('🔓 Tür geknackt! In 45 Sekunden kommt die Polizei!', true); sfx('door'); },
+  tick(st, dt) { const k = st.k, was = st.t; st.t -= dt; if (was > 0 && st.t <= 0) { wSet(3, 'Die Nachbarn haben die Polizei gerufen!'); sfx('hurt'); }
+    const left = st.items.filter(q => q.m), d = d2(msMe(), k.s);
+    MS.acts = left.map(q => ({ pos: q.p, r: 1.8, label: q.j ? '💍 Schmuck einstecken' : '💴 Geld einstecken', act: () => { scene.remove(q.m); q.m = null; sfx('coin'); if (q.j) { const v = 600 + ((rand() * 1200) | 0); st.jw.push(v); msg('💍 Schmuck eingesteckt (Wert ca. ¥' + v + ') – beim Juwelier verkaufen!'); } else { const v = 200 + ((rand() * 700) | 0); st.cash += v; msg('💴 +¥' + v); } } }));
+    msGoal((st.t > 0 ? '🚨 Polizei in ' + Math.ceil(st.t) + ' s · ' : '🚔 Die Polizei kommt! ') + (left.length ? 'Klau Geld & Schmuck (' + (st.items.length - left.length) + '/' + st.items.length + ') oder hau ab' : 'Hau ab!') + ' · ' + Math.round(d) + '/70 m', left.length && d < 12 ? left[0].p : null);
+    if (d > 70) { if (!st.cash && !st.jw.length) return 'fail:Du hast nichts mitgenommen.'; st.pay = st.cash; return 'done'; } },
+  end(st) { if (st.k) crSetCd(st.k.id, 15); },
+  onWin(st) { const j = S.jewel || (S.jewel = { n: 0, v: 0 }); j.n += st.jw.length; j.v += st.jw.reduce((a, b) => a + b, 0); if (st.jw.length) setTimeout(() => msg('💍 Du hast ' + j.n + ' Schmuckstücke. Verkauf sie beim Juwelier (💍 auf der Karte)!', true), 2000); } };
+function crInteract(consider) {
+  if (!CR.built) return;
+  const near = (p, r) => Math.abs(p.x - P.pos.x) < r && Math.abs(p.z - P.pos.z) < r;
+  for (const k of CR.banks) if (near(k.desk, 6)) { const cd = crCd(k.id); consider(k.desk, 2.6, cd ? `🏦 Der Tresor ist leer – wieder voll in ${cd} min` : '😠 Angestellten bedrohen (Bank ausrauben · ★★★★)', () => { if (cd) return msg('Der Tresor wird gerade neu befüllt.'); CR.sel = k; msStart('bankraub'); }); }
+  for (const k of CR.gas) if (near(k.desk, 5)) { const cd = crCd(k.id); consider(k.desk, 2.2, cd ? `⛽ Die Kasse ist leer – in ${cd} min wieder` : '😠 Tankstelle ausrauben (★★)', () => { if (cd) return; CR.sel = k; msStart('tankraub'); }); }
+  for (const k of CR.houses) if (near(k.door, 4) && !MS.cur) { const cd = crCd(k.id); consider(k.door, 1.8, cd ? `🏠 Hier warst du schon – in ${cd} min wieder` : '🔓 Einbrechen (★★★ nach 45 s)', () => { if (cd) return; CR.sel = k; msStart('einbruch'); }); }
+  for (const k of CR.jewel) if (near(k.desk, 5)) { const j = S.jewel || { n: 0, v: 0 }; consider(k.desk, 2.4, j.n ? `💍 Schmuck verkaufen (${j.n} Stück · ¥${j.v.toLocaleString('de-DE')})` : '💍 Juwelier: „Haben Sie Schmuck zu verkaufen?“', () => { if (!j.n) return msg('💍 Du hast keinen Schmuck. Den findest du z. B. bei Einbrüchen.'); S.yen += j.v; sfx('coin'); msg('💍 Schmuck verkauft: +¥' + j.v.toLocaleString('de-DE'), true); S.jewel = { n: 0, v: 0 }; save(); }); }
+  for (const k of CR.biz) if (near(k.desk, 5)) { const o = (S.biz || {})[k.id]; consider(k.desk, 2.6, o ? `${k.d.ic} Dein ${k.d.name} · Kasse ¥${bizCash(k.id)}` : `${k.d.ic} ${k.d.name} kaufen (¥${k.d.price.toLocaleString('de-DE')})`, () => openBiz(k)); }
+}
+/* ----- Eigene Geschäfte: kaufen, selbst arbeiten (Minispiel), dann läuft der Laden eine Weile von allein ----- */
+const BIZ = {
+  ramen: { name: 'Ramen-Laden', ic: '🍜', city: 'Tokio', price: 25000, wall: '#f2e6c8', roof: '#c62f2f', items: [['🍜', 'Nudeln'], ['🥚', 'Ei'], ['🥩', 'Chashu'], ['🌿', 'Lauch'], ['🍥', 'Naruto'], ['🌶', 'Chili']], who: ['Salaryman', 'Schülerin', 'Opa', 'Touristin', 'Sumo-Ringer'] },
+  blumen: { name: 'Blumenladen', ic: '🌸', city: 'Kyoto', price: 15000, wall: '#fde3ec', roof: '#2fbf6b', items: [['🌹', 'Rose'], ['🌷', 'Tulpe'], ['🌻', 'Sonnenblume'], ['🌸', 'Kirschblüte'], ['🌼', 'Margerite'], ['🎀', 'Schleife']], who: ['Braut', 'Oma', 'Verliebter', 'Lehrerin', 'Kind'] },
+  cafe: { name: 'Café', ic: '☕', city: 'Osaka', price: 20000, wall: '#e8dcc8', roof: '#6a3a2a', items: [['☕', 'Kaffee'], ['🥛', 'Milch'], ['🧊', 'Eis'], ['🍫', 'Schoko'], ['🍰', 'Kuchen'], ['🍵', 'Matcha']], who: ['Studentin', 'Gamer', 'Chefin', 'Künstler', 'Polizist'] },
+  sushi: { name: 'Sushi-Bar', ic: '🍣', city: 'Fukuoka', price: 30000, wall: '#f4f0e6', roof: '#1f2a4a', items: [['🍚', 'Reis'], ['🐟', 'Lachs'], ['🦐', 'Garnele'], ['🥑', 'Avocado'], ['🥒', 'Gurke'], ['🟢', 'Wasabi']], who: ['Feinschmecker', 'Familie', 'Fischer', 'Sängerin', 'Ninja'] },
+  werkstatt: { name: 'Autowerkstatt', ic: '🔧', city: 'Nagoya', price: 40000, wall: '#c9ccd1', roof: '#ff7a1a', items: [['🛞', 'Reifen'], ['🔋', 'Batterie'], ['🛢', 'Öl'], ['💡', 'Licht'], ['🔩', 'Schrauben'], ['🧽', 'Waschen']], who: ['Taxifahrer', 'Rennfahrerin', 'Bauer', 'Pizzabote', 'Yakuza-Opa'] },
+};
+const BIZ_RATE = [0, 30, 60, 110], BIZ_UP = [0, 0, 20000, 50000];
+function bizCash(id) { const o = (S.biz || {})[id]; if (!o) return 0; const now = Date.now(), until = Math.min(now, o.open || 0), mins = Math.max(0, (until - (o.t || now)) / 60000); return Math.floor(Math.min(mins, 180) * BIZ_RATE[o.lvl || 1]); }
+function openBiz(k) {
+  const d = k.d, o = (S.biz || {})[k.id];
+  $('liftT').textContent = d.ic + ' ' + d.name + ' · ' + d.city;
+  if (!o) { $('liftB').innerHTML = `<p class="pnote">Kauf den Laden für <b>¥${d.price.toLocaleString('de-DE')}</b>. Du musst selbst arbeiten: Bediene die Kunden in einer Schicht (Minispiel). Nach jeder Schicht ist der Laden <b>3 Stunden</b> geöffnet und verdient von allein Geld.</p><button class="buy" id="bzBuy" ${S.yen < d.price ? 'disabled' : ''}>Kaufen</button>`;
+    $('bzBuy').onclick = () => { if (S.yen < d.price) return; S.yen -= d.price; (S.biz || (S.biz = {}))[k.id] = { lvl: 1, t: Date.now(), open: 0 }; sfx('buy'); save(); msg('🎉 Der ' + d.name + ' gehört jetzt dir!', true); openBiz(k); }; }
+  else { const open = Math.max(0, Math.ceil(((o.open || 0) - Date.now()) / 60000)), lv = o.lvl || 1, up = BIZ_UP[lv + 1];
+    $('liftB').innerHTML = `<p class="pnote">Stufe <b>${lv}</b> · ${open ? '🟢 Geöffnet noch ' + Math.floor(open / 60) + ' h ' + (open % 60) + ' min' : '🔴 Geschlossen – arbeite eine Schicht, dann öffnet der Laden!'} · verdient ¥${BIZ_RATE[lv]}/Min. wenn geöffnet</p>
+      <p class="pnote">💰 In der Kasse: <b>¥${bizCash(k.id).toLocaleString('de-DE')}</b></p>
+      <div class="opts"><button class="buy" id="bzWork">👷 Schicht arbeiten</button><button class="opt" id="bzCash" ${bizCash(k.id) ? '' : 'disabled'}>💰 Kasse leeren</button>${up ? `<button class="opt" id="bzUp" ${S.yen < up ? 'disabled' : ''}>⬆️ Ausbauen (¥${up.toLocaleString('de-DE')})</button>` : ''}</div>`;
+    $('bzWork').onclick = () => bizShift(k);
+    $('bzCash').onclick = () => { const c = bizCash(k.id); S.yen += c; o.t = Date.now(); sfx('coin'); msg('💰 +¥' + c.toLocaleString('de-DE')); save(); openBiz(k); };
+    if ($('bzUp')) $('bzUp').onclick = () => { if (S.yen < up) return; S.yen -= up; S.yen += bizCash(k.id); o.t = Date.now(); o.lvl = lv + 1; sfx('buy'); save(); openBiz(k); }; }
+  if (G.ui !== 'lift') openUI('lift');
+}
+function bizShift(k) {
+  const d = k.d, o = S.biz[k.id], lv = o.lvl || 1, W2 = { n: 0, ok: 0, err: 0, pay: 0, sel: new Set(), want: null, t: 0, iv: null };
+  const next = () => { W2.n++; W2.sel.clear(); const n = 2 + Math.min(2, Math.floor(rand() * (1 + W2.n / 3))), pool = d.items.map((_, i) => i).sort(() => rand() - .5); W2.want = pool.slice(0, n).sort(); W2.who = pick(d.who); W2.t = 14 - Math.min(5, W2.n * .4); draw(); };
+  const done = () => { clearInterval(W2.iv); const win = W2.err < 3; if (win) { o.open = Date.now() + 3 * 3600000; if (!o.t || o.t < Date.now() - 4 * 3600000) o.t = Date.now(); }
+    S.yen += W2.pay; save(); sfx(win ? 'coin' : 'hurt');
+    $('liftB').innerHTML = `<p class="pnote">${win ? '🎉 Schicht geschafft!' : '😓 Zu viele Fehler – Schicht vorbei.'} ${W2.ok} von ${W2.n} Kunden zufrieden.</p><p class="pnote">💰 Verdient: <b>¥${W2.pay.toLocaleString('de-DE')}</b>${win ? '<br>🟢 Dein Laden ist jetzt 3 Stunden geöffnet!' : ''}</p><button class="buy" id="bzBack">OK</button>`;
+    $('bzBack').onclick = () => openBiz(k); };
+  const judge = () => { const g = [...W2.sel].sort(), ok = g.length === W2.want.length && g.every((v, i) => v === W2.want[i]);
+    if (ok) { const tip = Math.round(W2.t * 6); W2.ok++; W2.pay += 120 * lv + tip; sfx('ding'); } else { W2.err++; sfx('hurt'); }
+    if (W2.n >= 8 || W2.err >= 3) done(); else next(); };
+  const draw = () => { $('liftB').innerHTML = `<p class="pnote">Kunde ${W2.n}/8 · ✅ ${W2.ok} · ❌ ${W2.err}/3 · 💰 ¥${W2.pay}</p>
+    <div class="scard"><div class="t">🙋 ${W2.who} möchte:</div><p style="font-size:30px;letter-spacing:6px">${W2.want.map(i => d.items[i][0]).join(' ')}</p><p>⏱ <b id="bzT">${Math.ceil(W2.t)}</b> s</p></div>
+    <div class="opts">${d.items.map(([e, n], i) => `<button class="opt ${W2.sel.has(i) ? 'on' : ''}" data-bzi="${i}">${e} ${n}</button>`).join('')}</div><button class="buy" id="bzOk">✅ Fertig – servieren!</button>`;
+    $('liftB').querySelectorAll('[data-bzi]').forEach(x => x.onclick = () => { const i = +x.dataset.bzi; W2.sel.has(i) ? W2.sel.delete(i) : W2.sel.add(i); sfx('beep'); draw(); });
+    $('bzOk').onclick = judge; };
+  W2.iv = setInterval(() => { if (G.ui !== 'lift' || !$('bzT')) { if (G.ui !== 'lift') clearInterval(W2.iv); return; } W2.t -= .25; $('bzT').textContent = Math.max(0, Math.ceil(W2.t)); if (W2.t <= 0) { msg('⏱ Zu langsam!'); judge(); } }, 250);
+  $('liftT').textContent = d.ic + ' Schicht im ' + d.name; next();
+}
+/* ----- Jobs (Handy-App 💼) ----- */
+function jobCity() { return places.filter(p => p.type === 'city' || p.type === 'village').sort((a, b) => d2(a, P.pos) - d2(b, P.pos))[0]; }
+function jobSpot(r0, r1, need = 1.5) { for (let k = 0; k < 20; k++) { const a = rand() * TAU, r = r0 + rand() * (r1 - r0), sp = freeSpot(P.pos.x + Math.sin(a) * r, P.pos.z + Math.cos(a) * r, 0, 30, need); if (sp && !islandAt(sp.x, sp.z, 5) && heightAt(sp.x, sp.z) > 1.4) { reserved.pop(); return new T.Vector3(sp.x, groundAt(sp.x, sp.z), sp.z); } } return null; }
+function jobRoad(r0, r1) { let best = null; for (let k = 0; k < 40; k++) { const r = pick(roads), p = roadPoint(r, rand(), new T.Vector3()), d = d2(p, P.pos); if (d > r0 && d < r1 && !islandAt(p.x, p.z, 5)) { best = p; break; } } if (best) best.y = groundAt(best.x, best.z); return best || jobSpot(r0, r1); }
+const jobPay = (id, base) => Math.round(base * (1 + Math.min(.5, Math.floor(((S.jobs || {})[id] || 0) / 5) * .1)));
+const JOBS = [
+  { id: 'j_polizei', ic: '👮', name: 'Polizist/in', desc: 'Fang 3 flüchtige Verbrecher (★) und nimm sie fest (E oder umhauen). Online kannst du auch echte Spieler mit Sternen festnehmen – jeder Stern bringt Geld!', base: 650,
+    start(st) { if (WT.lvl) { msg('Mit Fahndungssternen nimmt dich die Polizei nicht!'); return 'abort'; } st.n = 0; st.pay = 0; st.c = null; S.cop = true; msg('👮 Dienstbeginn! Halte Ausschau nach Verbrechern.', true); },
+    tick(st, dt) { if (!st.c) { const p = jobSpot(40, 110); if (!p) return; st.c = msThug('dieb', p.x, p.y, p.z, { flee: 6.4, hunt: true, hp: 30 }); const l = makeLabel('★★ Verbrecher', .5, { color: '#ffd23f', bg: 'rgba(198,47,47,.85)', stroke: null }); l.position.y = 2.6; st.c.h.root.add(l); }
+      const c = st.c, alive = !c.dead && c.hp > 0 && enemies.includes(c), d = d2(P.pos, c.pos);
+      const catchIt = () => { st.n++; const v = jobPay('j_polizei', 650); st.pay += v; sfx('coin'); msg('🚔 Festgenommen! +¥' + v + ' (' + st.n + '/3)', true); if (enemies.includes(c)) removeEnemy(c); st.c = null; };
+      if (!alive) { catchIt(); } else { msGoal('🚨 Schnapp den Verbrecher! (' + st.n + '/3) · ' + Math.round(d) + ' m', c.pos); MS.acts = d < 3 ? [{ pos: c.pos, r: 3, label: '🚔 Festnehmen', act: catchIt }] : []; }
+      copOnline(st); if (st.n >= 3) return 'done'; },
+    end() { S.cop = false; } },
+  { id: 'j_taxi', ic: '🚕', name: 'Taxifahrer/in', desc: 'Hol 3 Fahrgäste ab und bring sie schnell ans Ziel.', base: 420,
+    start(st) { const p = jobRoad(10, 60) || P.pos.clone(); msGiveCar('taxi', '#ffd23f', p, C.yaw); st.n = 0; st.pay = 0; st.ph = 0; },
+    tick(st, dt) { if (st.ph === 0) { st.p = jobRoad(80, 300); if (!st.p) return; st.h = msPerson(randomNpcCfg(rand), st.p); st.ph = 1; }
+      if (st.ph === 1) { animH(st.h, dt, { speed: 0 }); msGoal('🚕 Hol den Fahrgast ab (' + (st.n + 1) + '/3)', st.p); if (P.veh && d2(P.veh.pos, st.p) < 7 && Math.abs(P.veh.speed) < 6) { st.h.root.visible = false; st.dst = jobRoad(250, 650); st.t = 25 + d2(st.dst, st.p) / 12; st.ph = 2; msg('🙋 „Bitte schnell, ich hab’s eilig!“'); } }
+      else if (st.ph === 2) { st.t -= dt; msGoal('🚕 Fahr zum Ziel · ⏱ ' + Math.max(0, Math.ceil(st.t)) + ' s', st.dst); if (P.veh && d2(P.veh.pos, st.dst) < 12) { const v = Math.round(jobPay('j_taxi', 420) * (st.t > 0 ? 1 : .5)); st.pay += v; st.n++; sfx('coin'); msg('🚕 Fahrgast abgeliefert: +¥' + v + (st.t > 0 ? '' : ' (zu spät, halber Preis)')); st.ph = 0; if (st.n >= 3) return 'done'; } } } },
+  { id: 'j_pizza', ic: '🍕', name: 'Pizza-Lieferant/in', desc: 'Liefere 5 Pizzen mit dem Roller, bevor sie kalt werden (150 s).', base: 260,
+    start(st) { const p = jobRoad(5, 50) || P.pos.clone(); msGiveCar('roller', '#c62f2f', p, C.yaw); st.n = 0; st.pay = 0; st.t = 150; st.d = null; },
+    tick(st, dt) { st.t -= dt; if (!st.d) { st.d = jobSpot(60, 260); if (!st.d) return; st.m = glowItem('🍕 Kunde', '#ff7a1a', st.d); }
+      msGoal('🍕 Liefere die Pizza (' + st.n + '/5) · 🔥 ' + Math.ceil(st.t) + ' s', st.d); if (d2(msMe(), st.d) < 5) { scene.remove(st.m); st.d = null; st.n++; const v = jobPay('j_pizza', 260); st.pay += v; sfx('coin'); msg('🍕 „Lecker, danke!“ +¥' + v); if (st.n >= 5) return 'done'; }
+      if (st.t <= 0) return st.n ? (st.pay = st.pay, 'done') : 'fail:Die Pizzen sind kalt geworden.'; } },
+  { id: 'j_feuer', ic: '🚒', name: 'Feuerwehr', desc: 'Lösche 4 Brände: Stell dich nah ans Feuer und drück E zum Löschen.', base: 450,
+    start(st) { st.n = 0; st.pay = 0; st.f = null; },
+    tick(st, dt) { if (!st.f) { const p = jobSpot(40, 200, 2); if (!p) return; st.f = { p, hp: 1, spray: false }; }
+      const f = st.f; if (rand() < .9) particles.emit(_v.copy(f.p).add(_v2.set((rand() - .5) * 2.5, .3, (rand() - .5) * 2.5)), 3, rand() < .5 ? '#ff5a1a' : '#ffd23f', { speed: 2, size: 1.4 * f.hp + .4, life: .7, up: 4 });
+      const d = d2(P.pos, f.p); if (f.spray && d < 7) { f.hp -= dt / 4; particles.emit(_v.copy(P.pos).setY(P.pos.y + 1.2), 3, '#9fd4ff', { speed: 6, size: .8, life: .4, dir: _v2.copy(f.p).sub(P.pos).normalize() }); } else f.spray = false;
+      msGoal(f.spray ? '💦 Löschen … ' + Math.round((1 - f.hp) * 100) + ' %' : '🔥 Fahr zum Brand und lösche ihn (' + st.n + '/4) · ' + Math.round(d) + ' m', f.p);
+      MS.acts = !f.spray && d < 7 && !P.veh ? [{ pos: f.p, r: 7, label: '💦 Löschen', act: () => { f.spray = true; } }] : [];
+      if (f.hp <= 0) { st.n++; const v = jobPay('j_feuer', 450); st.pay += v; sfx('coin'); msg('🚒 Feuer gelöscht! +¥' + v); st.f = null; if (st.n >= 4) return 'done'; } } },
+  { id: 'j_sani', ic: '🚑', name: 'Sanitäter/in', desc: 'Hilf 3 Verletzten: hinfahren, Erste Hilfe leisten (E, 3 s dableiben).', base: 480,
+    start(st) { const p = jobRoad(5, 50) || P.pos.clone(); msGiveCar('suv', '#f2f2f2', p, C.yaw); st.n = 0; st.pay = 0; st.v = null; },
+    tick(st, dt) { if (!st.v) { const p = jobSpot(60, 300); if (!p) return; const h = msPerson(randomNpcCfg(rand), p); h.root.rotation.x = -Math.PI / 2; h.root.position.y += .3; const l = makeLabel('🤕', .7, {}); l.position.set(0, .2, 1.8); h.root.add(l); st.v = { p, h, t: 0, on: false }; }
+      const v = st.v, d = d2(P.pos, v.p); if (v.on) { if (d > 3 || P.veh) { v.on = false; msg('Bleib beim Patienten!'); } else v.t += dt; }
+      msGoal(v.on ? '🩹 Erste Hilfe … ' + Math.round(v.t / 3 * 100) + ' %' : '🚑 Fahr zum Verletzten (' + st.n + '/3) · ' + Math.round(d) + ' m', v.p);
+      MS.acts = !v.on && d < 3 && !P.veh ? [{ pos: v.p, r: 3, label: '🩹 Erste Hilfe', act: () => { v.on = true; } }] : [];
+      if (v.t >= 3) { v.h.root.rotation.x = 0; v.h.root.position.y = v.p.y; st.n++; const y = jobPay('j_sani', 480); st.pay += y; sfx('coin'); msg('🚑 „Danke, mir geht’s besser!“ +¥' + y); st.v = null; if (st.n >= 3) return 'done'; } } },
+  { id: 'j_muell', ic: '🗑', name: 'Müllabfuhr', desc: 'Sammle 8 Müllsäcke in der Gegend ein (drüberlaufen).', base: 130,
+    start(st) { st.bags = []; for (let i = 0; i < 8; i++) { const p = jobSpot(15, 120); if (p) st.bags.push({ p, m: glowItem('🗑 Müll', '#3a3a40', p) }); } if (st.bags.length < 4) return 'abort'; st.pay = 0; },
+    tick(st, dt) { const left = st.bags.filter(q => q.m); for (const q of left) if (d2(P.pos, q.p) < 2.2) { scene.remove(q.m); q.m = null; const v = jobPay('j_muell', 130); st.pay += v; sfx('ding'); }
+      const l2 = st.bags.filter(q => q.m); msGoal('🗑 Sammle den Müll (' + (st.bags.length - l2.length) + '/' + st.bags.length + ')', l2.sort((a, b) => d2(P.pos, a.p) - d2(P.pos, b.p))[0] && l2[0].p); if (!l2.length) return 'done'; } },
+  { id: 'j_bus', ic: '🚌', name: 'Busfahrer/in', desc: 'Fahr 5 Haltestellen an und halte dort kurz an (langsam werden).', base: 220,
+    start(st) { const p = jobRoad(5, 50) || P.pos.clone(); msGiveCar('truck', '#2fbf6b', p, C.yaw); st.n = 0; st.pay = 0; st.s = null; },
+    tick(st, dt) { if (!st.s) { const p = jobRoad(120, 380); if (!p) return; st.s = { p, w: 0, m: glowItem('🚏 Haltestelle', '#2fbf6b', p) }; }
+      const s = st.s, near = P.veh && d2(P.veh.pos, s.p) < 9; if (near && Math.abs(P.veh.speed) < 3) s.w += dt; else s.w = 0;
+      msGoal(near ? '🚏 Anhalten … Fahrgäste steigen ein (' + Math.ceil(2 - s.w) + ' s)' : '🚌 Fahr zur Haltestelle ' + (st.n + 1) + '/5', s.p);
+      if (s.w >= 2) { scene.remove(s.m); st.n++; const v = jobPay('j_bus', 220); st.pay += v; sfx('coin'); msg('🚌 Haltestelle erledigt! +¥' + v); st.s = null; if (st.n >= 5) return 'done'; } } },
+  { id: 'j_mech', ic: '🔧', name: 'Pannenhilfe', desc: 'Repariere 4 liegengebliebene Autos (E, 4 s dableiben).', base: 380,
+    start(st) { st.n = 0; st.pay = 0; st.c = null; },
+    tick(st, dt) { if (!st.c) { const p = jobRoad(50, 260); if (!p) return; const m = msCar(pick(['sedan', 'kei', 'suv']), pick(['#c62f2f', '#1f4e9c', '#f2f2f2', '#2a2a30'])); m.position.copy(p); st.c = { p, m, t: 0, on: false }; }
+      const c = st.c, d = d2(P.pos, c.p); if (rand() < .5) particles.emit(_v.copy(c.p).setY(c.p.y + 1.4), 2, '#666', { speed: 1.5, size: 1.4, life: 1, up: 3 });
+      if (c.on) { if (d > 4 || P.veh) c.on = false; else { c.t += dt; if (rand() < .2) sfx('beep'); } }
+      msGoal(c.on ? '🔧 Reparieren … ' + Math.round(c.t / 4 * 100) + ' %' : '🔧 Fahr zum kaputten Auto (' + st.n + '/4) · ' + Math.round(d) + ' m', c.p);
+      MS.acts = !c.on && d < 4 && !P.veh ? [{ pos: c.p, r: 4, label: '🔧 Reparieren', act: () => { c.on = true; } }] : [];
+      if (c.t >= 4) { st.n++; const v = jobPay('j_mech', 380); st.pay += v; sfx('coin'); msg('🔧 Läuft wieder! +¥' + v); st.c = null; if (st.n >= 4) return 'done'; } } },
+  { id: 'j_lager', ic: '📦', name: 'Lagerarbeiter/in', desc: 'Trag 6 Kisten vom Laster ins Lager (E zum Aufheben und Abstellen).', base: 160,
+    start(st) { const a = jobSpot(8, 25, 2), b = jobSpot(18, 40, 2); if (!a || !b) return 'abort'; st.a = a; st.b = b; st.ma = msCar('truck', '#8a6a3a'); st.ma.position.copy(a); st.mb = msObj(new PB().box('#8a6a3a', 0, .9, 0, 4, 1.8, 1).box('#5a3d33', 0, 1.85, 0, 4.2, .1, 1.1).mesh()); st.mb.position.copy(b); st.n = 0; st.pay = 0; st.carry = false; },
+    tick(st, dt) { const tgt = st.carry ? st.b : st.a; msGoal(st.carry ? '📦 Bring die Kiste ins Regal (' + st.n + '/6)' : '🚚 Hol eine Kiste vom Laster (' + st.n + '/6)', tgt);
+      if (st.carry && !st.box) { st.box = new T.Mesh(GEO.box, new T.MeshStandardMaterial({ color: '#c8a86a' })); st.box.scale.set(.7, .6, .7); msObj(st.box); } if (st.box) { st.box.visible = st.carry; st.box.position.copy(P.pos).setY(P.pos.y + 1.2).addScaledVector(_v.set(Math.sin(P.face), 0, Math.cos(P.face)), .5); }
+      MS.acts = d2(P.pos, tgt) < 3.5 && !P.veh ? [{ pos: tgt, r: 3.5, label: st.carry ? '📦 Abstellen' : '📦 Kiste nehmen', act: () => { if (st.carry) { st.carry = false; st.n++; const v = jobPay('j_lager', 160); st.pay += v; sfx('coin'); } else { st.carry = true; sfx('thud'); } } }] : [];
+      if (st.n >= 6) return 'done'; } },
+  { id: 'j_ernte', ic: '🌾', name: 'Erntehelfer/in', desc: 'Sammle 10 Reisbündel auf dem Feld (drüberlaufen) in 90 s.', base: 110,
+    start(st) { const c = jobSpot(10, 60, 6); if (!c) return 'abort'; st.it = []; for (let i = 0; i < 10; i++) { const p = new T.Vector3(c.x + (rand() - .5) * 40, 0, c.z + (rand() - .5) * 40); if (heightAt(p.x, p.z) < 1.4 || overlapsCollider(p.x, p.z, .5, .5, 0)) continue; p.y = groundAt(p.x, p.z); st.it.push({ p, m: glowItem('🌾', '#e8c86a', p) }); } if (st.it.length < 5) return 'abort'; st.t = 90; st.pay = 0; },
+    tick(st, dt) { st.t -= dt; for (const q of st.it) if (q.m && d2(P.pos, q.p) < 2) { scene.remove(q.m); q.m = null; st.pay += jobPay('j_ernte', 110); sfx('ding'); }
+      const l = st.it.filter(q => q.m); msGoal('🌾 Reisbündel einsammeln (' + (st.it.length - l.length) + '/' + st.it.length + ') · ⏱ ' + Math.ceil(st.t) + ' s', l.sort((a, b) => d2(P.pos, a.p) - d2(P.pos, b.p))[0] && l[0].p);
+      if (!l.length) return 'done'; if (st.t <= 0) return st.pay ? 'done' : 'fail:Die Zeit ist um.'; } },
+];
+for (const j of JOBS) { j.job = true; j.reward = 0; MBY[j.id] = j; }
+function renderJobs() {
+  const cur = MS.cur && MS.cur.m.job ? `<div class="scard"><div class="t">▶ Du arbeitest gerade: ${MS.cur.m.ic} ${esc(MS.cur.m.name)}</div><p>${esc(MS.goal ? MS.goal.text : '')} · bisher ¥${MS.cur.st.pay || 0}</p><button class="opt" data-msabort="1">✖ Schicht beenden</button></div>` : '';
+  return phoneHead('💼 Jobs') + `<p class="pnote">Such dir einen Job aus und arbeite eine Schicht. Je öfter du einen Job machst, desto mehr verdienst du (bis +50 %).</p>` + cur +
+    JOBS.map(j => { const n = (S.jobs || {})[j.id] || 0; return `<div class="scard"><div class="t">${j.ic} ${esc(j.name)} <small>· ${n}× gearbeitet</small></div><p>${esc(j.desc)}</p><p>💰 ca. ¥${jobPay(j.id, j.base)} pro Aufgabe</p><button class="opt" data-msgo="${j.id}" ${MS.cur ? 'disabled' : ''}>▶ Schicht starten</button></div>`; }).join('');
+}
+// Online: Spieler mit Sternen festnehmen (nur im Polizei-Job)
+function copOnline(st) {
+  if (!NET.ws) return; const now = Date.now();
+  for (const o of others.values()) { if (!o.wl || (o.cuffT || 0) > now) continue; const d = d2(P.pos, o.pos); if (d < 3.2) MS.acts.push({ pos: o.pos, r: 3.2, label: '🚔 ' + o.name + ' festnehmen (' + '★'.repeat(o.wl) + ')', act: () => {
+    o.cuffT = now + 90000; netSend({ t: 'rc', to: o.id, d: { k: 'cuff', n: o.wl } }); const v = 500 * o.wl; st.pay += v; sfx('coin'); msg('🚔 ' + o.name + ' festgenommen! +¥' + v, true); } }); }
+}
+function cuffed(name) { if (!WT.lvl) return; const lose = Math.min(3000, Math.floor(S.yen * .1)); S.yen -= lose; if (MS.cur && MS.cur.m.crime) msEnd('Du wurdest festgenommen.'); wantedClear('🚔 ' + name + ' hat dich festgenommen! −¥' + lose); save(); }
+function crMarkers(dot, txt, big) {
+  if (!CR.built) return;
+  for (const k of CR.banks) txt(k.desk.x, k.desk.z, '🏦', big ? 18 : 11);
+  for (const k of CR.gas) txt(k.pos.x, k.pos.z, '⛽', big ? 15 : 9);
+  for (const k of CR.jewel) txt(k.desk.x, k.desk.z, '💍', big ? 15 : 9);
+  for (const k of CR.biz) txt(k.desk.x, k.desk.z, (S.biz || {})[k.id] ? '⭐' : '🏪', big ? 15 : 9);
+  if (big) for (const k of CR.houses) txt(k.door.x, k.door.z, '🏠', 11);
+  if (S.cop && big) for (const o of others.values()) if (o.wl) dot(o.pos.x, o.pos.z, '#ff2a3a', 7);
+}
 function flashShot() { const f = $('flash'); if (!f) return; f.style.background = '#fff'; f.style.opacity = .8; setTimeout(() => { f.style.opacity = 0; f.style.background = ''; }, 120); }
 function msGoal(text, pos) { MS.goal = { text, pos: pos ? pos.clone ? pos.clone() : new T.Vector3(pos.x, pos.y || 0, pos.z) : null }; }
 function msStart(id) {
@@ -7708,6 +7967,10 @@ function msClean(delay = 0) {
 }
 function msEnd(res) {
   const c = MS.cur; if (!c) return; MS.cur = null; if (c.m.end) c.m.end(c.st);
+  if (c.m.job || (c.m.crime && res === 'done')) { const yen = c.st.pay || 0; S.yen += yen;
+    if (c.m.job) { if (yen) { (S.jobs || (S.jobs = {}))[c.m.id] = (S.jobs[c.m.id] || 0) + 1; addXp(60); } msg((res === 'done' ? '💼 Schicht geschafft: ' : '💼 Schicht beendet: ') + c.m.ic + ' ' + c.m.name + ' · +¥' + yen.toLocaleString('de-DE') + (res && res !== 'done' ? ' (' + res + ')' : ''), true); }
+    else { if (c.m.onWin) c.m.onWin(c.st); addXp(150); msg('💰 ' + c.m.name + ' geschafft! +¥' + yen.toLocaleString('de-DE'), true); }
+    if (yen) sfx('coin'); save(); msClean(res === 'done' ? 1500 : 0); return; }
   if (res === 'done') {
     const rep = msDoneC(c.m.id), base = rep ? Math.round(c.m.reward * .55) : c.m.reward, yen = Math.round(base * (metC('sato') ? 1.25 : 1));
     S.yen += yen; addXp(rep ? 80 : 250); S.msDone = S.msDone || []; if (!rep) S.msDone.push(c.m.id); S.msCount = (S.msCount || 0) + 1; if (c.m.onDone && !rep) c.m.onDone();
@@ -7743,7 +8006,7 @@ function strTick(dt) {
 function strClear() { const s = MS.str; if (!s) return; scene.remove(s.h.root); scene.remove(s.q); MS.str = null; MS.goal = null; msClean(); }
 /* ----- Ticken, Interaktion, Anzeige ----- */
 function missionTick(dt) {
-  sneakHud(); doenerTick(dt); gymTick(dt); raceTick(dt); { const hs = P.veh ? 0 : Math.hypot(P.vel.x, P.vel.z); trailTick(dt, hs); auraTick(dt); }
+  sneakHud(); doenerTick(dt); gymTick(dt); raceTick(dt); crRoofTick(); { const hs = P.veh ? 0 : Math.hypot(P.vel.x, P.vel.z); trailTick(dt, hs); auraTick(dt); }
   if (!MS.init) { if (G.state !== 'play') return; msInit(); }
   for (const id in MS.cs) { const c = MS.cs[id], dd = d2(P.pos, c.pos); if (dd > 150) continue; if (dd < 10) { const w = Math.atan2(P.pos.x - c.pos.x, P.pos.z - c.pos.z); c.face += Math.atan2(Math.sin(w - c.face), Math.cos(w - c.face)) * Math.min(1, 4 * dt); } c.h.root.rotation.y = c.face; animH(c.h, dt, { speed: 0 });
     const has = MISSIONS.some(m => m.giver === id && msAvail(m)); c.bang.visible = has && !MS.cur; c.ring.visible = c.bang.visible; c.bang.position.y = c.pos.y + 3.9 + Math.sin(G.time * 3) * .15; }
@@ -7754,7 +8017,7 @@ function missionTick(dt) {
 function missionInteract(consider) {
   stealthInteract(consider);
   if (!MS.init) return;
-  doenerInteract(consider); gymInteract(consider); raceInteract(consider);
+  doenerInteract(consider); gymInteract(consider); raceInteract(consider); crInteract(consider);
   for (const a of MS.acts) consider(a.pos, a.r, a.label, a.act);
   if (MS.cur) return;
   for (const id in MS.cs) { const c = MS.cs[id]; consider(c.pos, 3, '💬 ' + CONTACTS[id].name + ' ansprechen', () => openPhone('contact', id)); }
@@ -7768,9 +8031,9 @@ function msHud(dt) {
   MS.beacon.visible = !!tp && !MS.climb; if (tp) { MS.beacon.position.set(tp.x, (tp.y || groundAt(tp.x, tp.z)) + 30, tp.z); MS.beacon.material.opacity = .2 + Math.sin(G.time * 4) * .08; }
   if (MS.hint && d2(P.pos, MS.hint) < 6) MS.hint = null;
 }
-function msMarkers(dot, big) {
+function msMarkers(dot, big, txt) {
   if (!MS.init) return;
-  for (const id in MS.cs) { const c = MS.cs[id], has = MISSIONS.some(m => m.giver === id && msAvail(m)); if (has || big) dot(c.pos.x, c.pos.z, has ? '#ffd23f' : '#c8a86a', big ? 6 : 4); }
+  for (const id in MS.cs) { const c = MS.cs[id], has = MISSIONS.some(m => m.giver === id && msAvail(m)); if (has) txt(c.pos.x, c.pos.z, '❓', big ? 20 : 13); else if (big) txt(c.pos.x, c.pos.z, '❔', 13); }
   if (MS.str && !MS.str.on) dot(MS.str.pos.x, MS.str.pos.z, '#7fd0ff', big ? 6 : 4);
   const tp = MS.goal && MS.goal.pos ? MS.goal.pos : MS.hint; if (tp) dot(tp.x, tp.z, '#3dff6b', big ? 8 : 5.5);
 }
@@ -8569,7 +8832,8 @@ function drawMarkers(x, s, ox, oz, scale, big) {
   for (const t of temples) dot(t.x, t.z, t.kind === 'owned' ? '#3d8bff' : '#ffd23f', big ? 5 : 3.5);
   for (const p of plots) if (!p.owned) dot(p.x, p.z, '#ffffff', big ? 4 : 3);
   for (const a of arenas) dot(a.x, a.z, '#ff8b5a', big ? 6 : 4);
-  msMarkers(dot, big);
+  const txt = (wx, wz, t, sz) => { const [a, b] = pt(wx, wz); x.save(); x.font = sz + 'px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(t, a, b); x.restore(); };
+  msMarkers(dot, big, txt); crMarkers(dot, txt, big);
   if (typeof GYM !== 'undefined' && GYM.pos) { dot(GYM.pos.x, GYM.pos.z, '#ff7a1a', big ? 7 : 4.5); if (big) { const [a, b] = pt(GYM.pos.x, GYM.pos.z); x.font = '800 14px "M PLUS Rounded 1c", sans-serif'; x.textAlign = 'center'; x.lineWidth = 3; x.strokeStyle = 'rgba(0,0,0,.8)'; x.strokeText('💪 Trainings-Dojo', a, b + 22); x.fillStyle = '#ffb066'; x.fillText('💪 Trainings-Dojo', a, b + 22); } }
   if (typeof DN !== 'undefined' && DN.pos && big) dot(DN.pos.x + 6, DN.pos.z, '#2fbf6b', 5);
   for (const a of airports) { const [u, v] = pt(a.x, a.z); x.fillStyle = '#9fd4ff'; x.fillRect(u - (big ? 7 : 5), v - 2, big ? 14 : 10, 4); }
@@ -8606,8 +8870,8 @@ function drawBigMap() {
   x.fillStyle = '#1b4f7a'; x.fillRect(0, 0, s, s); x.imageSmoothingEnabled = true; x.drawImage(mapCanvas, -ox, -oz, full, full);
   drawMarkers(x, full, ox, oz, 1, true);
   x.font = '800 15px "M PLUS Rounded 1c", sans-serif'; x.textAlign = 'left';
-  const leg = [['#e63b2e', 'Du'], ['#ffd23f', 'Tempel-Shop'], ['#3d8bff', 'Dein Tempel'], ['#ffffff', 'Grundstück'], ['#ff2a3a', 'Dämonentempel'], ['#ff8b5a', 'Duell-Tempel'], ['#9fd4ff', 'Flughafen'], ['#ff7a1a', 'Trainings-Dojo'], ['#3dff6b', 'Missionsziel']];
-  leg.forEach(([col, t], i) => { x.fillStyle = 'rgba(23,18,28,.8)'; x.fillRect(14, 14 + i * 26, 170, 24); x.fillStyle = col; x.beginPath(); x.arc(28, 26 + i * 26, 6, 0, TAU); x.fill(); x.fillStyle = '#fff'; x.fillText(t, 42, 31 + i * 26); });
+  const leg = [['#e63b2e', 'Du'], ['#ffd23f', 'Tempel-Shop'], ['#3d8bff', 'Dein Tempel'], ['#ffffff', 'Grundstück'], ['#ff2a3a', 'Dämonentempel'], ['#ff8b5a', 'Duell-Tempel'], ['#9fd4ff', 'Flughafen'], ['#ff7a1a', 'Trainings-Dojo'], ['#3dff6b', 'Missionsziel'], ['❓', 'Nebenmission'], ['🏦', 'Bank'], ['⛽', 'Tankstelle'], ['💍', 'Juwelier'], ['🏪', 'Geschäft kaufen'], ['🏠', 'Einbruch-Haus']];
+  leg.forEach(([col, t], i) => { x.fillStyle = 'rgba(23,18,28,.8)'; x.fillRect(14, 14 + i * 26, 170, 24); if (col[0] === '#') { x.fillStyle = col; x.beginPath(); x.arc(28, 26 + i * 26, 6, 0, TAU); x.fill(); } else { x.save(); x.font = '13px sans-serif'; x.textAlign = 'center'; x.fillText(col, 28, 31 + i * 26); x.restore(); } x.fillStyle = '#fff'; x.fillText(t, 42, 31 + i * 26); });
   x.textAlign = 'right'; x.fillStyle = 'rgba(23,18,28,.8)'; x.fillRect(s - 120, 14, 106, 24); x.fillStyle = '#fff'; x.fillText('🔍 ' + (Math.round(MZ.z * 10) / 10) + '×', s - 22, 31);
 }
 (() => {
@@ -8654,7 +8918,7 @@ function updateCamera(dt) {
       camera.lookAt(_v2.copy(camera.position).add(camDir(_v3)));
     }
   } else {
-    let dist = 4.6 * SET.cam, target = P.pos.clone().setY(P.pos.y + 1.55), sh = .65;
+    let dist = (CR.inside && !P.veh ? 2.6 : 4.6) * SET.cam, target = P.pos.clone().setY(P.pos.y + 1.55), sh = .65;
     if (v && (P.board || P.alight)) { dist = 6.5; sh = .2; target = P.pos.clone().setY(P.pos.y + 1.2); }
     else if (v) {
       dist = v.type === 'car' ? (CAR_KINDS[v.kind] && CAR_KINDS[v.kind].len ? 6 + CAR_KINDS[v.kind].len * .9 : 9) : v.kind === 'heli' ? 16 : v.kind === 'jet' ? 24 : 18; dist *= SET.cam; sh = 0;
@@ -8783,7 +9047,7 @@ let phoneApp = 'home', phoneArg = null;
 function openPhone(app = 'home', arg = null) { if (app === 'gallery' && phoneApp !== 'gallery') GAL.list = null; phoneApp = app; phoneArg = arg; if (app === 'map') { closeUI(); openUI('map'); return; } renderPhone(); if (G.ui !== 'phone') openUI('phone'); }
 const APPS = [
   ['map', '🗺', 'Karte', '#2f7a43'], ['style', '⚔', 'Kampfstil', '#c62f2f'], ['wardrobe', '👕', 'Kleider-schrank', '#7a3fb0'], ['skins', '🦸', 'Skins', '#e0a020'],
-  ['tube', '📺', 'Japan-Tube', '#d42424'], ['chat', '💬', 'Japan-Chat', '#25a85a'], ['gallery', '🖼', 'Galerie', '#7a5ac8'], ['sights', '📍', 'Sehens-würdig.', '#8a3aa8'], ['train', '💪', 'Training', '#c0392b'], ['settings', '⚙️', 'Einstel-lungen', '#5a6070'], ['aura', '✨', 'Auras', '#8a3ac8'], ['missions', '🎯', 'Neben-missionen', '#b8860b'], ['contacts', '📇', 'Kontakte', '#3a6ea5'], ['fleet', '🚘', 'Meine Fahr-zeuge', '#c2410c'], ['pets', '🐾', 'Haus-tiere', '#b8743a'], ['garage', '🚗', 'Garage', '#1f4e9c'], ['weather', '⛅', 'Wetter', '#2fa6b5'], ['profile', '📊', 'Profil', '#5a5a64'], ['online', '🌐', 'Online', '#2f8f5b'], ['rank', '🏆', 'Rangliste', '#d4a017'], ['house', '🏠', 'Mein Haus', '#8a5a2a'], ['yokai', '👻', 'Yōkai-Buch', '#4a1a5a'], ['ptime', '⏱', 'Spiel-zeit', '#3a6ad4'], ['admin', '🛡', 'Admin', '#111'], ['hreq', '📨', 'Haus-Anträge', '#3a2a5a']];
+  ['tube', '📺', 'Japan-Tube', '#d42424'], ['chat', '💬', 'Japan-Chat', '#25a85a'], ['gallery', '🖼', 'Galerie', '#7a5ac8'], ['sights', '📍', 'Sehens-würdig.', '#8a3aa8'], ['train', '💪', 'Training', '#c0392b'], ['jobs', '💼', 'Jobs', '#1f6fd0'], ['settings', '⚙️', 'Einstel-lungen', '#5a6070'], ['aura', '✨', 'Auras', '#8a3ac8'], ['missions', '🎯', 'Neben-missionen', '#b8860b'], ['contacts', '📇', 'Kontakte', '#3a6ea5'], ['fleet', '🚘', 'Meine Fahr-zeuge', '#c2410c'], ['pets', '🐾', 'Haus-tiere', '#b8743a'], ['garage', '🚗', 'Garage', '#1f4e9c'], ['weather', '⛅', 'Wetter', '#2fa6b5'], ['profile', '📊', 'Profil', '#5a5a64'], ['online', '🌐', 'Online', '#2f8f5b'], ['rank', '🏆', 'Rangliste', '#d4a017'], ['house', '🏠', 'Mein Haus', '#8a5a2a'], ['yokai', '👻', 'Yōkai-Buch', '#4a1a5a'], ['ptime', '⏱', 'Spiel-zeit', '#3a6ad4'], ['admin', '🛡', 'Admin', '#111'], ['hreq', '📨', 'Haus-Anträge', '#3a2a5a']];
 function phoneHead(title) { return `<div class="phd"><button class="pback" data-app="home">‹</button><h3>${title}</h3></div>`; }
 function chips(list, cur, attr) { return `<div class="opts">${list.map(([v, l]) => `<button class="opt ${String(v) === String(cur) ? 'on' : ''}" ${attr}="${esc(v)}">${l}</button>`).join('')}</div>`; }
 function swatches(list, cur, attr) { return `<div class="opts">${list.map(c => `<button class="sw ${c === cur ? 'on' : ''}" ${attr}="${c}" style="background:${c}" aria-label="${c}"></button>`).join('')}</div>`; }
@@ -8921,6 +9185,7 @@ function renderPhone() {
   else if (phoneApp === 'missions') h = renderMissions();
   else if (phoneApp === 'train') h = renderTrain();
   else if (phoneApp === 'settings') h = renderSettings();
+  else if (phoneApp === 'jobs') h = renderJobs();
   else if (phoneApp === 'aura') h = renderAuras();
   else if (phoneApp === 'contacts') h = renderContacts();
   else if (phoneApp === 'contact') h = renderContact(phoneArg);
@@ -9367,7 +9632,7 @@ function addOther(id, name, cfg) {
   scene.add(o.label); others.set(id, o); buildOther(o);
 }
 function buildOther(o) { if (o.model) scene.remove(o.model.root); o.model = buildHumanoid(remoteCfg(o.cfg)); scene.add(o.model.root); }
-function dropOther(id) { const o = others.get(id); if (!o) return; if (o.model) scene.remove(o.model.root); scene.remove(o.label); if (o.veh) scene.remove(o.veh); if (o.emote) scene.remove(o.emote); others.delete(id); }
+function dropOther(id) { const o = others.get(id); if (!o) return; if (o.model) scene.remove(o.model.root); scene.remove(o.label); if (o.veh) scene.remove(o.veh); if (o.emote) scene.remove(o.emote); if (o.wlab) scene.remove(o.wlab); others.delete(id); }
 function showEmote(o, txt) { if (o.emote) scene.remove(o.emote); o.emote = makeLabel(txt, .6, { bg: 'rgba(255,255,255,.92)', color: '#17121c', stroke: null }); o.emoteT = 4; scene.add(o.emote); sfx('coin'); }
 function sendEmote(i) { netSend({ t: 'e', e: i }); const me = { pos: P.pos, emote: null }; if (myEmote) scene.remove(myEmote); myEmote = makeLabel(EMOTES[i], .6, { bg: 'rgba(255,255,255,.92)', color: '#17121c', stroke: null }); myEmoteT = 4; scene.add(myEmote); }
 let myEmote = null, myEmoteT = 0;
@@ -9376,11 +9641,12 @@ function updateOnline(dt) {
   if (NET.ws && NET.ws.readyState === 1) {
     if (NET.cfgDirty) { NET.cfgDirty = false; netSend({ t: 'cfg', cfg: { char: S.char, look: S.look ? Object.fromEntries(Object.entries(S.look).filter(([k]) => k !== 'voice' && k !== 'persona')) : null } }); }
     NET.sendT -= dt;
-    if (NET.sendT <= 0) { NET.sendT = .1; const v = P.veh; const fl = (P.punch > .5 ? 1 : 0) | (P.slash > .5 ? 2 : 0) | (P.cast > .5 ? 4 : 0) | (P.onGround ? 8 : 0) | (P.fly ? 16 : 0) | (P.gest ? (P.gest.g + 1) << 5 : 0) | (P.kata ? (P.kata.k + 1) << 8 : 0);
+    if (NET.sendT <= 0) { NET.sendT = .1; const v = P.veh; const fl = (P.punch > .5 ? 1 : 0) | (P.slash > .5 ? 2 : 0) | (P.cast > .5 ? 4 : 0) | (P.onGround ? 8 : 0) | (P.fly ? 16 : 0) | (P.gest ? (P.gest.g + 1) << 5 : 0) | (P.kata ? (P.kata.k + 1) << 8 : 0) | (WT.lvl << 11);
       netSend({ t: 's', s: [P.pos.x, P.pos.y, P.pos.z, P.face, Math.hypot(P.vel.x, P.vel.z), fl, v ? v.kind : '', v ? v.yaw : 0, v ? v.pitch : 0, v ? v.roll : 0] }); }
   }
   for (const o of others.values()) {
     const t = o.tgt; if (!t) continue;
+    { const wl = (t[5] >> 11) & 7; if (wl !== o.wl) { if (o.wlab) scene.remove(o.wlab); o.wlab = wl ? makeLabel('★'.repeat(wl), .4, { color: '#ffd23f', bg: 'rgba(198,47,47,.85)', stroke: null }) : null; if (o.wlab) scene.add(o.wlab); o.wl = wl; } if (o.wlab) o.wlab.position.set(o.pos.x, o.pos.y + 3.2, o.pos.z); }
     const k = Math.min(1, 10 * dt); o.pos.x += (t[0] - o.pos.x) * k; o.pos.y += (t[1] - o.pos.y) * k; o.pos.z += (t[2] - o.pos.z) * k;
     let df = t[3] - o.face; df = Math.atan2(Math.sin(df), Math.cos(df)); o.face += df * k;
     const far = o.pos.distanceToSquared(camera.position) > 700 * 700, vk = t[6] || '';
@@ -9606,7 +9872,7 @@ function toMenu() {
 }
 function applySave(s) {
   Object.assign(S, { skins: (s.skins || []).concat(s.skins && s.skins.includes(s.char || 0) ? [] : [s.char || 0]), look: s.look || null, style: s.style || 'samurai', sxp: s.sxp || {}, xp: s.xp || 0, vehicles: s.vehicles || [], tune: s.tune || {}, katanas: s.katanas || [], katana: s.katana || null, equip: s.equip || (s.powers || []).slice(0, SLOTS), lvl: s.lvl || {}, yen: s.yen, powers: s.powers || [], planes: s.planes || [], owned: s.owned || [], destroyed: s.destroyed || [], char: s.char || 0, sel: s.sel || 0, kills: s.kills || 0 });
-  S.towers = s.towers || []; S.bossWon = !!s.bossWon; S.hotelWon = !!s.hotelWon; S.found = s.found || 0; S.twSetup = s.twSetup || {}; S.yokai = s.yokai || {}; S.yokaiPrize = !!s.yokaiPrize; S.islChest = s.islChest || {}; S.islFound = s.islFound || []; S.spyPics = s.spyPics || []; S.villas = s.villas || []; S.pets = s.pets || []; S.trip = s.trip || null; S.packs = s.packs || []; S.favs = s.favs || []; S.park = s.park || []; S.msDone = s.msDone || []; S.contacts = s.contacts || []; S.msCd = s.msCd || {}; S.train = s.train || {}; S.auras = s.auras || []; S.aura = s.aura || null; S.auraInt = s.auraInt == null ? 2 : s.auraInt; S.trailOff = !!s.trailOff; S.doener = s.doener || null; S.race = s.race || null; S.raceWins = s.raceWins || 0; S.msCount = s.msCount || 0; S.arcade = s.arcade || {}; S.brawl = s.brawl || null; S.sights = s.sights || []; S.sightPics = s.sightPics || []; S.okikuHair = s.okikuHair || null;
+  S.towers = s.towers || []; S.bossWon = !!s.bossWon; S.hotelWon = !!s.hotelWon; S.found = s.found || 0; S.twSetup = s.twSetup || {}; S.yokai = s.yokai || {}; S.yokaiPrize = !!s.yokaiPrize; S.islChest = s.islChest || {}; S.islFound = s.islFound || []; S.spyPics = s.spyPics || []; S.villas = s.villas || []; S.pets = s.pets || []; S.trip = s.trip || null; S.packs = s.packs || []; S.favs = s.favs || []; S.park = s.park || []; S.msDone = s.msDone || []; S.contacts = s.contacts || []; S.msCd = s.msCd || {}; S.train = s.train || {}; S.auras = s.auras || []; S.aura = s.aura || null; S.auraInt = s.auraInt == null ? 2 : s.auraInt; S.trailOff = !!s.trailOff; S.doener = s.doener || null; S.race = s.race || null; S.raceWins = s.raceWins || 0; S.biz = s.biz || {}; S.jewel = s.jewel || null; S.jobs = s.jobs || {}; S.crCd = s.crCd || {}; S.msCount = s.msCount || 0; S.arcade = s.arcade || {}; S.brawl = s.brawl || null; S.sights = s.sights || []; S.sightPics = s.sightPics || []; S.okikuHair = s.okikuHair || null;
   for (const id of S.towers) { const t = towersList.find(t => t.id === id); if (t && !t.owned) ownTower(t, false); }
   for (const id of S.villas) { const v = villas.find(v => v.id === id); if (v && !v.owned) ownVilla(v, false); }
   for (const id of S.owned) { const p = plots.find(p => p.id === id); if (p && !p.owned) ownPlot(p, false); }
@@ -9636,7 +9902,7 @@ function startGame(s) {
   if (s) applySave(s);
   else {
     let k = null; try { k = JSON.parse(sessionStorage.getItem('je.keep')); sessionStorage.removeItem('je.keep'); } catch (e) { }
-    k = k || {}; S.bossWon = !!k.bossWon; S.hotelWon = !!k.hotelWon; S.found = k.found || 0; S.twSetup = k.twSetup || {}; S.yokai = k.yokai || {}; S.yokaiPrize = !!k.yokaiPrize; S.islChest = k.islChest || {}; S.islFound = k.islFound || []; S.spyPics = k.spyPics || []; S.villas = []; S.pets = k.pets || []; S.packs = k.packs || []; S.favs = k.favs || []; S.park = k.park || []; S.msDone = k.msDone || []; S.contacts = k.contacts || []; S.msCd = k.msCd || {}; S.train = {}; S.auras = []; S.aura = null; S.trailOff = false; S.doener = null; S.race = null; S.raceWins = 0; S.msCount = 0; S.arcade = k.arcade || {}; S.brawl = k.brawl || null; S.sights = k.sights || []; S.sightPics = k.sightPics || []; S.okikuHair = k.okikuHair || null;
+    k = k || {}; S.bossWon = !!k.bossWon; S.hotelWon = !!k.hotelWon; S.found = k.found || 0; S.twSetup = k.twSetup || {}; S.yokai = k.yokai || {}; S.yokaiPrize = !!k.yokaiPrize; S.islChest = k.islChest || {}; S.islFound = k.islFound || []; S.spyPics = k.spyPics || []; S.villas = []; S.pets = k.pets || []; S.packs = k.packs || []; S.favs = k.favs || []; S.park = k.park || []; S.msDone = k.msDone || []; S.contacts = k.contacts || []; S.msCd = k.msCd || {}; S.train = {}; S.auras = []; S.aura = null; S.trailOff = false; S.doener = null; S.race = null; S.raceWins = 0; S.biz = {}; S.jewel = null; S.jobs = {}; S.crCd = {}; S.msCount = 0; S.arcade = k.arcade || {}; S.brawl = k.brawl || null; S.sights = k.sights || []; S.sightPics = k.sightPics || []; S.okikuHair = k.okikuHair || null;
     Object.assign(S, { skins: k.skins || (k.char != null ? [k.char] : []), look: k.look || null, style: k.style || 'samurai', sxp: k.sxp || {}, xp: k.xp || 0, vehicles: k.vehicles || [], tune: k.tune || {}, katanas: k.katanas || [], katana: k.katana || null,
       equip: k.equip || (k.powers || []).slice(0, SLOTS), lvl: k.lvl || {}, yen: selChar === 0 ? 800 : 300, powers: k.powers || [], planes: k.planes || [], towers: [], owned: [], destroyed: [], char: selChar, sel: 0, kills: k.kills || 0 });
   }
@@ -9690,5 +9956,5 @@ async function boot(data) {
 const hot = window.claude?.hot;
 if (hot && hot.ready) hot.ready(d => boot(d)); else boot(null);
 // Test-Hook
-window.__JE = { SET: () => SET, setApply, keyMap, RT, RC, raceStart, raceEnd, openRaceMenu, rcNet, raceHostStart, gx, gz, ISLANDS, trAdd, trLvl, GYM, AURAS, exitVehicle, KB: () => KB, openKebab, doenerCash, closeUI, roads, harbors, stealthInteract, MS, MISSIONS, msStart, msEnd, CONTACTS, usePerk, etemples, temples, reserved, colliders, onRoad, hitEnemy, WT, civList, civDamage, wantedTick, places, enemies, towersList, plots, parkSet, PK, parkTake, cockpitTick, get myRide() { return myRide; }, get mySky() { return mySky; }, brLobInfo, brLobView, findInteract, TERM, airports, openCheckin, terminalInteract, BR, BRAWLERS, brawlLobby, brStart, brS, brNet, brTryFire, AR, arcHalls, openArcade, arcStart, sellVehicle, renderFleet, PACKS, openAnime, buyPack, summonPack, animeShops, hasPack, pkItemImg, PH, photoOpen, photoClose, galAll, GAL, CH, sights, nearSight, renderChat, chatOpenConv, chatState, TB, tapi, renderTube, tubeUploadForm, REC, toggleRec, metroSt, openTravel, travelTo, buyPet, petsLive, homeSpot, PETS, petMesh, villas, islPorts, buyVilla, myProps, updatePlane, fleetList, spawnSky, get mySky() { return mySky; }, spyPhoto, CHARS, ownsChar, ISLANDS, islandAt, islChests, ykPrize, groundAt, heightAt2: (x, z) => heightAt(x, z), YK, ykStart, ykRemove, ykTick, kisLeave, redRoom, renderYokaiBook, buildOkiku, get renderer() { return renderer; }, towerLocal, applyTowerSetup, HELI_SKINS, myProps, sellProp, buyPlot, temples, plots, hForm, hAdm, hapi, applyTune, renderGarage, openPhone, boardPlane, get pboard() { return P.pboard; }, finds, startPick, FIND, enterHotel, leaveHotel, get HT() { return HT; }, hcabs, hChoose, hPanel, hCall, get hotel() { return hotel; }, get figMesh() { return figMesh; }, hInside, hCenter, hFront, get hMaze() { return hMaze; }, F666, snapshot, restoreVeh, planeMesh, get BM() { return BM; }, startBM, endBM, bmHalls, openBadminton, bmFinish, hitEnemy, startBoss, usePortal, get boss() { return boss; }, get portal() { return portal; }, ARENA, etemples, hitTemple, harbors, makeShip, summonVehicle, attachKatana, updatePlane, inp, planes, PLANE_INFO, KATA, buildKatana, KAT, towersList, rideLift, buyTower, openLift, placeBy, towerAt, surfaceBelow, GESTURES, buildHumanoid, animH, playerCfg, scene, camera, NET, others, sendEmote, openPhone, doSpecial: () => doSpecial(stats()), summonVehicle, setWeather, get myRide() { return myRide; }, VEH, STYLES, doLogin, buySkin, buyKatana, KATANAS, get vm() { return vmKatana; }, openShop, usePower, POWERS, selectPower, enemyTarget: () => enemies.find(e => !e.dead), arenas, openDuel, startDuel, DUELS, onRoad, get duel() { return duel; }, S, P, C, G, places, etemples, temples, plots, airports, cars, planes, enemies, startGame, spawnPlane, enterVehicle, heightAt };
+window.__JE = { CR, JOBS, BIZ, bizShift, openBiz, crInteract, wSet, WTo: () => WT, SET: () => SET, setApply, keyMap, RT, RC, raceStart, raceEnd, openRaceMenu, rcNet, raceHostStart, gx, gz, ISLANDS, trAdd, trLvl, GYM, AURAS, exitVehicle, KB: () => KB, openKebab, doenerCash, closeUI, roads, harbors, stealthInteract, MS, MISSIONS, msStart, msEnd, CONTACTS, usePerk, etemples, temples, reserved, colliders, onRoad, hitEnemy, WT, civList, civDamage, wantedTick, places, enemies, towersList, plots, parkSet, PK, parkTake, cockpitTick, get myRide() { return myRide; }, get mySky() { return mySky; }, brLobInfo, brLobView, findInteract, TERM, airports, openCheckin, terminalInteract, BR, BRAWLERS, brawlLobby, brStart, brS, brNet, brTryFire, AR, arcHalls, openArcade, arcStart, sellVehicle, renderFleet, PACKS, openAnime, buyPack, summonPack, animeShops, hasPack, pkItemImg, PH, photoOpen, photoClose, galAll, GAL, CH, sights, nearSight, renderChat, chatOpenConv, chatState, TB, tapi, renderTube, tubeUploadForm, REC, toggleRec, metroSt, openTravel, travelTo, buyPet, petsLive, homeSpot, PETS, petMesh, villas, islPorts, buyVilla, myProps, updatePlane, fleetList, spawnSky, get mySky() { return mySky; }, spyPhoto, CHARS, ownsChar, ISLANDS, islandAt, islChests, ykPrize, groundAt, heightAt2: (x, z) => heightAt(x, z), YK, ykStart, ykRemove, ykTick, kisLeave, redRoom, renderYokaiBook, buildOkiku, get renderer() { return renderer; }, towerLocal, applyTowerSetup, HELI_SKINS, myProps, sellProp, buyPlot, temples, plots, hForm, hAdm, hapi, applyTune, renderGarage, openPhone, boardPlane, get pboard() { return P.pboard; }, finds, startPick, FIND, enterHotel, leaveHotel, get HT() { return HT; }, hcabs, hChoose, hPanel, hCall, get hotel() { return hotel; }, get figMesh() { return figMesh; }, hInside, hCenter, hFront, get hMaze() { return hMaze; }, F666, snapshot, restoreVeh, planeMesh, get BM() { return BM; }, startBM, endBM, bmHalls, openBadminton, bmFinish, hitEnemy, startBoss, usePortal, get boss() { return boss; }, get portal() { return portal; }, ARENA, etemples, hitTemple, harbors, makeShip, summonVehicle, attachKatana, updatePlane, inp, planes, PLANE_INFO, KATA, buildKatana, KAT, towersList, rideLift, buyTower, openLift, placeBy, towerAt, surfaceBelow, GESTURES, buildHumanoid, animH, playerCfg, scene, camera, NET, others, sendEmote, openPhone, doSpecial: () => doSpecial(stats()), summonVehicle, setWeather, get myRide() { return myRide; }, VEH, STYLES, doLogin, buySkin, buyKatana, KATANAS, get vm() { return vmKatana; }, openShop, usePower, POWERS, selectPower, enemyTarget: () => enemies.find(e => !e.dead), arenas, openDuel, startDuel, DUELS, onRoad, get duel() { return duel; }, S, P, C, G, places, etemples, temples, plots, airports, cars, planes, enemies, startGame, spawnPlane, enterVehicle, heightAt };
 })();

@@ -122,7 +122,8 @@ export class Room {
         else if (m.t === 'rc' && Number.isInteger(m.to) && m.d && typeof m.d === 'object') {
           // Rennen: nur feste Befehle und Zahlen an genau einen Mitspieler weiterleiten (kein freier Text)
           const now = Date.now(); if (now - (me.rcT || 0) < 1000) { if ((me.rcN = (me.rcN || 0) + 1) > 30) return; } else { me.rcT = now; me.rcN = 0; }
-          const tg = this.socks.get(m.to); if (!tg || tg === me || !['inv', 'acc', 'no', 'go', 'pr', 'fin', 'x'].includes(m.d.k)) return;
+          const tg = this.socks.get(m.to); if (!tg || tg === me || !['inv', 'acc', 'no', 'go', 'pr', 'fin', 'x', 'cuff'].includes(m.d.k)) return;
+          if (m.d.k === 'cuff' && (!me.state || !tg.state || Math.hypot(me.state[0] - tg.state[0], me.state[2] - tg.state[2]) > 8)) return;
           const d = { k: m.d.k }; for (const key of ['cls', 'lvl', 'laps', 'slot', 'n', 'seed', 'veh', 'p', 't', 'm0', 'm1', 'm2', 'm3', 'm4']) { const v = m.d[key]; if (typeof v === 'number' && isFinite(v)) d[key] = Math.round(v * 100) / 100; }
           try { tg.ws.send(JSON.stringify({ t: 'rc', from: id, name, d })); } catch (e) { }
         }

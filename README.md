@@ -110,3 +110,8 @@ Three.js (MIT-Lizenz) liegt in `vendor/`.
 - 🏁 Rennstrecken-Insel „Kaiser-Ring“ (östlich von Tokio, Insel-Flughafen): Rennstrecke mit Curbs, Startampel, Boxengasse, Tribünen, Werbetafeln, Kirschblütenbäumen, Häusern und Torii. An der Rennleitung: Autorennen (Formel-Rennwagen, Le-Mans-Prototyp, GT-Rennwagen) oder Motorradrennen (Sport-Rennmaschine, Superbike, Cross) – alle gleich schnell. Bis zu 5 Fahrer: Bots (3 Schwierigkeiten) und online eingeladene Freunde. Preisgeld nach Platz, Bestzeiten.
 - ⚙️ Einstellungen-App: Steuerung (Automatisch/Tastatur/Touch), Touch-Knöpfe durchsichtig, Empfindlichkeit, Umdrehen, Sicht (hinten/Ego), Sichtfeld, Kamera-Abstand, Sichtweite, Grafik, Schatten, Tastenbelegung ändern
 - Hanako-san (dreimal an die WC-Kabine klopfen) entfernt – Kabine 3 ist jetzt eine normale Kabine, das Mythen-Buch hat 8 Einträge
+- Nebenmissions-Kontakte als ❓ auf Karte und Minikarte; neue Kartenzeichen 🏦 ⛽ 💍 🏪 🏠 mit Legende
+- 🏦 Banküberfall (Tokio, Osaka, Sapporo, Fukuoka): Angestellten bedrohen, Wachen, Tresor sprengen, Geld einpacken, ★★★★ abschütteln
+- ⛽ 10 Tankstellen zum Ausrauben (★★), 🏠 16 Einbruch-Häuser (45 s bis zur Polizei, dann ★★★; Geld + Schmuck), 💍 Juweliere zum Schmuck-Verkaufen
+- 🏪 5 kaufbare Geschäfte (Ramen, Blumen, Café, Sushi, Werkstatt) mit Arbeits-Minispiel; nach jeder Schicht 3 h geöffnet mit Einnahmen, ausbaubar
+- 💼 Jobs-App mit 10 Jobs (Polizei inkl. Festnehmen von Online-Spielern mit Sternen, Taxi, Pizza, Feuerwehr, Sanitäter, Müllabfuhr, Bus, Pannenhilfe, Lager, Ernte)
