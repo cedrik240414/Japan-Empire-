@@ -89,3 +89,4 @@ Three.js (MIT-Lizenz) liegt in `vendor/`.
 - Ego-Sicht im Flugzeug/Hubschrauber: Instrumententafel (Tempo, künstlicher Horizont, Höhe, Gas), Steuerknüppel/-horn, Kanzelrahmen
 - Zuhause parken: im Fahrzeugmenü Platz 1–6 wählen, das Auto steht dann an deinem Zuhause (z. B. Hochhaus) und du kannst einsteigen
 - Fahndung (0–5 Sterne): Passanten oder Polizisten angreifen bringt Sterne, Polizeiautos, Polizisten und ab 4 Sternen ein Hubschrauber jagen dich; versteckt blinken die Sterne und verschwinden nach einer Zeit. Dämonen-Tempel, Gegner und Duelle zählen nicht
+- Fix: Anime-Läden, Arcade-Hallen, Sehenswürdigkeiten und Tempel stehen nicht mehr auf Straßen oder in anderen Gebäuden (Platzsuche prüft jetzt den ganzen Grundriss)

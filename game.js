@@ -220,6 +220,7 @@ const airports = [];
 const colGrid = new Map();
 const CG = 24;
 function addCollider(c) {
+  if (window.__COLDBG) { const st = new Error().stack.split('\n'); c.src = (st[2] || '').trim().split(' ')[1] + '<' + (st[3] || '').trim().split(' ')[1]; }
   colliders.push(c);
   for (let x = Math.floor((c.x - c.hw) / CG); x <= Math.floor((c.x + c.hw) / CG); x++) for (let z = Math.floor((c.z - c.hd) / CG); z <= Math.floor((c.z + c.hd) / CG); z++) {
     const k = x * 100000 + z; let l = colGrid.get(k); if (!l) colGrid.set(k, l = []); l.push(c);
@@ -582,10 +583,10 @@ function clearOfRoads(x, z, r) {
   return heightAt(x, z) > 1;
 }
 function findSpot(cx, cz, ang0, d0, r) {
-  for (const dd of [0, 8, -6, 16, 24, 32]) for (let k = 0; k < 70; k++) {
+  for (const dd of [0, 8, -6, 16, 24, 32, 48, 64, 90, 120, 160]) for (let k = 0; k < 70; k++) {
     const ang = ang0 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * .09, d = d0 + dd;
     const x = cx + Math.sin(ang) * d, z = cz + Math.cos(ang) * d;
-    if (clearOfRoads(x, z, r) && !inReserved(x, z, r - 6)) return [x, z];
+    if (clearOfRoads(x, z, r) && !inReserved(x, z, r - 6) && !overlapsCollider(x, z, r * .7, r * .7, 1)) return [x, z];
   }
   return [cx + Math.sin(ang0) * d0, cz + Math.cos(ang0) * d0];
 }
@@ -603,8 +604,9 @@ function placeTempleAt(x, z, yaw, style, extra) {
 }
 
 function buildTemples() {
+  // erst alle Orte reservieren, damit kein Tempel in einem Flughafen o. Ä. landet
+  for (const p of places) reserved.push({ x: p.x, z: p.z, r: p.type === 'airport' ? 125 : p.type === 'metro' ? 130 : p.type === 'military' ? 92 : 11 });
   for (const p of places) {
-    reserved.push({ x: p.x, z: p.z, r: p.type === 'airport' ? 125 : p.type === 'metro' ? 130 : p.type === 'military' ? 92 : 11 });
     const facing = (x, z) => Math.atan2(p.x - x, p.z - z);
     const at = (ang, d) => [p.x + Math.sin(ang) * d, p.z + Math.cos(ang) * d];
     const rr = mulberry(strHash(p.name));
@@ -644,6 +646,10 @@ function buildTemples() {
   }
   for (const e of etemples) {
     const yaw = rand() * TAU;
+    { // freien Platz suchen (keine Straße, kein anderes Gebäude) – Festungen brauchen mehr Platz für ihre Mauern
+      const R = FORTS.includes(e.name) ? 33 : 18, free = (x, z) => clearOfRoads(x, z, R) && !inReserved(x, z, R - 4) && !overlapsCollider(x, z, R * .75, R * .75, 2);
+      if (!free(e.x, e.z)) { let f = null; for (let r = 6; r <= 260 && !f; r += 6) for (let k = 0; k < 24; k++) { const a = k / 24 * TAU + r * .07, x = e.x + Math.sin(a) * r, z = e.z + Math.cos(a) * r; if (free(x, z)) { f = [x, z]; break; } } if (f) { e.x = f[0]; e.z = f[1]; } }
+    }
     const t = placeTempleAt(e.x, e.z, yaw, 'enemy', {});
     Object.assign(e, t, { hp: 900, max: 900, alive: true, spawnT: 0, enemies: [] });
     if (FORTS.includes(e.name)) { e.fort = true; e.hp = e.max = 2600; buildFortWalls(e); }
@@ -1296,7 +1302,7 @@ function buildScenery() {
     const w = 12 + rand() * 8, d = 9 + rand() * 6, h = heightAt(x, z);
     if (h < 2.3 || h > 26) return;
     const hs = [heightAt(x - w / 2, z - d / 2), heightAt(x + w / 2, z - d / 2), heightAt(x - w / 2, z + d / 2), heightAt(x + w / 2, z + d / 2)];
-    if (Math.max(...hs) - Math.min(...hs) > 1.6 || onRoad(x, z) || onRoad(x + w / 2, z + d / 2) || onRoad(x - w / 2, z - d / 2) || inReserved(x, z, 12) || overlapsCollider(x, z, w / 2, d / 2, 1)) return;
+    if (Math.max(...hs) - Math.min(...hs) > 1.6 || onRoad(x, z) || onRoad(x + w / 2, z + d / 2) || onRoad(x - w / 2, z - d / 2) || onRoad(x + w / 2, z - d / 2) || onRoad(x - w / 2, z + d / 2) || inReserved(x, z, 12) || overlapsCollider(x, z, w / 2, d / 2, 1)) return;
     const y = Math.max(...hs) + .08;
     _m4.compose(_v.set(x, y - .25, z), _q.identity(), _s.set(w, .5, d)); paddy.setMatrixAt(np, _m4);
     col.setHSL(.2 + rand() * .08, .45 + rand() * .2, .32 + rand() * .14); if (rand() < .3) col.setHSL(.55, .25, .42); paddy.setColorAt(np, col); np++;
@@ -4912,7 +4918,7 @@ function buildAnimeShops() {
   const b = new PB();
   for (const nm of ['Tokio', 'Osaka', 'Kyoto', 'Sapporo', 'Fukuoka', 'Nagoya', 'Neo-Tokio']) {
     const p = placeBy[nm]; if (!p) continue;
-    const sp = freeSpot(p.x, p.z, 26, 220, 7); if (!sp) continue;
+    const sp = freeSpot(p.x, p.z, 26, 220, 9.5); if (!sp) continue;
     const yaw = Math.atan2(p.x - sp.x, p.z - sp.z), ca = Math.cos(yaw), sa = Math.sin(yaw), fx = Math.sin(yaw), fz = Math.cos(yaw), h = sp.h;
     const L = (lx, lz) => [sp.x + ca * lx + fx * lz, sp.z - sa * lx + fz * lz];
     const at = (c, lx, y, lz, w, hh, d) => { const [x, z] = L(lx, lz); b.box(c, x, h + y, z, w, hh, d, yaw); };
@@ -5024,7 +5030,7 @@ function buildArcades() {
   const b = new PB(), glow = new PB();
   for (const nm of ['Tokio', 'Osaka', 'Neo-Tokio', 'Fukuoka', 'Sapporo', 'Hiroshima']) {
     const p = placeBy[nm]; if (!p) continue;
-    const sp = freeSpot(p.x, p.z, 34, 240, 8); if (!sp) continue;
+    const sp = freeSpot(p.x, p.z, 34, 240, 10.5); if (!sp) continue;
     const yaw = Math.atan2(p.x - sp.x, p.z - sp.z), ca = Math.cos(yaw), sa = Math.sin(yaw), fx = Math.sin(yaw), fz = Math.cos(yaw), h = sp.h;
     const L = (lx, lz) => [sp.x + ca * lx + fx * lz, sp.z - sa * lx + fz * lz];
     const at = (B, c, lx, y, lz, w, hh, d) => { const [x, z] = L(lx, lz); B.box(c, x, h + y, z, w, hh, d, yaw); };
@@ -6345,8 +6351,17 @@ function wantedTick(dt) {
 /* ---------- Reisen: U-Bahn (Ziel wählen, man fährt nicht selbst) und Linienflüge, auch zu den Inseln – mit Rückreise ---------- */
 const metroSt = [];
 function freeSpot(x0, z0, r0, r1, need = 3) {
-  for (let r = r0; r <= r1; r += 4) for (let k = 0; k < 20; k++) { const a = k / 20 * TAU + r * .1, x = x0 + Math.sin(a) * r, z = z0 + Math.cos(a) * r;
-    if (heightAt(x, z) > 1.4 && !onRoad(x, z) && !overlapsCollider(x, z, need, need) && !insideBuilding(_v.set(x, heightAt(x, z) + 1, z))) return { x, z, h: groundAt(x, z) }; }
+  // Platz muss frei sein: keine Straße unter dem ganzen Grundriss, kein anderes Gebäude, kein reservierter Ort, kein Wasser
+  const ok = (x, z, strict) => {
+    if (heightAt(x, z) <= 1.4) return false;
+    const st = Math.max(2, need / 2);
+    for (let i = -need - 2; i <= need + 2.01; i += st) for (let k = -need - 2; k <= need + 2.01; k += st) { if (onRoad(x + i, z + k)) return false; if (strict && heightAt(x + i, z + k) <= .6) return false; }
+    if (overlapsCollider(x, z, need, need, 2)) return false;
+    if (strict && inReserved(x, z, need)) return false;
+    return !insideBuilding(_v.set(x, heightAt(x, z) + 1, z));
+  };
+  for (const strict of [true, false]) for (let r = r0; r <= r1 * (strict ? 1 : 1.6); r += 3) for (let k = 0; k < 24; k++) { const a = k / 24 * TAU + r * .1, x = x0 + Math.sin(a) * r, z = z0 + Math.cos(a) * r;
+    if (ok(x, z, strict)) { reserved.push({ x, z, r: need + 2 }); return { x, z, h: groundAt(x, z) }; } }
   return null;
 }
 function buildSubway() {
@@ -8153,5 +8168,5 @@ async function boot(data) {
 const hot = window.claude?.hot;
 if (hot && hot.ready) hot.ready(d => boot(d)); else boot(null);
 // Test-Hook
-window.__JE = { hitEnemy, WT, civList, civDamage, wantedTick, places, enemies, towersList, plots, parkSet, PK, parkTake, cockpitTick, get myRide() { return myRide; }, get mySky() { return mySky; }, brLobInfo, brLobView, findInteract, TERM, airports, openCheckin, terminalInteract, BR, BRAWLERS, brawlLobby, brStart, brS, brNet, brTryFire, AR, arcHalls, openArcade, arcStart, sellVehicle, renderFleet, PACKS, openAnime, buyPack, summonPack, animeShops, hasPack, pkItemImg, PH, photoOpen, photoClose, galAll, GAL, CH, sights, nearSight, renderChat, chatOpenConv, chatState, TB, tapi, renderTube, tubeUploadForm, REC, toggleRec, metroSt, openTravel, travelTo, buyPet, petsLive, homeSpot, PETS, petMesh, villas, islPorts, buyVilla, myProps, updatePlane, fleetList, spawnSky, get mySky() { return mySky; }, spyPhoto, CHARS, ownsChar, ISLANDS, islandAt, islChests, ykPrize, groundAt, heightAt2: (x, z) => heightAt(x, z), YK, ykStart, ykRemove, ykTick, kisLeave, redRoom, renderYokaiBook, buildOkiku, get renderer() { return renderer; }, towerLocal, applyTowerSetup, HELI_SKINS, myProps, sellProp, buyPlot, temples, plots, hForm, hAdm, hapi, applyTune, renderGarage, openPhone, boardPlane, get pboard() { return P.pboard; }, finds, startPick, FIND, enterHotel, leaveHotel, get HT() { return HT; }, hcabs, hChoose, hPanel, hCall, get hotel() { return hotel; }, get figMesh() { return figMesh; }, hInside, hCenter, hFront, get hMaze() { return hMaze; }, F666, snapshot, restoreVeh, planeMesh, get BM() { return BM; }, startBM, endBM, bmHalls, openBadminton, bmFinish, hitEnemy, startBoss, usePortal, get boss() { return boss; }, get portal() { return portal; }, ARENA, etemples, hitTemple, harbors, makeShip, summonVehicle, attachKatana, updatePlane, inp, planes, PLANE_INFO, KATA, buildKatana, KAT, towersList, rideLift, buyTower, openLift, placeBy, towerAt, surfaceBelow, GESTURES, buildHumanoid, animH, playerCfg, scene, camera, NET, others, sendEmote, openPhone, doSpecial: () => doSpecial(stats()), summonVehicle, setWeather, get myRide() { return myRide; }, VEH, STYLES, doLogin, buySkin, buyKatana, KATANAS, get vm() { return vmKatana; }, openShop, usePower, POWERS, selectPower, enemyTarget: () => enemies.find(e => !e.dead), arenas, openDuel, startDuel, DUELS, onRoad, get duel() { return duel; }, S, P, C, G, places, etemples, temples, plots, airports, cars, planes, enemies, startGame, spawnPlane, enterVehicle, heightAt };
+window.__JE = { etemples, temples, reserved, colliders, onRoad, hitEnemy, WT, civList, civDamage, wantedTick, places, enemies, towersList, plots, parkSet, PK, parkTake, cockpitTick, get myRide() { return myRide; }, get mySky() { return mySky; }, brLobInfo, brLobView, findInteract, TERM, airports, openCheckin, terminalInteract, BR, BRAWLERS, brawlLobby, brStart, brS, brNet, brTryFire, AR, arcHalls, openArcade, arcStart, sellVehicle, renderFleet, PACKS, openAnime, buyPack, summonPack, animeShops, hasPack, pkItemImg, PH, photoOpen, photoClose, galAll, GAL, CH, sights, nearSight, renderChat, chatOpenConv, chatState, TB, tapi, renderTube, tubeUploadForm, REC, toggleRec, metroSt, openTravel, travelTo, buyPet, petsLive, homeSpot, PETS, petMesh, villas, islPorts, buyVilla, myProps, updatePlane, fleetList, spawnSky, get mySky() { return mySky; }, spyPhoto, CHARS, ownsChar, ISLANDS, islandAt, islChests, ykPrize, groundAt, heightAt2: (x, z) => heightAt(x, z), YK, ykStart, ykRemove, ykTick, kisLeave, redRoom, renderYokaiBook, buildOkiku, get renderer() { return renderer; }, towerLocal, applyTowerSetup, HELI_SKINS, myProps, sellProp, buyPlot, temples, plots, hForm, hAdm, hapi, applyTune, renderGarage, openPhone, boardPlane, get pboard() { return P.pboard; }, finds, startPick, FIND, enterHotel, leaveHotel, get HT() { return HT; }, hcabs, hChoose, hPanel, hCall, get hotel() { return hotel; }, get figMesh() { return figMesh; }, hInside, hCenter, hFront, get hMaze() { return hMaze; }, F666, snapshot, restoreVeh, planeMesh, get BM() { return BM; }, startBM, endBM, bmHalls, openBadminton, bmFinish, hitEnemy, startBoss, usePortal, get boss() { return boss; }, get portal() { return portal; }, ARENA, etemples, hitTemple, harbors, makeShip, summonVehicle, attachKatana, updatePlane, inp, planes, PLANE_INFO, KATA, buildKatana, KAT, towersList, rideLift, buyTower, openLift, placeBy, towerAt, surfaceBelow, GESTURES, buildHumanoid, animH, playerCfg, scene, camera, NET, others, sendEmote, openPhone, doSpecial: () => doSpecial(stats()), summonVehicle, setWeather, get myRide() { return myRide; }, VEH, STYLES, doLogin, buySkin, buyKatana, KATANAS, get vm() { return vmKatana; }, openShop, usePower, POWERS, selectPower, enemyTarget: () => enemies.find(e => !e.dead), arenas, openDuel, startDuel, DUELS, onRoad, get duel() { return duel; }, S, P, C, G, places, etemples, temples, plots, airports, cars, planes, enemies, startGame, spawnPlane, enterVehicle, heightAt };
 })();
