@@ -2556,7 +2556,7 @@ function readInput() {
 function stats() {
   const s = CHARS[S.char].stats, r = P.rage > 0 ? 1.6 : 1, sb = 1 + styleLvl(S.style) * .03;
   const tl = typeof trLvl === 'function' ? trLvl : () => 0;
-  return { spd: (1 + (s[0] - 3) * .07) * (S.style === 'ninja' ? 1.22 : 1) * (P.turbo ? 2.2 : 1) * (1 + tl('lauf') * .04), str: (1 + (s[1] - 3) * .15) * r * sb * (S.style === 'kampf' ? 1.5 : 1) * (1 + tl('kraft') * .06), mag: (1 + (s[2] - 3) * .15) * r * (S.style === 'magier' ? 1.35 * sb : 1) * (1 + tl('konz') * .04) };
+  return { spd: (1 + (s[0] - 3) * .07) * (S.style === 'ninja' ? 1.22 : 1) * (P.turbo ? 2.2 : 1) * (1 + tl('lauf') * .04), str: (1 + (s[1] - 3) * .15) * r * sb * (S.style === 'kampf' ? 1.5 : 1) * (1 + tl('kraft') * .06) * (S.aura === 'dunkel' ? 1.1 : 1), mag: (1 + (s[2] - 3) * .15) * r * (S.style === 'magier' ? 1.35 * sb : 1) * (1 + tl('konz') * .04) };
 }
 function spawnPlayerModel() {
   if (P.model) scene.remove(P.model.root);
@@ -7178,7 +7178,8 @@ const AURAS = [
   { id: 'blitz', n: 'Gewitter-Aura', p: 9000, c: '#b88aff', c2: '#ffffff', glow: 1, fx: 'bolt', d: 'Knisternde Blitze zucken um dich.' },
   { id: 'geist', n: 'Geisterflammen', p: 10000, c: '#6affd8', fx: 'orbit', orbs: 3, d: 'Drei Geisterlichter kreisen um dich.' },
   { id: 'galaxie', n: 'Galaxie', p: 15000, c: '#6a5aff', c2: '#ffffff', glow: 1, fx: 'stars', orbs: 5, d: 'Sterne und Planeten umkreisen dich.' },
-  { id: 'regenbogen', n: 'Regenbogen', p: 20000, c: 'rainbow', glow: 1, ring: 1, fx: 'spark', d: 'Alle Farben, die ganze Zeit.' }
+  { id: 'regenbogen', n: 'Regenbogen', p: 20000, c: 'rainbow', glow: 1, ring: 1, fx: 'spark', d: 'Alle Farben, die ganze Zeit.' },
+  { id: 'dunkel', n: '⭐ Dunkle Aura – die stärkste', p: 50000, c: '#14001f', c2: '#ff1a3a', glow: 1, ring: 1, fx: 'dark', orbs: 4, dark: 1, d: 'Die stärkste Aura: Finsternis umhüllt dich, rote Blitze zucken und schwarze Kugeln kreisen um dich. Bonus: +10 % Stärke!' }
 ];
 const TRAIL_LV = 2; // ab dieser Laufen-Stufe ist man schnell genug für den Aura-Streifen
 const AU = { root: null, id: null, g: null, glow: null, ring: null, orbs: [] }, _ac = new T.Color();
@@ -7186,7 +7187,7 @@ const auraCol = (c, k = 0) => c === 'rainbow' ? '#' + _ac.setHSL((G.time * .25 +
 function auraBuild() {
   if (AU.g && AU.root) AU.root.remove(AU.g); AU.g = null; AU.glow = AU.ring = null; AU.orbs = []; AU.root = P.model && P.model.root; AU.id = S.aura || null;
   const a = AURAS.find(x => x.id === S.aura); if (!a || !AU.root) return;
-  const g = new T.Group(), M = o => new T.MeshBasicMaterial(Object.assign({ color: a.c === 'rainbow' ? '#ff4040' : a.c, transparent: true, depthWrite: false, blending: T.AdditiveBlending }, o));
+  const g = new T.Group(), M = o => new T.MeshBasicMaterial(Object.assign({ color: a.c === 'rainbow' ? '#ff4040' : a.c, transparent: true, depthWrite: false, blending: a.dark ? T.NormalBlending : T.AdditiveBlending }, o));
   if (a.glow) { AU.glow = new T.Mesh(new T.SphereGeometry(1, 20, 14), M({ opacity: .14 })); AU.glow.scale.set(.72, 1.15, .72); AU.glow.position.y = 1.05; g.add(AU.glow); }
   if (a.ring) { AU.ring = new T.Mesh(new T.RingGeometry(.75, 1.05, 36), M({ opacity: .6, side: T.DoubleSide })); AU.ring.rotation.x = -Math.PI / 2; AU.ring.position.y = .06; g.add(AU.ring); }
   for (let i = 0; i < (a.orbs || 0); i++) { const o = new T.Mesh(new T.SphereGeometry(i && a.fx === 'stars' ? .07 : .14, 10, 8), M({ opacity: .9, color: a.fx === 'stars' && i ? '#ffffff' : a.c })); g.add(o); AU.orbs.push(o); }
@@ -7200,7 +7201,7 @@ function auraTick(dt) {
   const a = AURAS.find(x => x.id === S.aura), show = !!a && !P.veh && P.dead <= 0 && P.model.root.visible && !BR.on;
   if (AU.g) AU.g.visible = show; if (!show) return;
   const t = G.time, col = auraCol(a.c), p = P.pos;
-  if (AU.glow) { AU.glow.visible = C.mode !== 'fps'; AU.glow.material.opacity = (.24 + Math.sin(t * 3) * .07) * I; if (a.c === 'rainbow') AU.glow.material.color.set(col); }
+  if (AU.glow) { AU.glow.visible = C.mode !== 'fps'; AU.glow.material.opacity = Math.min(.85, (a.dark ? .42 : .24) * (1 + Math.sin(t * 3) * .3) * I); if (a.c === 'rainbow') AU.glow.material.color.set(col); }
   if (AU.ring) { const s = 1 + Math.sin(t * 4) * .12; AU.ring.scale.set(s, s, s); AU.ring.material.opacity = Math.min(1, (.45 + Math.sin(t * 4) * .2) * I); if (a.c === 'rainbow') AU.ring.material.color.set(auraCol(a.c, .5)); }
   AU.orbs.forEach((o, i) => { const n = AU.orbs.length, an = t * (a.fx === 'stars' ? 1.2 : 2.2) + i / n * TAU, r = a.fx === 'stars' ? .7 + i * .12 : .95; o.position.set(Math.sin(an) * r, 1.1 + Math.sin(t * 2 + i) * .35, Math.cos(an) * r); if (rand() < .3) em(_v.copy(o.position).applyMatrix4(P.model.root.matrixWorld), 1, a.c, { speed: .3, size: .5, life: .4 }); });
   const at = (h, s) => _v.set(p.x + (rand() - .5) * s, p.y + h, p.z + (rand() - .5) * s);
@@ -7210,6 +7211,9 @@ function auraTick(dt) {
   if (a.fx === 'petal' && rand() < .7) em(at(2.4, 2), 1, rand() < .7 ? a.c : '#ffffff', { speed: .3, size: 1, life: 1.6, grav: 1.2 });
   if (a.fx === 'snow' && rand() < .7) em(at(2.3, 1.8), 1, '#ffffff', { speed: .2, size: .7, life: 1.4, grav: 1 });
   if (a.fx === 'smoke') em(at(.2 + rand() * 1.2, 1.1), 2, rand() < .5 ? a.c : a.c2, { speed: .3, size: 1.7, life: .9, up: 1.2 });
+  if (a.fx === 'dark') { em(at(.1 + rand() * 1.8, 1.2), 3, rand() < .6 ? '#6a1aa8' : '#ff1a3a', { speed: .5, size: 1.4, life: .8, up: 2.2 });
+    if (rand() < .05) { em(at(rand() * 2.2, 1.6), 14, '#ff1a3a', { speed: 6, size: .7, life: .18 }); if (rand() < .3) sfx('zap'); }
+    if (rand() < .3) em(_v.set(p.x + (rand() - .5) * 2.4, p.y + .1, p.z + (rand() - .5) * 2.4), 1, '#8a0a2a', { speed: .3, size: 1.2, life: .6, up: .6 }); }
   if (a.fx === 'stars' && rand() < .8) em(at(rand() * 2.2, 1.6), 1, rand() < .7 ? '#ffffff' : a.c, { speed: .2, size: .55, life: .6 });
 }
 /* ----- Lauf-Aura: leuchtender Streifen beim schnellen Rennen ----- */

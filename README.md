@@ -104,3 +104,4 @@ Three.js (MIT-Lizenz) liegt in `vendor/`.
 - Ranglisten: Fortschritt, Geld, Abschüsse, Missionen (Server speichert pro Spieler die letzten Werte)
 - Training: 6 Fähigkeiten (Laufen, Kraft, Sprungkraft, Ausdauer, Schwimmen, Konzentration) mit je 10 Stufen – werden durch Benutzen besser, im Trainings-Dojo bei Tokio schneller (Handy → Training)
 - Auras (Handy → Auras): 10 Auras mit eigenen Effekten (Funken, Flammen, Blitze, Blüten, Schnee, Nebel, kreisende Lichter, Sterne, Regenbogen), Helligkeit einstellbar (Blass/Mittel/Hell/Richtig doll). Jede Aura hat einen Lauf-Streifen, der beim schnellen Rennen erscheint (ab Laufen Stufe 2)
+- Dunkle Aura: die stärkste Aura (¥50.000) – schwarzer Schleier, kreisende schwarze Kugeln, rote Blitze, +10 % Stärke
