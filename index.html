@@ -69,6 +69,7 @@ h2{margin:0 0 8px;font-size:24px}
 #quest{font-size:13px;color:#ffb3ad}
 #heroBtn{position:absolute;left:14px;top:190px;pointer-events:auto;background:rgba(23,18,28,.85);border:2px solid var(--gold);font-size:13px}
 #heroitems{display:grid;grid-template-columns:repeat(auto-fill,minmax(82px,1fr));gap:8px;overflow-y:auto}
+#wanted{position:fixed;right:14px;top:192px;z-index:6;font-size:30px;letter-spacing:2px;pointer-events:none;text-shadow:0 2px 0 #000,0 0 6px #000}#wanted i{font-style:normal;color:rgba(255,255,255,.22)}#wanted i.on{color:#ffd23f}#wanted.blink i.on{animation:wblink .6s steps(2) infinite}@keyframes wblink{50%{color:rgba(255,210,63,.15)}}@media(max-width:700px){#wanted{top:136px;font-size:22px}}
 #mini{position:absolute;right:14px;top:14px;width:170px;height:170px;border-radius:16px;border:3px solid rgba(255,255,255,.85);background:#1b4f7a}
 #cross{position:absolute;left:50%;top:50%;width:22px;height:22px;margin:-11px 0 0 -11px}
 #cross:before,#cross:after{content:"";position:absolute;background:#fff;box-shadow:0 0 3px #000}
@@ -289,6 +290,7 @@ body.brawling>*:not(#game):not(#brawl){display:none!important}
 .brlobb{display:flex;gap:6px}.brlobb .opt{flex:1}.brcodebox{text-align:center;padding:10px;margin:6px 0;border-radius:14px;background:#ffd23f22;border:2px dashed #ffd23f}.brcodebox b{display:block;font-size:40px;letter-spacing:8px;color:#ffd23f;font-family:monospace}
 .brlobp{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px;margin:6px 0 10px}.brlobp div{display:flex;flex-direction:column;align-items:center;padding:6px;border-radius:12px;background:#0006}.brlobp img{width:70px;height:70px;border-radius:8px;object-fit:cover}.brlobp small{font-size:11px;opacity:.8}
 #brcode{display:block;margin:10px auto;width:220px;font:800 34px monospace;letter-spacing:8px;text-align:center;text-transform:uppercase;padding:8px;border-radius:12px;border:2px solid #ffd23f;background:#0008;color:#fff}
+.parkrow{display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-top:6px;font-size:12px}.parkrow span{opacity:.8;margin-right:2px}.pslot{width:27px;height:27px;border-radius:8px;border:1px solid #fff4;background:#ffffff14;color:#fff;font-weight:800}.pslot.on{background:#ffd23f;color:#222;border-color:#ffd23f}
 </style>
 </head>
 <body>

@@ -85,3 +85,7 @@ Three.js (MIT-Lizenz) liegt in `vendor/`.
 - 📲 **Als Handy-App installierbar** (Home-Bildschirm, Vollbild, eigenes Symbol); Arena-Brawl auf dem Handy im Vollbild-Querformat mit festen Joysticks
 - 🎨 Arena-Brawl im Comic-Stil: knubbelige Brawler mit großem Kopf, Toon-Schattierung und schwarzen Umrissen, sonnige Gras-Arena mit Holzkisten
 - ⚽ Arena-Brawl: Tor-Ball-Modus, Ziel-Visier, riesige Karte bei Letzter Ninja (10 Spieler), eigene Lobby mit 5-stelligem Code, Ansicht von oben, Bot-Übernahme wenn der Bot-Steuerer hängt
+- Ego-Sicht im Auto: echtes Cockpit mit Lenkrad (dreht mit), km/h-Tacho, Armaturenbrett, A-Säulen, Rückspiegel, Beifahrersitz; Motorhaube durch die Scheibe sichtbar
+- Ego-Sicht im Flugzeug/Hubschrauber: Instrumententafel (Tempo, künstlicher Horizont, Höhe, Gas), Steuerknüppel/-horn, Kanzelrahmen
+- Zuhause parken: im Fahrzeugmenü Platz 1–6 wählen, das Auto steht dann an deinem Zuhause (z. B. Hochhaus) und du kannst einsteigen
+- Fahndung (0–5 Sterne): Passanten oder Polizisten angreifen bringt Sterne, Polizeiautos, Polizisten und ab 4 Sternen ein Hubschrauber jagen dich; versteckt blinken die Sterne und verschwinden nach einer Zeit. Dämonen-Tempel, Gegner und Duelle zählen nicht
