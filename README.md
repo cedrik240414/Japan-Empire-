@@ -106,3 +106,4 @@ Three.js (MIT-Lizenz) liegt in `vendor/`.
 - Auras (Handy → Auras): 10 Auras mit eigenen Effekten (Funken, Flammen, Blitze, Blüten, Schnee, Nebel, kreisende Lichter, Sterne, Regenbogen), Helligkeit einstellbar (Blass/Mittel/Hell/Richtig doll). Jede Aura hat einen Lauf-Streifen, der beim schnellen Rennen erscheint (ab Laufen Stufe 2)
 - Dunkle Aura: die stärkste Aura (¥50.000) – schwarzer Schleier, kreisende schwarze Kugeln, rote Blitze, +10 % Stärke
 - Karte (M): zoombar (Mausrad, zwei Finger, ＋/−), verschiebbar durch Ziehen, „📍 Zu mir“-Knopf, deutlicher „Du bist hier“-Pfeil, Trainings-Dojo und Dönerladen eingezeichnet
+- Flugzeug-, Boot- und Insel-Missionen: Pilotin Aiko (Kunstflug-Show, Luftfracht zur Schneeinsel, Rettung am Vulkan), Kapitän Haru am Hafen Tokio (Bootsrennen, Schatz der Pirateninsel, Schiffbruch bei der Palmeninsel), Forscherin Rin auf der Wüsteninsel (Fossilien, Lavaproben)
