@@ -1826,6 +1826,7 @@ function animH(h, dt, st) {
   } else {
     spX = Math.sin(h.t * 1.8) * .012; szL = .08 + Math.sin(h.t * 1.8) * .02; szR = -szL;
   }
+  if (st.crouch) { bodyY -= .3; bodyX += .32; thL -= 1.05; thR -= 1.05; knL += 1.55; knR += 1.55; headX -= .28; shL -= .25; shR -= .25; }
   if (st.punch > 0) {
     const pp = Math.sin(clamp(st.punch, 0, 1) * Math.PI);
     if (st.side) { shR = lerp(shR, -1.6, pp); elR = lerp(elR, -.05, pp); szR = -.15; } else { shL = lerp(shL, -1.6, pp); elL = lerp(elL, -.05, pp); szL = .15; }
@@ -2625,7 +2626,8 @@ function updatePlayer(dt) {
   const dir = _v.set(0, 0, 0).addScaledVector(fwd, inp.my).addScaledVector(right, inp.mx);
   const dl = dir.length(); if (dl > 1) dir.multiplyScalar(1 / dl);
   P.dash = Math.max(0, P.dash - dt);
-  let speed = (inp.sprint ? 11.5 : 6.2) * st.spd * (P.dash > 0 ? 3 : 1) * (P.fly ? 2.6 : 1) * (P.swim ? .55 : 1);
+  { const cdn = inp.down && !P.fly && !P.swim; if (cdn && !P._cdn) { P.crouch = !P.crouch; msg(P.crouch ? '🧎 Schleichen (C / Runter = aufstehen)' : '🚶 Normal gehen'); } P._cdn = cdn; if (P.fly || P.swim || keys.ShiftLeft || keys.ShiftRight || touchState.sprint || (inp.jump && P.onGround)) P.crouch = false; }
+  let speed = (inp.sprint && !P.crouch ? 11.5 : 6.2) * (P.crouch ? .45 : 1) * st.spd * (P.dash > 0 ? 3 : 1) * (P.fly ? 2.6 : 1) * (P.swim ? .55 : 1);
   const tx = dir.x * speed, tz = dir.z * speed;
   const acc = P.onGround || P.fly ? 12 : 3.5;
   P.vel.x += (tx - P.vel.x) * Math.min(1, acc * dt); P.vel.z += (tz - P.vel.z) * Math.min(1, acc * dt);
@@ -2667,7 +2669,7 @@ function updatePlayer(dt) {
   P.slash = Math.max(0, P.slash - dt * 2.6);
   if (P.kata) { P.kata.t += dt; const K0 = P.kata.mv || (P.kata.L || KATA)[P.kata.k]; if (P.kata.t >= K0.dur) P.kata = null; }
   P.wsCd = Math.max(0, (P.wsCd || 0) - dt);
-  animH(P.model, dt, { speed: hs, air: !P.onGround && !P.fly && !P.swim, fly: P.fly && !P.onGround, swim: P.swim, punch: P.punch, side: P.side, cast: P.cast, gest: P.gest, kata: P.kata, slash: P.slash, katana: S.katana && !P.sheathed, dive: P.dive ? clamp(P.dive.t / .75, 0, 1) : undefined });
+  animH(P.model, dt, { crouch: P.crouch && !P.fly && !P.swim, speed: hs, air: !P.onGround && !P.fly && !P.swim, fly: P.fly && !P.onGround, swim: P.swim, punch: P.punch, side: P.side, cast: P.cast, gest: P.gest, kata: P.kata, slash: P.slash, katana: S.katana && !P.sheathed, dive: P.dive ? clamp(P.dive.t / .75, 0, 1) : undefined });
   if (P.dash > 0 && hs > 3) particles.emit(_v2.copy(P.pos).setY(P.pos.y + 1), 2, '#bfe6ff', { speed: .5, size: 1.4, life: .35, spread: .6 });
   if (P.fly && !P.onGround) particles.emit(_v2.copy(P.pos).setY(P.pos.y + .2), 1, '#ffd23f', { speed: 1, size: .8, life: .4, spread: .3 });
   // Mana & Regeneration
@@ -2874,7 +2876,7 @@ function spawnProj(kind, origin, dir, owner, dmg, opt) {
   else { mesh = new T.Mesh(GEO.sphL, projMat(def[1])); mesh.scale.setScalar(def[2]); const gl = new T.Mesh(GEO.sphL, glowMat(def[1])); gl.scale.setScalar(2.2); mesh.add(gl); }
   if (kind === 'ice') mesh.scale.set(.2, .2, 1.2);
   mesh.position.copy(origin); mesh.lookAt(_v.copy(origin).add(dir)); scene.add(mesh);
-  projectiles.push({ kind, mesh, p: origin.clone(), v: dir.clone().multiplyScalar(def[0]), owner, dmg, color: def[1], r: def[2] + .6, boom: def[3], life: 4, slow: kind === 'ice' || (opt && opt.slow) });
+  projectiles.push({ kind, mesh, p: origin.clone(), v: dir.clone().multiplyScalar(def[0]), owner, dmg, color: def[1], r: def[2] + .6, boom: def[3], life: 4, life0: 4, slow: kind === 'ice' || (opt && opt.slow) });
 }
 function updateProjectiles(dt) {
   for (let i = projectiles.length - 1; i >= 0; i--) {
@@ -2883,6 +2885,7 @@ function updateProjectiles(dt) {
     if (pr.kind === 'shuriken') pr.mesh.rotation.y += dt * 25;
     else particles.emit(pr.p, pr.r > 1.3 ? 4 : 1, pr.color, { speed: 1, size: pr.r > 1.3 ? 3 : 1.1, life: .35, spread: .3 });
     let hit = pr.life <= 0 || pr.p.y < Math.max(groundAt(pr.p.x, pr.p.z), -0.5);
+    if (!hit && pr.life < pr.life0 - .03 && inSolid(pr.p.x, pr.p.y, pr.p.z)) { hit = true; particles.emit(pr.p, 6, '#ffe7a0', { speed: 4, size: .5, life: .25 }); }
     if (!hit && pr.owner === 'p') {
       for (const e of enemies) if (!e.dead && _v.copy(e.pos).setY(e.pos.y + 1 * e.scale).distanceTo(pr.p) < pr.r + .5 * e.scale) { hitEnemy(e, pr.dmg, pr.v.clone().normalize()); if (pr.slow) e.slow = 3; hit = true; break; }
       if (!hit && civHitPt(pr.p, pr.r + .6, pr.dmg, null)) hit = true;
@@ -3064,10 +3067,10 @@ function updateEnemies(dt) {
     const e = enemies[i];
     if (e.dead) { e.dead -= dt; animH(e.h, dt, { dead: true }); if (e.boss && boss && !boss.won) bossDefeated(); if (e.dead <= 0) removeEnemy(e); continue; }
     if (e.boss) bossTick(e, dt);
-    const tx = P.veh ? P.veh.pos : P.pos;
+    const tx = e.tgt ? e.tgt : P.veh ? P.veh.pos : P.pos;
     const dx = tx.x - e.pos.x, dz = tx.z - e.pos.z, d = Math.hypot(dx, dz);
-    const chase = d < (S.style === 'ninja' && !e.hurt && e.hp >= e.max ? 32 : 75) && P.dead <= 0 && (!e.guard || e.alert || (d < 14 && Math.abs(tx.y - e.pos.y) < 4)) && !e.flee;
-    if (chase && e.guard) e.alert = true;
+    if (e.guard) stealthSense(e, dt, dx, dz, d, tx);
+    const chase = d < (S.style === 'ninja' && !e.hurt && e.hp >= e.max ? 32 : 75) && P.dead <= 0 && (!e.guard || e.alert) && !e.flee;
     e.slow = Math.max(0, e.slow - dt); e.hurt = Math.max(0, (e.hurt || 0) - dt);
     let sp = 0, want = e.face;
     const reach = e.ninja ? 1.7 : 2.6;
@@ -3076,13 +3079,16 @@ function updateEnemies(dt) {
       want = Math.atan2(dx, dz);
       if (d > reach) sp = (e.ninja ? 9 : 6.5) * (e.slow ? .4 : 1);
       if (e.duel && d > 5) { e.throwT -= dt; if (e.throwT <= 0) { e.throwT = e.duel.fire * (.7 + rand() * .6); e.punch = 1; const o = e.pos.clone().setY(e.pos.y + 1.3); spawnProj('fire', o, _v.copy(tx).setY(tx.y + 1).sub(o).normalize(), 'e', e.duel.dmg); } }
-      else if ((e.police || e.gun) && d > 6 && d < 42) { e.throwT -= dt; if (e.throwT <= 0) { e.throwT = 1.4 + rand() * 1.2; e.punch = 1; const o = e.pos.clone().setY(e.pos.y + 1.3); spawnProj('bullet', o, _v.copy(tx).setY(tx.y + 1).sub(o).normalize(), 'e', 6, { speed: 70, color: '#ffe27a', size: .14, boom: 0 }); } }
+      else if ((e.police || e.gun) && d > 6 && d < 42 && (e.tgt || losClear(e.pos.x, e.pos.y + 1.5, e.pos.z, tx.x, tx.y + (P.crouch ? .7 : 1.2), tx.z))) { e.throwT -= dt; if (e.throwT <= 0) { e.throwT = 1.4 + rand() * 1.2; e.punch = 1; const o = e.pos.clone().setY(e.pos.y + 1.3); spawnProj('bullet', o, _v.copy(tx).setY(tx.y + 1).sub(o).normalize(), 'e', 6, { speed: 70, color: '#ffe27a', size: .14, boom: 0 }); } }
       else if (e.ninja && d > 10 && d < 38) { e.throwT -= dt; if (e.throwT <= 0) { e.throwT = 2.2 + rand() * 1.5; e.punch = 1; const o = e.pos.clone().setY(e.pos.y + 1.3); spawnProj('shuriken', o, _v.copy(tx).setY(tx.y + 1).sub(o).normalize(), 'e', 7); } }
       e.atk -= dt;
-      if (d <= reach + .3 && e.atk <= 0) { e.atk = e.duel ? .6 : e.ninja ? .8 : 1.3; e.punch = 1; e.side ^= 1; setTimeout(() => { if (!e.dead && e.pos.distanceTo(P.pos) < reach + 1.2) hurtPlayer(e.duel ? e.duel.dmg : (e.ninja ? 8 : 16) * (e.fortG ? 1.5 : 1)); }, 180); }
+      if (d <= reach + .3 && e.atk <= 0) { e.atk = e.duel ? .6 : e.ninja ? .8 : 1.3; e.punch = 1; e.side ^= 1; if (e.tgt) { if (e.onTgtHit) e.onTgtHit(e.ninja ? 6 : 9); } else setTimeout(() => { if (!e.dead && e.pos.distanceTo(P.pos) < reach + 1.2) hurtPlayer(e.duel ? e.duel.dmg : (e.ninja ? 8 : 16) * (e.fortG ? 1.5 : 1)); }, 180); }
       if (e.duel && d > reach) sp = e.duel.spd * (e.slow ? .5 : 1);
       if (e.duel && e.onG && rand() < dt * .35) { e.vel.y = 11; }
-    } else if (e.guard) { sp = 0; } else {
+    } else if (e.guard) {
+      if (e.patrol) { const pt = e.patrol[e.pi || 0], wx = pt[0] - e.pos.x, wz = pt[1] - e.pos.z; if (Math.hypot(wx, wz) < 1.2) { e.pi = 1 - (e.pi || 0); e.wait = 2.5; } else if ((e.wait = Math.max(0, (e.wait || 0) - dt)) <= 0) { want = Math.atan2(wx, wz); sp = 2.1; } else want = e.face + .4 * dt; }
+      else want = (e.baseFace || 0) + Math.sin(G.time * .55 + (e.seed || 0)) * .95;
+    } else {
       if (!e.wander || rand() < dt * .2) { const a = rand() * TAU; e.wander = [e.temple.x + Math.sin(a) * 25, e.temple.z + Math.cos(a) * 25]; }
       const wx = e.wander[0] - e.pos.x, wz = e.wander[1] - e.pos.z; if (Math.hypot(wx, wz) > 2) { want = Math.atan2(wx, wz); sp = 2; }
     }
@@ -6342,8 +6348,9 @@ function wantedTick(dt) {
   const inside = !P.veh && insideBuilding(P.pos);
   let seen = false;
   if (!inside) {
-    for (const e of WT.cops) if (!e.dead && e.pos.distanceTo(me) < 48) { seen = true; break; }
-    if (!seen) for (const c of WT.cars) if (c.pos.distanceTo(me) < 55) { seen = true; break; }
+    const my = me.y + (P.crouch ? .7 : 1.3);
+    for (const e of WT.cops) if (!e.dead && e.pos.distanceTo(me) < 48 && losClear(e.pos.x, e.pos.y + 1.6, e.pos.z, me.x, my, me.z)) { seen = true; break; }
+    if (!seen) for (const c of WT.cars) if (c.pos.distanceTo(me) < 55 && losClear(c.pos.x, c.pos.y + 1.3, c.pos.z, me.x, my, me.z)) { seen = true; break; }
     if (!seen && WT.heli && Math.hypot(WT.heli.pos.x - me.x, WT.heli.pos.z - me.z) < 70 && rand() < .985) seen = true;
   }
   WT.seen = seen;
@@ -6419,7 +6426,7 @@ function msObj(o) { scene.add(o); MS.objs.push(o); return o; }
 function msThug(kind, x, y, z, opt = {}) {
   const h = buildHumanoid(GANGS[kind]()); if (opt.boss) h.root.scale.multiplyScalar(1.2);
   const hp = opt.hp || (opt.boss ? 260 : 60);
-  const e = { h, ninja: false, guard: !opt.hunt, alert: !!opt.hunt, gun: !!opt.gun, flee: opt.flee || 0, mission: true, pos: new T.Vector3(x, y, z), vel: new T.Vector3(), face: opt.face || 0, hp, max: hp, temple: { x, z, enemies: [] }, atk: 1, throwT: 1 + rand() * 2, punch: 0, side: 0, dead: 0, slow: 0, scale: opt.boss ? 1.2 : 1, wander: null, bar: makeBar(opt.boss ? 1.8 : 1.2, opt.boss ? 0xffaa22 : 0xff3355) };
+  const e = { h, ninja: false, guard: !opt.hunt, alert: !!opt.hunt, patrol: opt.patrol || null, baseFace: opt.face || 0, seed: rand() * 9, gun: !!opt.gun, flee: opt.flee || 0, mission: true, pos: new T.Vector3(x, y, z), vel: new T.Vector3(), face: opt.face || 0, hp, max: hp, temple: { x, z, enemies: [] }, atk: 1, throwT: 1 + rand() * 2, punch: 0, side: 0, dead: 0, slow: 0, scale: opt.boss ? 1.2 : 1, wander: null, bar: makeBar(opt.boss ? 1.8 : 1.2, opt.boss ? 0xffaa22 : 0xff3355) };
   h.root.position.copy(e.pos); scene.add(h.root); scene.add(e.bar); enemies.push(e); MS.ents.push(e); return e;
 }
 function msPerson(cfg, pos) { const h = buildHumanoid(cfg); h.root.position.copy(pos); msObj(h.root); return h; }
@@ -6499,7 +6506,7 @@ function buildScrap(c) {
     const l = makeLabel(n, .5, { color: '#fff' }); l.position.y = 1.1; o.add(l); o.position.set(px, py + .7, pz); msObj(o); parts.push({ o, got: false, name: n }); });
   return { g, parts };
 }
-function buildWarehouse(c) {
+function buildWarehouse(c, opt = {}) {
   const g = msG(), x = c.x, z = c.z, y0 = msFloorY(x, z, 22, 15), H = 9, W = '#5f6b74', crates = [];
   msSlab(g, x, z, 44, 30, y0, '#4a4d52');
   msWall(g, x, z - 15, 44, .8, y0, H, W); msWall(g, x - 22, z, .8, 30, y0, H, W); msWall(g, x + 22, z, .8, 30, y0, H, W); msWall(g, x - 13.5, z + 15, 17, .8, y0, H, W); msWall(g, x + 13.5, z + 15, 17, .8, y0, H, W);
@@ -6507,8 +6514,8 @@ function buildWarehouse(c) {
   for (const b of [-9, 0]) for (const a of [-14, -4, 6, 16]) msBox(g, '#3a4a5a', x + a, y0, z + b, 7, 4, 1.4, true);
   for (let i = -4; i <= 4; i++) msBox(g, '#2a2a2a', x + i * 5, y0 + H - .3, z, .4, .4, 30, false);
   msFinish(g);
-  [[-16, 8], [-8, -12], [3, 6], [12, -12], [17, 8]].forEach(([a, b]) => { const o = new T.Group(); const m = new T.Mesh(GEO.box, new T.MeshStandardMaterial({ color: '#7a5a2a' })); m.scale.set(1.8, 1.6, 1.8); o.add(m); const s = new T.Mesh(GEO.box, new T.MeshBasicMaterial({ color: '#ff3b1f' })); s.scale.set(1.82, .3, 1.82); s.position.y = .2; o.add(s); o.position.set(x + a, y0 + .8, z + b); msObj(o); crates.push({ o, set: false }); });
-  const lab = makeLabel('📦 Lagerhaus der Blauen Bande', 2.6, { color: '#fff', bg: 'rgba(31,63,160,.9)', stroke: null }); lab.position.set(x, y0 + H + 3, z); msObj(lab);
+  if (!opt.noCrates) [[-16, 8], [-8, -12], [3, 6], [12, -12], [17, 8]].forEach(([a, b]) => { const o = new T.Group(); const m = new T.Mesh(GEO.box, new T.MeshStandardMaterial({ color: '#7a5a2a' })); m.scale.set(1.8, 1.6, 1.8); o.add(m); const s = new T.Mesh(GEO.box, new T.MeshBasicMaterial({ color: '#ff3b1f' })); s.scale.set(1.82, .3, 1.82); s.position.y = .2; o.add(s); o.position.set(x + a, y0 + .8, z + b); msObj(o); crates.push({ o, set: false }); });
+  const lab = makeLabel(opt.label || '📦 Lagerhaus der Blauen Bande', 2.6, { color: '#fff', bg: 'rgba(31,63,160,.9)', stroke: null }); lab.position.set(x, y0 + H + 3, z); msObj(lab);
   return { g, y0, crates };
 }
 /* ----- Klettern an der Hausfassade ----- */
@@ -6620,6 +6627,205 @@ const MISSIONS = [
     end() { MS.cs.opa.h.root.visible = true; } }
 ];
 const MBY = Object.fromEntries(MISSIONS.map(m => [m.id, m]));
+/* ----- Schleichen: Sichtlinie, Verdacht (❓) und Alarm (❗), lautlos ausschalten ----- */
+function inSolid(x, y, z) { const l = nearColliders(x, z); if (!l) return false; for (const c of l) if (Math.abs(x - c.x) < c.hw && Math.abs(z - c.z) < c.hd && y < c.top && (c.bot === undefined || y > c.bot)) return true; return false; }
+function losClear(ax, ay, az, bx, by, bz) {
+  const dx = bx - ax, dy = by - ay, dz = bz - az, n = Math.ceil(Math.hypot(dx, dz) / .6);
+  for (let i = 1; i < n; i++) { const t = i / n; if (inSolid(ax + dx * t, ay + dy * t, az + dz * t)) return false; }
+  return true;
+}
+function stealthSense(e, dt, dx, dz, d, tx) {
+  if (P.dead > 0) return;
+  const crouch = P.crouch && !P.veh, eyeY = e.pos.y + 1.6 * e.scale, tgtY = tx.y + (crouch ? .7 : 1.3);
+  if (!e.alert) {
+    const look = Math.atan2(dx, dz), da = Math.abs(Math.atan2(Math.sin(look - e.face), Math.cos(look - e.face))), dy = Math.abs(tx.y - e.pos.y);
+    const rng = (crouch ? 11 : 22) * (P.veh ? 1.6 : 1), near = d < (crouch ? .9 : Math.hypot(P.vel.x, P.vel.z) > 9 ? 7 : 3.4);
+    const see = dy < 5 && (near || (d < rng && da < 1.0 && losClear(e.pos.x, eyeY, e.pos.z, tx.x, tgtY, tx.z)));
+    e.sus = clamp((e.sus || 0) + (see ? dt * (crouch ? 1.05 : 2.3) * (d < 7 ? 2.2 : 1) : -dt * .3), 0, 1);
+    if (see && e.sus > .35) { e.baseFace = look; }
+    if (e.sus >= 1) { e.alert = true; e.lostT = 0; sfx('beep'); msg('❗ Entdeckt!'); for (const o of enemies) if (o.guard && !o.alert && !o.dead && o.pos.distanceTo(e.pos) < 18) { o.alert = true; o.sus = 1; } }
+  } else if (!e.tgt && !e.noLose) {
+    const vis = d < 6 || losClear(e.pos.x, eyeY, e.pos.z, tx.x, tgtY, tx.z);
+    e.lostT = vis ? 0 : (e.lostT || 0) + dt;
+    if (e.lostT > 9) { e.alert = false; e.sus = .55; e.baseFace = e.face; }
+  }
+  if (!e.icQ) { e.icQ = makeLabel('❓', .55, { color: '#ffd23f' }); e.icA = makeLabel('❗', .6, { color: '#ff3b3b' }); for (const s of [e.icQ, e.icA]) { s.position.y = 2.55; e.h.root.add(s); } }
+  e.icQ.visible = !e.alert && (e.sus || 0) > .04; e.icA.visible = !!e.alert && !e.dead;
+  if (e.icQ.visible) e.icQ.material.opacity = .35 + e.sus * .65;
+}
+function stealthInteract(consider) {
+  if (!P.crouch || P.veh) return;
+  for (const e of enemies) if (e.guard && !e.alert && !e.dead && d2(e.pos, P.pos) < 2.3) { const bx = P.pos.x - e.pos.x, bz = P.pos.z - e.pos.z; if (Math.sin(e.face) * bx + Math.cos(e.face) * bz < .2) consider(e.pos, 2.3, '🤫 Lautlos ausschalten', () => { e.silent = true; hitEnemy(e, 9999, null); P.punch = 1; sfx('punch'); }); }
+}
+let sneakEl = null, sneakK = '';
+function sneakHud() {
+  if (!sneakEl) { sneakEl = document.createElement('div'); sneakEl.id = 'sneak'; document.body.appendChild(sneakEl); }
+  let sus = 0, al = false; for (const e of enemies) if (e.guard && !e.dead && d2(e.pos, P.pos) < 60) { if (e.alert) al = true; sus = Math.max(sus, e.sus || 0); }
+  const k = !P.crouch && !al && sus < .05 ? '' : al ? '❗ Entdeckt – such Deckung!' : sus > .05 ? '👁 Jemand schöpft Verdacht … ' + Math.round(sus * 100) + ' %' : '🧎 Schleichen · 🤫 Unentdeckt';
+  if (k !== sneakK) { sneakK = k; sneakEl.textContent = k; sneakEl.className = k ? (al ? 'on al' : sus > .05 ? 'on sus' : 'on') : ''; }
+}
+const msReset = () => MS.ents.forEach(e => { if (e.guard) { e.alert = false; e.sus = 0; } });
+const msSpotted = () => MS.ents.some(e => e.guard && e.alert && !e.dead && !e.silent);
+function msGiveCar(kind, col, pos, yaw) {
+  if (P.veh) exitVehicle();
+  if (myRide) { scene.remove(myRide.mesh); const i = cars.indexOf(myRide); if (i >= 0) cars.splice(i, 1); }
+  const m = makeCar(kind, col); m.position.copy(pos); m.rotation.y = yaw;
+  myRide = { kind, mesh: m, ai: false, parked: true, own: false, pk: null, pos: pos.clone(), yaw, pitch: 0, roll: 0, type: 'car', speed: 0 };
+  cars.push(myRide); enterVehicle(myRide); return myRide;
+}
+/* ----- weitere Missions-Gebäude ----- */
+function buildLab(c, office) {
+  const g = msG(), x = c.x, z = c.z, y0 = msFloorY(x, z, 20, 14), H = 5, W = office ? '#d8d2c4' : '#e6ecef', IN = office ? '#b8ae9a' : '#c8d2d8';
+  msSlab(g, x, z, 40, 28, y0, office ? '#7a6a5a' : '#9aa4aa');
+  msWall(g, x, z - 14, 40, .6, y0, H, W); msWall(g, x - 20, z, .6, 28, y0, H, W); msWall(g, x + 20, z, .6, 28, y0, H, W); msWall(g, x - 11.5, z + 14, 17, .6, y0, H, W); msWall(g, x + 11.5, z + 14, 17, .6, y0, H, W);
+  const fy = heightAt(x, z + 16); if (y0 - fy > .8) msSlab(g, x, z + 16, 6, 3, (y0 + fy) / 2 + .2, '#888');
+  if (!office) {
+    msWall(g, x - 8, z - 5, 20, .5, y0, H, IN); msWall(g, x + 15, z - 5, 10, .5, y0, H, IN); // Durchgang bei x+5..+10
+    for (const [a, b, w, d] of [[-14, 8, 3, 1.2], [-6, 10, 3, 1.2], [4, 9, 1.2, 3], [12, 8, 3, 1.2], [-12, 1, 1.2, 3], [-2, 2, 3, 1.2], [8, 1, 3, 1.2], [16, 2, 1.2, 3], [-15, -10, 3, 1.2], [-6, -11, 3, 1.2], [12, -10, 3, 1.2]]) msBox(g, '#e8eef2', x + a, y0, z + b, w, 1.15, d, true);
+    for (const [a, b] of [[-17, 10], [17, -2], [-17, -11]]) msBox(g, '#8fd0ff', x + a, y0, z + b, 1.2, 2.2, 1.2, true);
+    msBox(g, '#2a3a4a', x, y0, z - 11, 3, 1, 1.6, true);
+  } else {
+    for (const a of [-7, 7]) { msWall(g, x + a, z - 10.5, .5, 7, y0, H, IN); msWall(g, x + a, z + .5, .5, 3, y0, H, IN); }
+    msWall(g, x - 13.5, z - 1, 13, .5, y0, H, IN); msWall(g, x + 13.5, z - 1, 13, .5, y0, H, IN); msWall(g, x, z - 1, 5, .5, y0, H, IN);
+    for (const [a, b, w, d] of [[-15, 6, 3, 1.4], [-9, 9, 1.4, 3], [-1, 7, 3, 1.4], [6, 10, 1.4, 3], [14, 6, 3, 1.4], [-14, -9, 3, 1.2], [0, -8, 3, 1.2], [14, -9, 3, 1.2], [-3, 2, 1.2, 1.2], [10, 2, 1.2, 1.2]]) msBox(g, '#6b4a2a', x + a, y0, z + b, w, 1.15, d, true);
+    for (const [a, b] of [[-18, 12], [18, 12], [-18, -12], [18, -12]]) msBox(g, '#3a7a3a', x + a, y0, z + b, .9, 1.8, .9, true);
+  }
+  for (let i = -1; i <= 1; i++) msBox(g, '#fff6c8', x + i * 12, y0 + H - .2, z, 1.6, .15, 1.6, false);
+  g.b.box(office ? '#a8402a' : '#c0c8d0', x, y0 + H + .15, z, 40.4, .3, 28.4);
+  msFinish(g);
+  const lab = makeLabel(office ? '🏛 Botschaft von Ostravia' : '🧪 Geheimlabor KAGE-7', 2.6, { color: '#fff', bg: office ? 'rgba(120,40,30,.9)' : 'rgba(40,70,100,.9)', stroke: null }); lab.position.set(x, y0 + H + 3, z + 14); msObj(lab);
+  return { g, y0 };
+}
+function buildCamp(c, sperre) {
+  const g = msG(), x = c.x, z = c.z, yb = heightAt(x, z);
+  const fence = (fx, fz, w, d) => msWall(g, fx, fz, w, d, heightAt(fx, fz) - .5, 3.2, sperre ? '#c8c8c8' : '#6a6f60');
+  fence(x - 15.5, z - 20, 25, .3); fence(x + 15.5, z - 20, 25, .3); fence(x - 15.5, z + 20, 25, .3); fence(x + 15.5, z + 20, 25, .3); fence(x - 28, z, .3, 40); fence(x + 28, z, .3, 40);
+  const CONT = [['#c62f2f', -18, -10, 0], ['#1f6ad0', -6, -12, 1], ['#e0a020', 8, -8, 0], ['#2fa64a', 18, -13, 1], ['#7a3fb0', -17, 7, 1], ['#c2410c', -4, 5, 0], ['#1f4e9c', 11, 9, 0], ['#6a6a6a', 20, 4, 1], ['#a83a3a', 3, -2, 1]];
+  for (const [col, a, b, r] of CONT) { const w = r ? 2.6 : 6, d = r ? 6 : 2.6; msBox(g, col, x + a, heightAt(x + a, z + b) - .2, z + b, w, 2.8, d, true); }
+  for (const [a, b] of [[-11, -2], [14, -3], [-22, -4], [22, -6], [-9, 14], [6, 14]]) msBox(g, '#8a6a3a', x + a, heightAt(x + a, z + b), z + b, 1.5, 1.4, 1.5, true);
+  if (!sperre) for (const [a, b] of [[-14, -16], [14, 15], [-22, 14]]) { g.b.pyr('#5a6a3a', x + a, heightAt(x + a, z + b), z + b, 4, 2.6, 4); }
+  else { for (const b of [-20, 20]) { msBox(g, '#ff3b1f', x - 3.4, heightAt(x, z + b), z + b, .4, 1.2, .4, false); msBox(g, '#ff3b1f', x + 3.4, heightAt(x, z + b), z + b, .4, 1.2, .4, false); } }
+  msFinish(g);
+  const lab = makeLabel(sperre ? '🚧 Polizei-Sperrzone' : '⛺ Versteck der Entführer', 2.6, { color: '#fff', bg: sperre ? 'rgba(29,47,107,.9)' : 'rgba(70,60,40,.9)', stroke: null }); lab.position.set(x, yb + 8, z + 20); msObj(lab);
+  return { g };
+}
+const glowItem = (label, col, pos) => { const o = new T.Group(); const m = new T.Mesh(GEO.box, new T.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: .5 })); m.scale.set(.5, .5, .5); o.add(m); const l = makeLabel(label, .45, { color: '#fff' }); l.position.y = .9; o.add(l); o.position.copy(pos).setY(pos.y + .6); return msObj(o); };
+Object.assign(SITES, { labor: ['Tokio', 4.3, 540, 24], funk: ['Tokio', 1.0, 620, 24], versteck: ['Tokio', .6, 560, 30], zeuge: ['Tokio', 5.7, 330, 8], parkplatz: ['Tokio', 1.8, 300, 16], bandehq: ['Tokio', 3.9, 600, 26], graffiti: ['Tokio', 3.3, 330, 18], ken: ['Tokio', 5.2, 280, 6], sperre: ['Tokio', 2.7, 650, 30] });
+GANGS.polizei = () => copCfg();
+GANGS.zivil = () => randomNpcCfg(Math.random);
+MISSIONS.push(
+  { id: 'labor', giver: 'mori', req: 'koffer', name: 'Lautlos ins Geheimlabor', reward: 2400, stealth: true, desc: 'Im Labor KAGE-7 wird ein gefährlicher Prototyp gebaut. Hol ihn – aber niemand darf dich sehen! Duck dich mit C und schleich hinter Tischen und Schränken vorbei.',
+    start(st) { st.c = MS.sites.labor; st.s = 0; },
+    tick(st) { const c = st.c;
+      if (st.s === 0) { msGoal('🧪 Geh zum Geheimlabor (dort mit C ducken!)', new T.Vector3(c.x, c.y, c.z + 15)); if (d2(msMe(), c) < 95 && !st.L) { st.L = buildLab(c, false); const y = st.L.y0;
+          st.g = [msThug('agent', c.x - 10, y, c.z + 5, { face: Math.PI / 2, gun: true }), msThug('agent', c.x + 14, y, c.z + 5, { face: -Math.PI / 2, gun: true }), msThug('agent', c.x - 4, y, c.z - 1, { patrol: [[c.x - 16, c.z - 2], [c.x + 3, c.z - 2]], gun: true }), msThug('agent', c.x + 8, y, c.z - 9, { face: Math.PI, gun: true }), msThug('agent', c.x - 12, y, c.z - 8, { patrol: [[c.x - 17, c.z - 8], [c.x - 3, c.z - 8]] }), msThug('agent', c.x + 17, y, c.z + 11, { face: Math.PI })];
+          st.item = glowItem('⚗ Prototyp', '#4ff6ff', new T.Vector3(c.x, y + 1, c.z - 11)); }
+        if (st.L && d2(P.pos, c) < 21 && P.pos.y > st.L.y0 - .5) { st.s = 1; msReset(); } }
+      else if (st.s === 1) { st.item.rotation.y += .03; msGoal('🤫 Schleich zum Prototyp (C = ducken, hinter Tischen verstecken)', st.item.position); MS.acts = [{ pos: st.item.position, r: 2.4, label: '⚗ Prototyp einstecken', act: () => { scene.remove(st.item); st.s = 2; MS.acts = []; msg('⚗ Prototyp gesichert – jetzt unbemerkt raus!', true); } }]; }
+      else { msGoal('🤫 Schleich unbemerkt raus (' + Math.max(0, Math.round(45 - d2(P.pos, c))) + ' m)', new T.Vector3(c.x, c.y, c.z + 16)); if (d2(msMe(), c) > 45) return 'done'; }
+      if (st.s >= 1 && msSpotted()) return 'fail:Alarm! Du wurdest entdeckt.'; } },
+  { id: 'funk', giver: 'mori', req: 'labor', name: 'Wanzen in der Botschaft', reward: 2600, stealth: true, desc: 'Die fremde Botschaft von Ostravia plant etwas. Versteck 3 Abhör-Wanzen in den Büros – unbemerkt!',
+    start(st) { st.c = MS.sites.funk; st.s = 0; st.n = 0; },
+    tick(st) { const c = st.c;
+      if (st.s === 0) { msGoal('🏛 Geh zur Botschaft (ducken mit C!)', new T.Vector3(c.x, c.y, c.z + 15)); if (d2(msMe(), c) < 95 && !st.L) { st.L = buildLab(c, true); const y = st.L.y0;
+          st.g = [msThug('agent', c.x, y, c.z + 4, { patrol: [[c.x - 15, c.z + 4], [c.x + 15, c.z + 4]] }), msThug('agent', c.x - 14, y, c.z - 6, { face: Math.PI / 2, gun: true }), msThug('agent', c.x + 1, y, c.z - 12, { face: 0, gun: true }), msThug('agent', c.x + 14, y, c.z - 5, { patrol: [[c.x + 10, c.z - 12], [c.x + 17, c.z - 3]] }), msThug('agent', c.x - 17, y, c.z + 11, { face: Math.PI / 2 })];
+          st.spots = [[-14, -11], [-2, -12.5], [15, -11]].map(([a, b]) => ({ pos: new T.Vector3(c.x + a, y + .9, c.z + b), done: false })); st.marks = st.spots.map(s2 => glowItem('📡 Versteck', '#ffd23f', s2.pos)); }
+        if (st.L && d2(P.pos, c) < 21) { st.s = 1; msReset(); } }
+      else if (st.s === 1) { const left = st.spots.filter(q => !q.done); msGoal('📡 Versteck die Wanzen (E) · ' + (3 - left.length) + '/3', left[0] && left[0].pos);
+        MS.acts = left.map(q => ({ pos: q.pos, r: 2.2, label: '📡 Wanze verstecken', act: () => { q.done = true; scene.remove(st.marks[st.spots.indexOf(q)]); sfx('ding'); } }));
+        if (!left.length) { st.s = 2; MS.acts = []; msg('📡 Alle Wanzen versteckt – raus hier!', true); } }
+      else { msGoal('🤫 Raus aus der Botschaft (' + Math.max(0, Math.round(45 - d2(P.pos, c))) + ' m)', new T.Vector3(c.x, c.y, c.z + 16)); if (d2(msMe(), c) > 45) return 'done'; }
+      if (st.s >= 1 && msSpotted()) return 'fail:Die Wachen haben dich entdeckt!'; } },
+  { id: 'versteck', giver: 'sato', req: 'fabrik', name: 'Das Versteck der Entführer', reward: 2000, desc: 'Sato hat das Lager der Entführer gefunden. Schleich dich rein und fotografiere 3 Beweise. Wenn sie dich sehen, musst du kämpfen!',
+    start(st) { st.c = MS.sites.versteck; st.s = 0; },
+    tick(st) { const c = st.c;
+      if (st.s === 0) { msGoal('⛺ Finde das Versteck der Entführer', c); if (d2(msMe(), c) < 95 && !st.K) { st.K = buildCamp(c, false); const H = (a, b) => heightAt(c.x + a, c.z + b);
+          st.g = [msThug('wache', c.x - 12, H(-12, -6), c.z - 6, { face: 0, gun: true }), msThug('wache', c.x + 4, H(4, 10), c.z + 10, { patrol: [[c.x - 10, c.z + 11], [c.x + 20, c.z + 11]] }), msThug('wache', c.x + 14, H(14, -6), c.z - 6, { face: Math.PI }), msThug('wache', c.x - 2, H(-2, -16), c.z - 16, { patrol: [[c.x - 20, c.z - 16], [c.x + 22, c.z - 16]], gun: true }), msThug('wache', c.x + 22, H(22, 12), c.z + 12, { face: -Math.PI / 2 })];
+          st.ev = [[-22, -15], [16, -17], [-14, 16]].map(([a, b]) => ({ pos: new T.Vector3(c.x + a, H(a, b), c.z + b), done: false })); st.marks = st.ev.map(q => glowItem('📄 Beweis', '#ff9a3a', q.pos)); }
+        if (st.K && d2(P.pos, c) < 32) st.s = 1; }
+      else if (st.s === 1) { const left = st.ev.filter(q => !q.done); msGoal('📸 Fotografiere die Beweise (E) · ' + (3 - left.length) + '/3' + (msSpotted() ? ' · ❗ Sie haben dich gesehen!' : ''), left[0] && left.sort((a, b) => d2(P.pos, a.pos) - d2(P.pos, b.pos))[0].pos);
+        MS.acts = left.map(q => ({ pos: q.pos, r: 2.4, label: '📸 Beweis fotografieren', act: () => { q.done = true; scene.remove(st.marks[st.ev.indexOf(q)]); sfx('ding'); flashShot(); } }));
+        if (!left.length) { st.s = 2; MS.acts = []; } }
+      else { msGoal('🕵️ Bring die Fotos zu Detektiv Sato', MS.cs.sato.pos); if (d2(msMe(), MS.cs.sato.pos) < 6) return 'done'; } } },
+  { id: 'zeuge', giver: 'sato', req: 'versteck', name: 'Der Kronzeuge', reward: 2300, desc: 'Ein Zeuge will gegen die Bande aussagen. Die Bande schickt Leute, um ihn aufzuhalten. Beschütze ihn, bis Satos Polizeiwagen kommt!',
+    start(st) { st.c = MS.sites.zeuge; st.s = 0; st.hp = 100; st.wave = 0; st.list = []; st.t = 0; },
+    tick(st, dt) { const c = st.c;
+      if (st.s === 0) { msGoal('🧍 Geh zum Zeugen', c); if (d2(msMe(), c) < 40 && !st.w) { st.w = msPerson(hum({ outfit: 'suit', top: '#d8d2c4', bottom: '#5a5048', shirt: '#fff', hair: 'swept', hairC: '#777' }), c); }
+        if (d2(msMe(), c) < 10) { st.s = 1; st.t = 2; msg('🧍 Zeuge: „Da kommen sie! Bitte hilf mir!“', true); } }
+      else { animH(st.w, dt, { speed: 0 }); const n = msAlive(st.list);
+        msGoal('🛡 Beschütze den Zeugen! Welle ' + Math.max(1, st.wave) + '/3 · ❤ ' + Math.max(0, Math.round(st.hp)) + ' %', c);
+        if (st.hp <= 0) return 'fail:Der Zeuge wurde verletzt.'; if (d2(P.pos, c) > 80) return 'fail:Du hast den Zeugen allein gelassen.';
+        if (!n) { if (st.wave >= 3) { msg('🚓 Satos Polizeiwagen ist da – der Zeuge ist in Sicherheit!', true); return 'done'; } st.t -= dt; if (st.t <= 0) { st.wave++; st.t = 4; msg('⚠ Welle ' + st.wave + '!', true); for (let i = 0; i < 2 + st.wave; i++) { const a = rand() * TAU, x = c.x + Math.sin(a) * 32, z = c.z + Math.cos(a) * 32, e = msThug('wache', x, heightAt(x, z), z, { hunt: true, gun: i === 0 && st.wave > 1 }); if (i % 2 === 0) { e.tgt = c; e.onTgtHit = dmg => { st.hp -= dmg; }; } st.list.push(e); } } } } } },
+  { id: 'lieferwagen', giver: 'ryo', req: 'revier', name: 'Die geklaute Lieferung', reward: 1900, desc: 'Die Blaue Bande hat einen Lieferwagen des Drachen-Clans geklaut. Hol ihn vom Parkplatz zurück – am besten, bevor sie dich sehen.',
+    start(st) { st.c = MS.sites.parkplatz; st.s = 0; },
+    tick(st) { const c = st.c;
+      if (st.s === 0) { msGoal('🅿 Geh zum Parkplatz der Blauen Bande', c); if (d2(msMe(), c) < 90 && !st.v) { const H = (a, b) => heightAt(c.x + a, c.z + b);
+          for (const [k, col, a, b, r] of [['kei', '#888', -9, -4, .1], ['sport', '#1f3fa0', -4, 6, 1.6], ['suv', '#333', 8, -6, 3.1], ['maybach', '#1a1a2a', 11, 6, 1.5]]) { const m = msCar(k, col); m.position.set(c.x + a, H(a, b), c.z + b); m.rotation.y = r; }
+          st.v = msCar('suv', '#9a1414'); st.v.position.set(c.x, H(0, 0), c.z); st.v.rotation.y = .5;
+          st.g = [msThug('blau', c.x - 6, H(-6, 2), c.z + 2, { face: 0 }), msThug('blau', c.x + 4, H(4, -10), c.z - 10, { patrol: [[c.x - 12, c.z - 10], [c.x + 12, c.z - 10]], gun: true }), msThug('blau', c.x + 9, H(9, 1), c.z + 1, { face: -1.6 }), msThug('blau', c.x - 2, H(-2, 12), c.z + 12, { patrol: [[c.x - 14, c.z + 12], [c.x + 14, c.z + 12]] })]; }
+        if (st.v) MS.acts = [{ pos: st.v.position, r: 3.4, label: '🚚 Lieferwagen klauen', act: () => { const p = st.v.position.clone(), y = st.v.rotation.y; scene.remove(st.v); st.van = msGiveCar('suv', '#9a1414', p, y); st.g.forEach(e => e.alert = true); WT.lvl = Math.max(WT.lvl, 1); st.s = 1; MS.acts = []; msg('🚚 Du hast den Wagen! Bring ihn zu Ryo.', true); } }]; }
+      else { msGoal('🐉 Bring den Lieferwagen zu Ryo', MS.cs.ryo.pos); if (P.veh && P.veh === st.van && d2(msMe(), MS.cs.ryo.pos) < 12) return 'done'; } } },
+  { id: 'boss', giver: 'ryo', req: 'lieferwagen', name: 'Der Boss der Blauen Bande', reward: 3000, desc: 'Schluss mit der Blauen Bande! Stürm ihr Hauptquartier und besiege ihren Boss „Blauer Hai“.',
+    start(st) { st.c = MS.sites.bandehq; st.s = 0; },
+    tick(st) { const c = st.c;
+      if (st.s === 0) { msGoal('🏚 Fahr zum Hauptquartier der Blauen Bande', c); if (d2(msMe(), c) < 90 && !st.W) { const W2 = st.W = buildWarehouse(c, { noCrates: true, label: '🦈 Hauptquartier der Blauen Bande' });
+          st.g = [[-12, 4], [0, 8], [12, 4], [-16, -8], [16, -8], [-6, -2], [6, -2]].map(([a, b], i) => msThug('blau', c.x + a, W2.y0, c.z + b, { gun: i % 2 === 1, face: Math.PI }));
+          st.boss = msThug('blau', c.x, W2.y0, c.z - 10, { boss: true, hp: 420, gun: true }); st.s = 1; } }
+      else { const n = msAlive(st.g); msGoal(msAlive([st.boss]) ? '🦈 Besiege den „Blauen Hai“' + (n ? ' (' + n + ' Leibwächter)' : '') : '✅ Erledigt!', st.boss.pos); if (!msAlive([st.boss])) { msg('🦈 Der Blaue Hai ist besiegt – das Revier gehört dem Drachen-Clan!', true); return 'done'; } } } },
+  { id: 'graffiti', giver: 'taku', req: 'tnot', name: 'Graffiti-Nacht', reward: 1300, desc: 'Taku will, dass jeder weiß: Das hier ist unser Viertel! Sprüh 3 Drachen-Tags auf Wände im Gebiet der Blauen Bande. Halte 2 Sekunden still zum Sprühen – und lass dich nicht erwischen.',
+    start(st) { st.c = MS.sites.graffiti; st.s = 0; st.tag = null; },
+    tick(st, dt) { const c = st.c;
+      if (st.s === 0) { msGoal('🎨 Geh ins Gebiet der Blauen Bande', c); if (d2(msMe(), c) < 80 && !st.walls) { const g = msG(); st.walls = [[-14, -6, 0], [12, -12, 1.57], [4, 14, 0]].map(([a, b, r]) => { const x = c.x + a, z = c.z + b, y = heightAt(x, z); if (r) msWall(g, x, z, .5, 5, y - .3, 3.2, '#9a9a92'); else msWall(g, x, z, 5, .5, y - .3, 3.2, '#9a9a92'); return { x, z, y, r, done: false }; });
+          for (const [a, b] of [[-4, -2], [6, 4], [-8, 8], [14, 2]]) msBox(g, '#3a3a3a', c.x + a, heightAt(c.x + a, c.z + b), c.z + b, 1.4, 1.2, 1.4, true); msFinish(g);
+          st.g = [msThug('blau', c.x, heightAt(c.x, c.z), c.z, { patrol: [[c.x - 14, c.z], [c.x + 14, c.z]] }), msThug('blau', c.x - 6, heightAt(c.x - 6, c.z + 6), c.z + 6, { patrol: [[c.x - 6, c.z - 10], [c.x - 6, c.z + 12]] }), msThug('blau', c.x + 10, heightAt(c.x + 10, c.z - 4), c.z - 4, { face: Math.PI }), msThug('blau', c.x + 2, heightAt(c.x + 2, c.z + 9), c.z + 9, { face: 0 })]; st.s = 1; } }
+      else { const left = st.walls.filter(w => !w.done); const sp = w => new T.Vector3(w.x + (w.r ? -.9 : 0), w.y, w.z + (w.r ? 0 : .9));
+        if (st.tag) { st.tag.t += dt; if (d2(P.pos, sp(st.tag.w)) > 2.6 || Math.hypot(P.vel.x, P.vel.z) > 1.5) { st.tag = null; msg('Abgebrochen – zum Sprühen still stehen!'); } else if (Math.random() < .5) particles.emit(_v.set(st.tag.w.x, st.tag.w.y + 1.6, st.tag.w.z), 2, pick(['#ff2a2a', '#ffd23f']), { speed: 1, size: .6, life: .4 });
+          if (st.tag && st.tag.t >= 2) { const w = st.tag.w; w.done = true; st.tag = null; const m = makeLabel('🐉 DRACHE', .9, { color: '#ff2a2a', bg: 'rgba(255,210,63,.85)', stroke: null }); m.position.set(w.x + (w.r ? -.3 : 0), w.y + 1.7, w.z + (w.r ? 0 : .3)); msObj(m); sfx('ding'); } }
+        msGoal(st.tag ? '🎨 Sprühen … ' + Math.round(st.tag.t / 2 * 100) + ' %' : '🎨 Sprüh die Tags (E, still stehen) · ' + (3 - left.length) + '/3', left[0] && sp(left.sort((a, b) => d2(P.pos, a) - d2(P.pos, b))[0]));
+        MS.acts = st.tag ? [] : left.map(w => ({ pos: sp(w), r: 2.4, label: '🎨 Drachen-Tag sprühen', act: () => { st.tag = { w, t: 0 }; } }));
+        if (!left.length && !st.tag) return 'done'; } } },
+  { id: 'parkour', giver: 'taku', req: 'graffiti', name: 'Takus Wette', reward: 1100, desc: 'Taku wettet, dass du die Strecke nicht zu Fuß schaffst. 7 Checkpoints, 80 Sekunden – ohne Fahrzeug!',
+    start(st) { if (P.veh) { msg('Steig aus – die Wette gilt nur zu Fuß!', true); return 'abort'; } const R = msRoute(7, 60); st.pts = R.pts; st.i = 0; st.t = 80; },
+    tick(st, dt) { st.t -= dt; msCheckpoint(st, st.pts, st.i); msGoal('🏃 Zu Fuß! Checkpoint ' + (st.i + 1) + '/7 · ' + Math.ceil(st.t) + ' s (Shift = rennen)', st.pts[st.i]);
+      if (P.veh) return 'fail:Zu Fuß, hat Taku gesagt!'; if (d2(P.pos, st.pts[st.i]) < 7) { st.i++; sfx('ding'); if (st.i >= st.pts.length) { msg('🧢 Taku: „Wow … okay, du hast gewonnen!“', true); return 'done'; } } if (st.t <= 0) return 'fail:Zu langsam – Taku lacht dich aus.'; } },
+  { id: 'fluchtfahrer', giver: 'yumi', req: 'flucht', name: 'Der Fluchtwagen', reward: 1800, desc: 'Yumis Freund Ken wird von der Polizei gejagt. Hol ihn mit dem Auto ab, häng die Polizei ab und bring ihn zu Yumi.',
+    start(st) { st.c = MS.sites.ken; st.s = 0; st.k = msPerson(hum({ outfit: 'school', top: '#2a2a33', bottom: '#222', acc1: '#ff7a1a', hair: 'spiky', hairC: '#c2541a' }), st.c); },
+    tick(st, dt) { const c = st.c;
+      if (st.s === 0) { animH(st.k, dt, { speed: 0 }); msGoal('🚗 Hol Ken mit einem Auto ab' + (P.veh ? '' : ' (N = Fahrzeug rufen)'), c); if (P.veh && P.veh.type === 'car' && d2(P.veh.pos, c) < 8) { st.k.root.visible = false; WT.lvl = Math.max(WT.lvl, 3); WT.lost = 0; st.s = 1; msg('🦊 Ken: „Gib Gas!“', true); } }
+      else if (st.s === 1) { msGoal('🚨 Häng die Polizei ab!', null); if (!WT.lvl) st.s = 2; }
+      else { msGoal('🦊 Bring Ken zu Yumi', MS.cs.yumi.pos); if (d2(msMe(), MS.cs.yumi.pos) < 10) return 'done'; } } },
+  { id: 'sperre', giver: 'yumi', req: 'fluchtfahrer', name: 'Durch die Polizeisperre', reward: 2100, stealth: true, desc: 'Yumis Versteck liegt hinter einer Polizei-Sperrzone. Schleich durch – ohne dass ein Polizist dich bemerkt! Container geben dir Deckung.',
+    start(st) { st.c = MS.sites.sperre; st.s = 0; },
+    tick(st) { const c = st.c, gate = new T.Vector3(c.x, heightAt(c.x, c.z + 24), c.z + 24), out = new T.Vector3(c.x, heightAt(c.x, c.z - 27), c.z - 27);
+      if (st.s === 0) { msGoal('🚧 Geh zum Südtor der Sperrzone', gate); if (d2(msMe(), c) < 95 && !st.K) { st.K = buildCamp(c, true); const H = (a, b) => heightAt(c.x + a, c.z + b);
+          st.g = [msThug('polizei', c.x, H(0, 16), c.z + 16, { patrol: [[c.x - 20, c.z + 16], [c.x + 20, c.z + 16]] }), msThug('polizei', c.x - 12, H(-12, 0), c.z, { face: 1.6 }), msThug('polizei', c.x + 14, H(14, -2), c.z - 2, { face: -1.6, gun: true }), msThug('polizei', c.x, H(0, -8), c.z - 8, { patrol: [[c.x - 22, c.z - 6], [c.x + 22, c.z - 6]] }), msThug('polizei', c.x - 3, H(-3, -16), c.z - 16, { face: Math.PI, gun: true }), msThug('polizei', c.x + 20, H(20, 12), c.z + 12, { face: Math.PI })]; }
+        if (st.K && d2(P.pos, gate) < 6) { st.s = 1; msReset(); msg('🧎 Duck dich mit C und schleich von Container zu Container!', true); } }
+      else { msGoal('🤫 Schleich bis zum Nordausgang (' + Math.round(d2(P.pos, out)) + ' m)', out); if (d2(P.pos, out) < 5) return 'done'; if (P.veh) return 'fail:Mit dem Auto fällst du auf!'; }
+      if (st.s >= 1 && msSpotted()) { WT.lvl = Math.max(WT.lvl, 2); return 'fail:Ein Polizist hat dich entdeckt!'; } } },
+  { id: 'probefahrt', giver: 'kenji', req: 'rennen', name: 'Die Probefahrt', reward: 1700, desc: 'Ein reicher Kunde wartet auf seinen frisch reparierten Supersportwagen. Bring ihn hin – ohne Kratzer! Mehr als 3 Unfälle und der Kunde zahlt nicht.',
+    start(st) { const k = MS.cs.kenji.pos; st.to = places.filter(p => (p.type === 'city' || p.type === 'village') && d2(p, k) > 450 && d2(p, k) < 1300).sort((a, b) => d2(a, k) - d2(b, k))[0] || placeBy.Osaka; st.dst = new T.Vector3(st.to.x, groundAt(st.to.x, st.to.z), st.to.z);
+      const pos = P.pos.clone().add(_v.set(Math.cos(C.yaw) * 4, 0, -Math.sin(C.yaw) * 4)); pos.y = groundAt(pos.x, pos.z); st.car = msGiveCar('super', '#ffd23f', pos, C.yaw); st.dmg = 0; st.last = 0; st.t = d2(pos, st.dst) / 18 + 50; st.cool = 0; },
+    tick(st, dt) { st.t -= dt; st.cool -= dt; const v = P.veh; if (!v || v !== st.car) return 'fail:Du hast den Wagen stehen lassen!';
+      const sp = Math.abs(v.speed); if (st.last - sp > 9 && st.cool <= 0) { st.dmg++; st.cool = 1; C.shake = .4; sfx('thud'); msg('💥 Unfall! (' + st.dmg + '/3)', true); } st.last = sp;
+      msGoal('🏎 Bring den Wagen nach ' + st.to.name + ' · ' + Math.ceil(st.t) + ' s · Unfälle ' + st.dmg + '/3', st.dst);
+      if (st.dmg > 3) return 'fail:Zu viele Kratzer – der Kunde ist sauer!'; if (st.t <= 0) return 'fail:Zu spät!'; if (d2(msMe(), st.dst) < 30 && sp < 6) { msg('🏎 Kunde: „Perfekt! Wie neu!“', true); return 'done'; } if (d2(msMe(), st.dst) < 30) msGoal('🏎 Halte beim Kunden an (bremsen)', st.dst); } },
+  { id: 'medizin', giver: 'hana', req: 'kurier', name: 'Medizin per Hubschrauber', reward: 2000, desc: 'Notfall! Ein Krankenhaus braucht dringend Medizin. Flieg mit dem Hubschrauber durch die 4 Ringe und lande sicher am Ziel.',
+    start(st) { if (P.veh) exitVehicle(); spawnSky('heli', true); const h = MS.cs.hana.pos; let cur = h; st.pts = []; const used = new Set();
+      for (let i = 0; i < 4; i++) { const nx = places.filter(p => !used.has(p) && p.type !== 'airport' && d2(p, cur) > 180 && d2(p, h) < 1600).sort((a, b) => d2(a, cur) - d2(b, cur))[0]; if (!nx) break; used.add(nx); st.pts.push(new T.Vector3(nx.x, Math.max(0, heightAt(nx.x, nx.z)) + 45, nx.z)); cur = nx; }
+      st.i = 0; st.t = 0; for (let i = 0; i < st.pts.length; i++) st.t += d2(i ? st.pts[i - 1] : h, st.pts[i]) / 22; st.t += 60; st.ring = msObj(new T.Mesh(new T.TorusGeometry(9, .5, 8, 40), new T.MeshBasicMaterial({ color: '#3dff6b' }))); st.off = 0; },
+    tick(st, dt) { st.t -= dt; const v = P.veh; if (!v || v.type !== 'plane') { st.off += dt; if (st.off > 6) return 'fail:Ohne Hubschrauber geht es nicht.'; } else st.off = 0;
+      const last = st.i >= st.pts.length - 1, tp = st.pts[st.i]; st.ring.visible = !last; st.ring.position.copy(tp); st.ring.rotation.y = G.time * .5;
+      if (!last) { msGoal('🚁 Flieg durch den Ring ' + (st.i + 1) + '/' + (st.pts.length - 1) + ' · ' + Math.ceil(st.t) + ' s', tp); if (v && v.pos.distanceTo(tp) < 12) { st.i++; sfx('ding'); } }
+      else { const gy = Math.max(0, heightAt(tp.x, tp.z)); msGoal('🏥 Lande beim Krankenhaus · ' + Math.ceil(st.t) + ' s', new T.Vector3(tp.x, gy, tp.z)); if (v && d2(v.pos, tp) < 30 && v.pos.y - Math.max(0, heightAt(v.pos.x, v.pos.z)) < 3.5 && Math.abs(v.speed) < 6) { msg('🏥 Medizin geliefert – du hast Leben gerettet!', true); return 'done'; } }
+      if (st.t <= 0) return 'fail:Zu spät – die Medizin kam nicht rechtzeitig.'; } },
+  { id: 'album', giver: 'opa', req: 'taxi', name: 'Opas Fotoalbum', reward: 1200, desc: 'Der Wind hat Opas alte Fotos in der ganzen Gegend verteilt. Sammle alle 5 wieder ein – es sind seine liebsten Erinnerungen.',
+    start(st) { const o = MS.cs.opa.pos; st.ph = []; for (let i = 0; i < 5; i++) { const a = i / 5 * TAU + rand() * .6, r = 120 + rand() * 220, sp = freeSpot(o.x + Math.sin(a) * r, o.z + Math.cos(a) * r, 0, 60, 1.5); if (!sp) continue; const p = new T.Vector3(sp.x, sp.h, sp.z); st.ph.push({ p, m: glowItem('📷 Foto', '#fff2c8', p), got: false }); } },
+    tick(st, dt) { const left = st.ph.filter(q => !q.got); left.forEach(q => { q.m.rotation.y += dt * 2; if (d2(msMe(), q.p) < 4) { q.got = true; scene.remove(q.m); sfx('ding'); msg('📷 Foto gefunden! (' + (st.ph.length - left.length + 1) + '/' + st.ph.length + ')'); } });
+      if (left.length) msGoal('📷 Sammle Opas Fotos · ' + (st.ph.length - left.length) + '/' + st.ph.length, left.sort((a, b) => d2(msMe(), a.p) - d2(msMe(), b.p))[0].p);
+      else { msGoal('👴 Bring Opa das Fotoalbum', MS.cs.opa.pos); if (d2(msMe(), MS.cs.opa.pos) < 7) { msg('👴 „Das bin ich mit deiner Großmutter … danke dir!“', true); return 'done'; } } } }
+);
+MISSIONS.forEach(m => { MBY[m.id] = m; });
+function flashShot() { const f = $('flash'); if (!f) return; f.style.background = '#fff'; f.style.opacity = .8; setTimeout(() => { f.style.opacity = 0; f.style.background = ''; }, 120); }
 function msGoal(text, pos) { MS.goal = { text, pos: pos ? pos.clone ? pos.clone() : new T.Vector3(pos.x, pos.y || 0, pos.z) : null }; }
 function msStart(id) {
   if (MS.cur) { msg('Du machst schon eine Mission: ' + MS.cur.m.name); return; }
@@ -6672,6 +6878,7 @@ function strTick(dt) {
 function strClear() { const s = MS.str; if (!s) return; scene.remove(s.h.root); scene.remove(s.q); MS.str = null; MS.goal = null; msClean(); }
 /* ----- Ticken, Interaktion, Anzeige ----- */
 function missionTick(dt) {
+  sneakHud();
   if (!MS.init) { if (G.state !== 'play') return; msInit(); }
   for (const id in MS.cs) { const c = MS.cs[id], dd = d2(P.pos, c.pos); if (dd > 150) continue; if (dd < 10) { const w = Math.atan2(P.pos.x - c.pos.x, P.pos.z - c.pos.z); c.face += Math.atan2(Math.sin(w - c.face), Math.cos(w - c.face)) * Math.min(1, 4 * dt); } c.h.root.rotation.y = c.face; animH(c.h, dt, { speed: 0 });
     const has = MISSIONS.some(m => m.giver === id && msAvail(m)); c.bang.visible = has && !MS.cur; c.ring.visible = c.bang.visible; c.bang.position.y = c.pos.y + 3.9 + Math.sin(G.time * 3) * .15; }
@@ -6680,6 +6887,7 @@ function missionTick(dt) {
   msHud(dt);
 }
 function missionInteract(consider) {
+  stealthInteract(consider);
   if (!MS.init) return;
   for (const a of MS.acts) consider(a.pos, a.r, a.label, a.act);
   if (MS.cur) return;
@@ -8565,5 +8773,5 @@ async function boot(data) {
 const hot = window.claude?.hot;
 if (hot && hot.ready) hot.ready(d => boot(d)); else boot(null);
 // Test-Hook
-window.__JE = { MS, MISSIONS, msStart, msEnd, CONTACTS, usePerk, etemples, temples, reserved, colliders, onRoad, hitEnemy, WT, civList, civDamage, wantedTick, places, enemies, towersList, plots, parkSet, PK, parkTake, cockpitTick, get myRide() { return myRide; }, get mySky() { return mySky; }, brLobInfo, brLobView, findInteract, TERM, airports, openCheckin, terminalInteract, BR, BRAWLERS, brawlLobby, brStart, brS, brNet, brTryFire, AR, arcHalls, openArcade, arcStart, sellVehicle, renderFleet, PACKS, openAnime, buyPack, summonPack, animeShops, hasPack, pkItemImg, PH, photoOpen, photoClose, galAll, GAL, CH, sights, nearSight, renderChat, chatOpenConv, chatState, TB, tapi, renderTube, tubeUploadForm, REC, toggleRec, metroSt, openTravel, travelTo, buyPet, petsLive, homeSpot, PETS, petMesh, villas, islPorts, buyVilla, myProps, updatePlane, fleetList, spawnSky, get mySky() { return mySky; }, spyPhoto, CHARS, ownsChar, ISLANDS, islandAt, islChests, ykPrize, groundAt, heightAt2: (x, z) => heightAt(x, z), YK, ykStart, ykRemove, ykTick, kisLeave, redRoom, renderYokaiBook, buildOkiku, get renderer() { return renderer; }, towerLocal, applyTowerSetup, HELI_SKINS, myProps, sellProp, buyPlot, temples, plots, hForm, hAdm, hapi, applyTune, renderGarage, openPhone, boardPlane, get pboard() { return P.pboard; }, finds, startPick, FIND, enterHotel, leaveHotel, get HT() { return HT; }, hcabs, hChoose, hPanel, hCall, get hotel() { return hotel; }, get figMesh() { return figMesh; }, hInside, hCenter, hFront, get hMaze() { return hMaze; }, F666, snapshot, restoreVeh, planeMesh, get BM() { return BM; }, startBM, endBM, bmHalls, openBadminton, bmFinish, hitEnemy, startBoss, usePortal, get boss() { return boss; }, get portal() { return portal; }, ARENA, etemples, hitTemple, harbors, makeShip, summonVehicle, attachKatana, updatePlane, inp, planes, PLANE_INFO, KATA, buildKatana, KAT, towersList, rideLift, buyTower, openLift, placeBy, towerAt, surfaceBelow, GESTURES, buildHumanoid, animH, playerCfg, scene, camera, NET, others, sendEmote, openPhone, doSpecial: () => doSpecial(stats()), summonVehicle, setWeather, get myRide() { return myRide; }, VEH, STYLES, doLogin, buySkin, buyKatana, KATANAS, get vm() { return vmKatana; }, openShop, usePower, POWERS, selectPower, enemyTarget: () => enemies.find(e => !e.dead), arenas, openDuel, startDuel, DUELS, onRoad, get duel() { return duel; }, S, P, C, G, places, etemples, temples, plots, airports, cars, planes, enemies, startGame, spawnPlane, enterVehicle, heightAt };
+window.__JE = { stealthInteract, MS, MISSIONS, msStart, msEnd, CONTACTS, usePerk, etemples, temples, reserved, colliders, onRoad, hitEnemy, WT, civList, civDamage, wantedTick, places, enemies, towersList, plots, parkSet, PK, parkTake, cockpitTick, get myRide() { return myRide; }, get mySky() { return mySky; }, brLobInfo, brLobView, findInteract, TERM, airports, openCheckin, terminalInteract, BR, BRAWLERS, brawlLobby, brStart, brS, brNet, brTryFire, AR, arcHalls, openArcade, arcStart, sellVehicle, renderFleet, PACKS, openAnime, buyPack, summonPack, animeShops, hasPack, pkItemImg, PH, photoOpen, photoClose, galAll, GAL, CH, sights, nearSight, renderChat, chatOpenConv, chatState, TB, tapi, renderTube, tubeUploadForm, REC, toggleRec, metroSt, openTravel, travelTo, buyPet, petsLive, homeSpot, PETS, petMesh, villas, islPorts, buyVilla, myProps, updatePlane, fleetList, spawnSky, get mySky() { return mySky; }, spyPhoto, CHARS, ownsChar, ISLANDS, islandAt, islChests, ykPrize, groundAt, heightAt2: (x, z) => heightAt(x, z), YK, ykStart, ykRemove, ykTick, kisLeave, redRoom, renderYokaiBook, buildOkiku, get renderer() { return renderer; }, towerLocal, applyTowerSetup, HELI_SKINS, myProps, sellProp, buyPlot, temples, plots, hForm, hAdm, hapi, applyTune, renderGarage, openPhone, boardPlane, get pboard() { return P.pboard; }, finds, startPick, FIND, enterHotel, leaveHotel, get HT() { return HT; }, hcabs, hChoose, hPanel, hCall, get hotel() { return hotel; }, get figMesh() { return figMesh; }, hInside, hCenter, hFront, get hMaze() { return hMaze; }, F666, snapshot, restoreVeh, planeMesh, get BM() { return BM; }, startBM, endBM, bmHalls, openBadminton, bmFinish, hitEnemy, startBoss, usePortal, get boss() { return boss; }, get portal() { return portal; }, ARENA, etemples, hitTemple, harbors, makeShip, summonVehicle, attachKatana, updatePlane, inp, planes, PLANE_INFO, KATA, buildKatana, KAT, towersList, rideLift, buyTower, openLift, placeBy, towerAt, surfaceBelow, GESTURES, buildHumanoid, animH, playerCfg, scene, camera, NET, others, sendEmote, openPhone, doSpecial: () => doSpecial(stats()), summonVehicle, setWeather, get myRide() { return myRide; }, VEH, STYLES, doLogin, buySkin, buyKatana, KATANAS, get vm() { return vmKatana; }, openShop, usePower, POWERS, selectPower, enemyTarget: () => enemies.find(e => !e.dead), arenas, openDuel, startDuel, DUELS, onRoad, get duel() { return duel; }, S, P, C, G, places, etemples, temples, plots, airports, cars, planes, enemies, startGame, spawnPlane, enterVehicle, heightAt };
 })();

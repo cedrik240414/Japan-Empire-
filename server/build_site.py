@@ -8,6 +8,13 @@ FILES = {'/index.html': ('index.html', 'text/html; charset=utf-8'), '/game.js': 
 import base64
 BIN = {'/icon-192.png': 'app/icon-192.png', '/icon-512.png': 'app/icon-512.png'}
 data = {p: open(os.path.join(R, f), encoding='utf-8').read() for p, (f, _) in FILES.items()}
+# Spielcode für die Website schützen (unlesbar + Selbstschutz). Fallback: Original, falls Node fehlt.
+import subprocess
+try:
+    subprocess.run(['node', os.path.join(R, 'server', 'protect.mjs')], check=True)
+    data['/game.js'] = open(os.path.join(R, 'server', 'game.protected.js'), encoding='utf-8').read()
+except Exception as e:
+    print('WARNUNG: Code-Schutz übersprungen:', e)
 ver = hashlib.sha1((data['/index.html'] + data['/game.js']).encode()).hexdigest()[:10]
 parts = [f"{json.dumps(p)}: [{json.dumps(data[p])}, {json.dumps(ct)}]" for p, (_, ct) in FILES.items()]
 parts += [f"{json.dumps(p)}: [{json.dumps(base64.b64encode(open(os.path.join(R, f), 'rb').read()).decode())}, 'image/png', 1]" for p, f in BIN.items()]

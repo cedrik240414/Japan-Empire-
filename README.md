@@ -95,3 +95,6 @@ Three.js (MIT-Lizenz) liegt in `vendor/`.
   - Weitere: Beschatten, Geheimkoffer, Revierkampf (3 Wellen), Roller-Dieb jagen, Taku retten, Straßenrennen, Flucht-Training, Eil-Lieferung, Katze suchen, Opa zum Arzt fahren
   - Kontakte geben Vorteile (Handy-App „Kontakte“): +25 % Belohnung, JSA-Heli, Störsender, Taschengeld, Auto bringen, Fahndung löschen, Kurierjobs wiederholen, Heilung
   - Zufallsbegegnungen (blaue ❓): Taschendieb, Mitfahrt, kleine Gangster vertreiben
+- Schleichen: C (Handy: „Ducken“) – langsamer, leiser, kleiner. Wachen haben ein Sichtfeld und brauchen freie Sicht: hinter Kisten, Tischen, Containern und Wänden sehen sie dich nicht. ❓ = Verdacht, ❗ = entdeckt. Von hinten geduckt: „Lautlos ausschalten“ (E). Wände und Objekte halten Schüsse auf (Deckung). Auch Polizisten brauchen Sichtkontakt
+- 13 neue Nebenmissionen (insgesamt 26): Geheimlabor, Botschafts-Wanzen, Versteck der Entführer, Kronzeuge, geklauter Lieferwagen, Boss der Blauen Bande, Graffiti-Nacht, Takus Wette, Fluchtwagen, Polizeisperre, Probefahrt, Medizin per Hubschrauber, Opas Fotoalbum
+- Code-Schutz der Website: Spielcode wird beim Bauen verschleiert (server/protect.mjs, mit Selbstschutz), Rechtsklick-Menü und Entwickler-Tasten sind gesperrt
