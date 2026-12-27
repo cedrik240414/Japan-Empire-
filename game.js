@@ -14,7 +14,7 @@ function hash2(x, z) { let h = Math.imul(x | 0, 374761393) + Math.imul(z | 0, 66
 function vnoise(x, z) { const ix = Math.floor(x), iz = Math.floor(z), fx = x - ix, fz = z - iz, u = fx * fx * (3 - 2 * fx), v = fz * fz * (3 - 2 * fz); return lerp(lerp(hash2(ix, iz), hash2(ix + 1, iz), u), lerp(hash2(ix, iz + 1), hash2(ix + 1, iz + 1), u), v); }
 function fbm(x, z, o = 4) { let s = 0, a = .5, f = 1, n = 0; for (let i = 0; i < o; i++) { s += a * vnoise(x * f + i * 17.3, z * f - i * 9.1); n += a; f *= 2.03; a *= .5; } return s / n; }
 function ridge(x, z) { let s = 0, a = .5, f = 1, n = 0; for (let i = 0; i < 5; i++) { const v = 1 - Math.abs(vnoise(x * f + i * 31.7, z * f + i * 7.3) * 2 - 1); s += a * v * v; n += a; f *= 2.1; a *= .5; } return s / n; }
-const isTouch = matchMedia('(pointer: coarse)').matches;
+const TOUCH_DEV = matchMedia('(pointer: coarse)').matches; let isTouch = TOUCH_DEV;
 const tick = () => new Promise(r => { let d = false; const f = () => { if (!d) { d = true; r(); } }; requestAnimationFrame(f); setTimeout(f, 60); });
 const rand = mulberry(20261218);
 const R = (a, b) => a + (b - a) * rand();
@@ -185,7 +185,29 @@ const ISLANDS = [
   { id: 'vulkan', name: '🌋 Vulkaninsel', type: 'volcano', lon: 128.9, lat: 32.3, r: 80 },
   { id: 'sakura', name: '🌸 Kirschblüteninsel', type: 'sakura', lon: 135.0, lat: 39.1, r: 60 },
   { id: 'palmen', name: '🌴 Palmeninsel', type: 'paradise', lon: 139.0, lat: 31.6, r: 140 },
+  { id: 'rennen', name: '🏁 Rennstrecken-Insel', type: 'race', lon: 144.4, lat: 36.2, r: 200 },
 ].map(i => Object.assign(i, { x: gx(i.lon), z: gz(i.lat) }));
+/* ---------- Rennstrecken-Insel: Streckenverlauf (wird früh gebraucht: Straßenmaske, Karte) ---------- */
+const RT = { pts: null };
+function raceTrack() {
+  if (RT.pts) return RT; const is = ISLANDS.find(i => i.type === 'race'); if (!is) return null;
+  const SC = is.r * .8, ctl = [[-.1, .6], [.6, .6], [.82, .45], [.75, .2], [.45, .1], [.35, -.15], [.6, -.35], [.7, -.6], [.45, -.78], [.1, -.62], [-.15, -.35], [-.45, -.55], [-.75, -.45], [-.82, -.1], [-.6, .1], [-.85, .32], [-.7, .58]]
+    .map(([a, b]) => new T.Vector3(is.x + a * SC, 0, is.z + b * SC));
+  const cur = new T.CatmullRomCurve3(ctl, true, 'centripetal'), N = 720, pts = cur.getSpacedPoints(N); pts.pop();
+  const tx = new Float32Array(N), tz = new Float32Array(N), d = new Float32Array(N), k = new Float32Array(N); let L = 0;
+  for (let i = 0; i < N; i++) { const a = pts[(i + N - 1) % N], b = pts[(i + 1) % N], l = Math.hypot(b.x - a.x, b.z - a.z) || 1; tx[i] = (b.x - a.x) / l; tz[i] = (b.z - a.z) / l; d[i] = L; L += Math.hypot(pts[(i + 1) % N].x - pts[i].x, pts[(i + 1) % N].z - pts[i].z); }
+  for (let i = 0; i < N; i++) { const a = (i + N - 4) % N, b = (i + 4) % N, cr = tx[a] * tz[b] - tz[a] * tx[b], dt = tx[a] * tx[b] + tz[a] * tz[b]; k[i] = Math.atan2(cr, dt) / (8 * L / N); }
+  // Kurven-Grenzgeschwindigkeit mit Bremsweg nach vorne (Bots)
+  const ds = L / N, vc = i => Math.min(200, 1.55 / Math.max(1e-4, Math.abs(k[i]))), vlim = new Float32Array(N);
+  for (let i = 0; i < N; i++) { let v = 200; for (let j = 0; j < 90; j++) v = Math.min(v, Math.sqrt(vc((i + j) % N) ** 2 + 2 * 26 * j * ds)); vlim[i] = v; }
+  Object.assign(RT, { is, pts, tx, tz, d, k, L, N, ds, vlim, W: 7 });
+  return RT;
+}
+// Straßenmaske: auf der Strecke wird man nicht wie auf Gras gebremst, und dort wachsen keine Bäume
+function raceMask() {
+  const R = raceTrack(); if (!R) return;
+  for (let i = 0; i < R.N; i++) for (let o = -9.5; o <= 9.5; o += 2) { const x = R.pts[i].x + R.tz[i] * o, z = R.pts[i].z - R.tx[i] * o, mx = ((x + HALF) / RCELL) | 0, mz = ((z + HALF) / RCELL) | 0; if (mx >= 0 && mz >= 0 && mx < RM && mz < RM) roadMask[mz * RM + mx] = 1; }
+}
 function islandAt(x, z, pad = 0) { for (const i of ISLANDS) if ((x - i.x) ** 2 + (z - i.z) ** 2 < (i.r + pad) ** 2) return i; return null; }
 /* Orte */
 const PLACE_DEF = [
@@ -254,7 +276,7 @@ async function buildWorld() {
       const x = gridX(ix), z = gridX(iz);
       const wx = x + (fbm(x * .012, z * .012, 3) - .5) * 46, wz = z + (fbm(x * .012 + 40, z * .012 - 13, 3) - .5) * 46;
       let l = 0; for (const p of POLYS) if (inPoly(wx, wz, p)) { l = 1; break; }
-      if (!l) { const is = islandAt(x, z); if (is && Math.hypot(x - is.x, z - is.z) < is.r * (.74 + .34 * fbm(x * .03 + is.lon, z * .03, 2))) l = 1; }
+      if (!l) { const is = islandAt(x, z); if (is && Math.hypot(x - is.x, z - is.z) < is.r * (is.type === 'race' ? .95 : .74 + .34 * fbm(x * .03 + is.lon, z * .03, 2))) l = 1; }
       LAND[iz * NV + ix] = l;
     }
     if (iz % 60 === 0) await progress(.03 + iz / N * .12, 'Inseln werden geformt …');
@@ -287,6 +309,7 @@ async function buildWorld() {
         else if (is.type === 'desert') h += t * 3 + (Math.sin(x * .13) + Math.sin(z * .09 + x * .05)) * 1.3 * t;
         else if (is.type === 'paradise') { h = 1.25 + smooth(.08, .3, t) * 2.6 + t * 2.5 + n * 2.2 * smooth(.3, .6, t); }
         else if (is.type === 'volcano') { h += 55 * Math.pow(Math.min(t, .74) / .74, 1.5) * .9; if (t > .74) h -= Math.min(1, (t - .74) / .08) * 9; }
+        else if (is.type === 'race') h = 1.2 + smooth(0, .1, t) * 1.6;
         else h += t * 4 + n * 2 * t;
       } else h = Math.max(h, -1.2 - clamp((d - is.r * .8) / 35, 0, 1) * 16);
     }
@@ -330,7 +353,7 @@ async function buildWorld() {
   await progress(.3, 'Landschaft wird modelliert …');
   buildTerrain();
   await progress(.4, 'Straßen werden gebaut …');
-  buildRoads();
+  buildRoads(); raceMask();
   await progress(.48, 'Tempel werden errichtet …');
   buildTemples();
   await progress(.56, 'Häuser werden gebaut …');
@@ -366,6 +389,8 @@ function buildTerrain() {
     const x = pos[i * 3], h = pos[i * 3 + 1], z = pos[i * 3 + 2], ny = nrm[i * 3 + 1];
     const n = fbm(x * .02, z * .02, 2);
     const isl = islandAt(x, z, 12);
+    if (isl && isl.type === 'race' && h >= 0) { const t = 1 - Math.hypot(x - isl.x, z - isl.z) / isl.r, st = ((Math.floor((x - isl.x) / 9) & 1) ? .93 : 1.04);
+      c.copy(tmp.set(0xeadcae)).lerp(tmp.set(0x4f9e3a), smooth(.03, .07, t)); c.multiplyScalar(t > .07 ? st : 1); col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b; continue; }
     if (isl && isl.type === 'paradise' && h >= 0) { // weißer Strand außen, sattgrünes Palmenland innen
       const t = 1 - Math.hypot(x - isl.x, z - isl.z) / isl.r;
       c.copy(tmp.set(0xeadcae)).lerp(tmp.set(0x4f9a3a).lerp(GRASS2, n * .6), smooth(.16, .26, t + (n - .5) * .06));
@@ -1320,7 +1345,7 @@ function buildScenery() {
   for (let a = 0; a < 90000 && (nr < 3500 || nb < 5000); a++) {
     const x = (rand() - .5) * W, z = (rand() - .5) * W, h = heightAt(x, z);
     if (h < 1.5 || onRoad(x, z) || nearColliders(x, z)) continue;
-    const bi = islandAt(x, z, 10); if (bi && (bi.type === 'snow' || bi.type === 'desert' || bi.type === 'volcano')) continue;
+    const bi = islandAt(x, z, 10); if (bi && (bi.type === 'snow' || bi.type === 'desert' || bi.type === 'volcano' || bi.type === 'race')) continue;
     const slope = Math.abs(heightAt(x + 2, z) - h) + Math.abs(heightAt(x, z + 2) - h);
     if ((h > 35 || slope > 2.2 || h < 2.4) && nr < 3500 && rand() < .5) {
       const s2 = .5 + rand() * rand() * 4; _m4.compose(_v.set(x, h + s2 * .2, z), _q.setFromEuler(_e.set(rand() * 3, rand() * 3, rand() * 3)), _s.set(s2 * (1 + rand()), s2 * (.5 + rand() * .5), s2 * (1 + rand()))); rock.setMatrixAt(nr++, _m4);
@@ -1874,6 +1899,8 @@ const CAR_KINDS = {
   suv: { w: 2.0, wheelZ: 1.55, r: .44, body: [[-2.4, .42], [2.4, .42], [2.5, .8], [2.35, 1.1], [1.4, 1.25], [.9, 1.95], [-2.2, 2.0], [-2.45, 1.5], [-2.5, .8]], glass: [[1.35, 1.25], [.88, 1.9], [-2.1, 1.94], [-2.3, 1.3]] },
   offroad: { w: 1.95, wheelZ: 1.45, r: .52, body: [[-2.1, .55], [2.2, .55], [2.3, 1.0], [2.2, 1.3], [1.0, 1.35], [.85, 2.1], [-2.0, 2.1], [-2.15, 1.4], [-2.2, 1.0]], glass: [[.98, 1.36], [.83, 2.05], [-1.9, 2.05], [-2.05, 1.4]], spare: true },
   moto: { w: .5, wheelZ: .78, r: .34, bike: true },
+  rmoto: { w: .5, wheelZ: .8, r: .34, bike: true, rb: 'sport' }, rsuper: { w: .5, wheelZ: .82, r: .35, bike: true, rb: 'super' }, rcross: { w: .5, wheelZ: .8, r: .38, bike: true, rb: 'cross' },
+  formel: { w: 1.9, wheelZ: 1.75, r: .36, f1: 'formel' }, proto: { w: 2.05, wheelZ: 1.6, r: .36, f1: 'proto' },
   roller: { w: .5, wheelZ: .62, r: .25, bike: true, scooter: true },
   panzer: { w: 3.4, wheelZ: 2.2, r: .5, tank: true },
   boat: { w: 2.3, wheelZ: 0, r: .3, boat: true },
@@ -1930,11 +1957,34 @@ const carMat = c => carMats[c] || (carMats[c] = new T.MeshStandardMaterial({ col
 const GLASS = new T.MeshStandardMaterial({ color: 0x0c1218, roughness: .12, metalness: .45, transparent: true, opacity: .9 });
 const LIGHTMAT = new T.MeshStandardMaterial({ vertexColors: true, roughness: .4, metalness: .3 });
 const cars = [];
+// Rennwagen der Rennstrecken-Insel: Formel-Wagen und Le-Mans-Prototyp (offenes Rad), GT-Rennwagen nutzt die Supersportwagen-Karosserie
+function makeF1(kind, color) {
+  const g = new T.Group(); g.rotation.order = 'YXZ'; const b = new PB(), K2 = CAR_KINDS[kind], r = K2.r;
+  if (K2.f1 === 'formel') {
+    b.box(color, 0, .42, .2, .62, .32, 3.2).box(color, 0, .38, 2.05, .34, .2, 1.1, 0, -.06).box('#f2f2f2', 0, .3, 2.75, .2, .12, .5)
+     .box(color, .58, .4, -.35, .5, .34, 1.6).box(color, -.58, .4, -.35, .5, .34, 1.6).box(color, 0, .72, -.75, .5, .42, 1.5, 0, .12)
+     .box('#111', 0, .17, 2.8, 2.0, .05, .5).box(color, .95, .25, 2.8, .06, .22, .55).box(color, -.95, .25, 2.8, .06, .22, .55)
+     .box('#111', 0, 1.05, -2.0, 1.5, .08, .45).box(color, 0, 1.17, -2.0, 1.55, .12, .5).box('#222', .74, .75, -2.0, .06, .7, .5).box('#222', -.74, .75, -2.0, .06, .7, .5)
+     .box('#151515', 0, .58, .45, .5, .1, .8).cyl('#222', 0, .92, .5, .035, .7, 0, 0, Math.PI / 2).box('#222', 0, .82, .9, .06, .3, .06, 0, .3)
+     .sph('#f2f2f2', 0, .82, .35, .2, .2, .22).box('#111', 0, .84, .5, .2, .07, .06).box('#ffd23f', 0, .92, .32, .21, .04, .2);
+  } else {
+    b.box(color, 0, .55, 0, 1.9, .5, 4.6).box(color, 0, .36, 2.35, 1.95, .2, .6).box('#111', 0, .9, .3, 1.0, .45, 1.6, 0, .08).box(color, 0, 1.0, -.8, 1.0, .3, 1.2)
+     .box(color, 0, 1.3, -1.6, .06, .9, 1.4).box('#111', 0, 1.3, -2.25, 1.9, .08, .5).box('#222', .7, 1.0, -2.25, .06, .5, .3).box('#222', -.7, 1.0, -2.25, .06, .5, .3)
+     .box('#fffbe6', .7, .55, 2.31, .35, .1, .05).box('#fffbe6', -.7, .55, 2.31, .35, .1, .05).box('#d0201a', 0, .62, -2.31, 1.6, .06, .05).box('#f2f2f2', .97, .65, 0, .02, .5, 1.1).box('#f2f2f2', -.97, .65, 0, .02, .5, 1.1);
+  }
+  const m = new T.Mesh(b.geo(), new T.MeshStandardMaterial({ vertexColors: true, roughness: .35, metalness: .4 })); m.castShadow = true; g.add(m);
+  const wg = new PB().cyl('#141416', 0, 0, 0, r, K2.f1 === 'formel' ? .42 : .32, 0, 0, Math.PI / 2).cyl('#c9ccd1', 0, 0, 0, r * .5, (K2.f1 === 'formel' ? .42 : .32) + .01, 0, 0, Math.PI / 2).geo(), wheels = [];
+  for (const z of [K2.wheelZ, -K2.wheelZ + .1]) for (const s2 of [1, -1]) { const piv = new T.Group(); piv.position.set(s2 * K2.w / 2, r, z); g.add(piv); const w = new T.Mesh(wg, VCOL); w.castShadow = true; piv.add(w); wheels.push({ piv, w, front: z > 0, s: s2 }); }
+  g.userData.wheels = wheels; scene.add(g); return g;
+}
 function makeBike(kind, color) {
   const K2 = CAR_KINDS[kind], g = new T.Group(); g.rotation.order = 'YXZ';
   const b = new PB(), sc = !!K2.scooter, r = K2.r, z = K2.wheelZ;
   if (sc) { b.box(color, 0, r + .12, 0, .32, .12, 1.0).box(color, 0, r + .45, .5, .34, .7, .18, -.2).box(color, 0, r + .35, -.35, .36, .35, .55).box('#222', 0, r + .58, -.3, .3, .08, .5); }
   else { b.box(color, 0, r + .45, .15, .3, .24, .55, .1).box('#222', 0, r + .5, -.32, .26, .09, .55).box('#555', 0, r + .2, 0, .14, .18, .9).box(color, 0, r + .3, -.6, .2, .12, .35, -.3).cyl('#888', .14, r + .05, -.35, .05, .6, Math.PI / 2 + .1); }
+  if (K2.rb === 'sport') b.box(color, 0, r + .55, .5, .36, .45, .55, .35).box('#9fd4ff', 0, r + .85, .62, .3, .16, .06, .5).box(color, 0, r + .55, -.7, .26, .2, .5, -.2).box('#f2f2f2', 0, r + .42, .5, .37, .06, .5, .35);
+  if (K2.rb === 'super') b.box(color, 0, r + .5, .45, .4, .55, .8, .25).box('#222', 0, r + .9, .7, .32, .2, .08, .6).box(color, 0, r + .62, -.75, .3, .18, .6, -.15).box('#ffd23f', .21, r + .5, .4, .02, .2, .7).box('#ffd23f', -.21, r + .5, .4, .02, .2, .7).cyl('#888', -.12, r + .3, -.7, .07, .5, Math.PI / 2 + .3);
+  if (K2.rb === 'cross') b.box(color, 0, r + .75, .75, .3, .05, .5, -.4).box(color, 0, r + .7, -.75, .25, .06, .7, -.25).box('#f2f2f2', 0, r + .6, .9, .26, .2, .05).box('#222', 0, r + .62, -.1, .28, .1, .7).cyl('#c9a020', 0, r + .2, .85, .03, .7, -.35);
   b.box('#333', 0, r + (sc ? .9 : .75), z - .1, .7, .04, .04).box('#666', 0, r + .45, z - .05, .05, sc ? .9 : .7, .05, -.35).box('#fffbe6', 0, r + (sc ? .78 : .62), z + .05, .14, .12, .06).box('#d0201a', 0, r + .45, -z - .05, .12, .06, .04);
   const m = new T.Mesh(b.geo(), new T.MeshStandardMaterial({ vertexColors: true, roughness: .3, metalness: .5 })); m.castShadow = true; g.add(m);
   const wg = new PB().cyl('#141416', 0, 0, 0, r, .12, 0, 0, Math.PI / 2).cyl('#c9ccd1', 0, 0, 0, r * .55, .13, 0, 0, Math.PI / 2).geo();
@@ -1992,6 +2042,7 @@ function makeShip(kind, color) {
   g.userData.wheels = []; scene.add(g); return g;
 }
 function makeCar(kind, color) {
+  if (CAR_KINDS[kind].f1) return makeF1(kind, color);
   if (CAR_KINDS[kind].bike) return makeBike(kind, color);
   if (CAR_KINDS[kind].boat) return kind === 'boat' ? makeBoat(color) : makeShip(kind, color);
   if (CAR_KINDS[kind].tank) return makeTank(color);
@@ -2405,7 +2456,7 @@ const enemies = [], projectiles = [], effects = [], clones = [];
 let selChar = 0;
 
 function loadSave() { try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); return s && s.v === 1 ? s : null; } catch (e) { return null; } }
-function snapshot() { return { v: 1, brawl: S.brawl || null, arcade: S.arcade || {}, favs: S.favs || [], park: S.park || [], msDone: S.msDone || [], contacts: S.contacts || [], msCd: S.msCd || {}, train: S.train || {}, auras: S.auras || [], aura: S.aura || null, auraInt: S.auraInt == null ? 2 : S.auraInt, trailOff: !!S.trailOff, doener: S.doener || null, msCount: S.msCount || 0, packs: S.packs || [], sights: S.sights || [], sightPics: S.sightPics || [], trip: S.trip || null, villas: S.villas || [], pets: S.pets || [], spyPics: S.spyPics || [], islChest: S.islChest || {}, islFound: S.islFound || [], yokaiPrize: !!S.yokaiPrize, yokai: S.yokai, okikuHair: S.okikuHair, twSetup: S.twSetup, towers: S.towers, skins: S.skins, look: S.look, style: S.style, sxp: S.sxp, xp: S.xp, vehicles: S.vehicles, tune: S.tune, clock: G.clock, katanas: S.katanas, katana: S.katana, yen: S.yen, powers: S.powers, equip: S.equip, lvl: S.lvl, planes: S.planes, owned: S.owned, destroyed: S.destroyed, char: S.char, sel: S.sel, kills: S.kills, pos: HT && hotel ? [hotel.out.x, hotel.out.y, hotel.out.z] : YK.kis ? [YK.kis.back.x, YK.kis.back.y, YK.kis.back.z] : [P.pos.x, P.pos.y, P.pos.z], hp: P.hp, bossWon: !!S.bossWon, hotelWon: !!S.hotelWon, found: S.found || 0, veh: vehSnap(), saved: Date.now() }; }
+function snapshot() { return { v: 1, brawl: S.brawl || null, arcade: S.arcade || {}, favs: S.favs || [], park: S.park || [], msDone: S.msDone || [], contacts: S.contacts || [], msCd: S.msCd || {}, train: S.train || {}, auras: S.auras || [], aura: S.aura || null, auraInt: S.auraInt == null ? 2 : S.auraInt, trailOff: !!S.trailOff, doener: S.doener || null, race: S.race || null, raceWins: S.raceWins || 0, msCount: S.msCount || 0, packs: S.packs || [], sights: S.sights || [], sightPics: S.sightPics || [], trip: S.trip || null, villas: S.villas || [], pets: S.pets || [], spyPics: S.spyPics || [], islChest: S.islChest || {}, islFound: S.islFound || [], yokaiPrize: !!S.yokaiPrize, yokai: S.yokai, okikuHair: S.okikuHair, twSetup: S.twSetup, towers: S.towers, skins: S.skins, look: S.look, style: S.style, sxp: S.sxp, xp: S.xp, vehicles: S.vehicles, tune: S.tune, clock: G.clock, katanas: S.katanas, katana: S.katana, yen: S.yen, powers: S.powers, equip: S.equip, lvl: S.lvl, planes: S.planes, owned: S.owned, destroyed: S.destroyed, char: S.char, sel: S.sel, kills: S.kills, pos: HT && hotel ? [hotel.out.x, hotel.out.y, hotel.out.z] : YK.kis ? [YK.kis.back.x, YK.kis.back.y, YK.kis.back.z] : [P.pos.x, P.pos.y, P.pos.z], hp: P.hp, bossWon: !!S.bossWon, hotelWon: !!S.hotelWon, found: S.found || 0, veh: vehSnap(), saved: Date.now() }; }
 // Fahrzeug, in dem man sitzt, mitspeichern (damit es nach einem Update / Weiterspielen noch da ist)
 function vehSnap() {
   const v = P.veh; if (!v || BM) return null;
@@ -2456,7 +2507,7 @@ const inp = { mx: 0, my: 0, lx: 0, ly: 0, jump: false, down: false, sprint: fals
 const touchState = { jx: 0, jy: 0, jump: false, down: false, sprint: false, attack: false };
 addEventListener('keydown', e => {
   if (G.state !== 'play') return;
-  const k = e.code;
+  const k = keyMap(e.code);
   if (k === 'Escape') { if (G.ui) closeUI(); return; }
   if (G.ui) { if (k === 'KeyM' && G.ui === 'map') closeUI(); if (k === 'KeyH' && G.ui === 'help') closeUI(); if (k === 'KeyK' && G.ui === 'heroes') closeUI(); if ((k === 'KeyP' || k === 'KeyK' || k === 'KeyN') && G.ui === 'phone') closeUI(); return; }
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(k)) e.preventDefault();
@@ -2468,7 +2519,7 @@ addEventListener('keydown', e => {
   }
   keys[k] = true;
 });
-addEventListener('keyup', e => { keys[e.code] = false; });
+addEventListener('keyup', e => { keys[keyMap(e.code)] = false; });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 let locked = false, dragLook = false, justLocked = false;
 canvas.addEventListener('mousedown', e => {
@@ -3166,7 +3217,7 @@ function updateNPCs(dt) {
 
 /* ================= Fahrzeuge steuern ================= */
 // Einsteige-Animation (nach Cedriks Video): hingehen, Tür öffnen, bücken, reinsetzen, Beine nach vorne
-const isSeatCar = v => v && v.type === 'car' && CAR_KINDS[v.kind] && !CAR_KINDS[v.kind].bike && !CAR_KINDS[v.kind].boat && !CAR_KINDS[v.kind].tank;
+const isSeatCar = v => v && v.type === 'car' && CAR_KINDS[v.kind] && !CAR_KINDS[v.kind].f1 && !CAR_KINDS[v.kind].bike && !CAR_KINDS[v.kind].boat && !CAR_KINDS[v.kind].tank;
 function seatWorld(v, out) {
   const K2 = CAR_KINDS[v.kind], g = K2.glass && K2.glass[1] ? K2.glass[1] : [.3, 1.3];
   const lx = -.42, ly = g[1] - .28 - 1.22, lz = g[0] - .62, c = Math.cos(v.yaw), sn = Math.sin(v.yaw);
@@ -3243,6 +3294,7 @@ function exitVehicle() {
   else { v.throttle = 0; }
   engineSound(false, 0);
 }
+CAR_KINDS.rgt = Object.assign({}, CAR_KINDS.super);
 const VEH = {
   panzer: { name: 'Panzer', price: 30000, max: 34, acc: 12, desc: 'Fährt überall durch und schießt mit der Kanone (Schlag-Taste). Gibt es auch gratis in der Militärbasis.', icon: '🪖', off: true },
   roller: { name: 'Roller', price: 500, max: 30, acc: 16, desc: 'Klein, wendig und günstig.', icon: '🛵' },
@@ -3260,6 +3312,8 @@ const VEH = {
   wasen: { name: 'Wasen (japanisches Holzboot)', price: 800, max: 12, acc: 6, desc: 'Traditionelles Holzboot mit Bambusdach und Laterne.', icon: '🛶', boat: true, jp: true },
   yakata: { name: 'Yakatabune', price: 6000, max: 16, acc: 5, desc: 'Japanisches Hausboot mit roten Laternen.', icon: '🏮', boat: true, jp: true },
   atake: { name: 'Atakebune (Samurai-Kriegsschiff)', price: 40000, max: 20, acc: 5, desc: 'Schwimmende Samurai-Festung mit Burgturm.', icon: '🏯', boat: true, jp: true },
+  formel: { name: 'Formel-Rennwagen', price: 0, max: 100, acc: 48, icon: '🏎', race: true }, proto: { name: 'Le-Mans-Prototyp', price: 0, max: 100, acc: 48, icon: '🏎', race: true }, rgt: { name: 'GT-Rennwagen', price: 0, max: 100, acc: 48, icon: '🏁', race: true },
+  rmoto: { name: 'Sport-Rennmaschine', price: 0, max: 92, acc: 46, icon: '🏍', race: true }, rsuper: { name: 'Superbike', price: 0, max: 92, acc: 46, icon: '🏍', race: true }, rcross: { name: 'Cross-Rennmaschine', price: 0, max: 92, acc: 46, icon: '🏍', race: true },
   kitsune: { name: 'Piratenschiff „Kitsune-Maru“', price: 60000, max: 30, acc: 8, desc: 'Kleines Piratenschiff mit Fuchs-Galionsfigur und Fuchs-Segel.', col: '#e0b050', icon: '🦊', boat: true },
 };
 const TRAFFIC = { max: 50, acc: 22 };
@@ -7356,6 +7410,306 @@ MISSIONS.push(
       msGoal('🔬 Bring die Proben zu Forscherin Rin', MS.cs.rin.pos); if (d2(msMe(), MS.cs.rin.pos) < 6) { msg('🔬 Rin: „Perfekt! Jetzt kann ich den nächsten Ausbruch vorhersagen.“', true); return 'done'; } } }
 );
 MISSIONS.forEach(m => { MBY[m.id] = m; });
+/* ================= Rennstrecken-Insel „Kaiser-Ring“: Auto- und Motorradrennen gegen Bots und Mitspieler ================= */
+function raceRibbon(R, o0, o1, y, colFn, filt) {
+  const pos = [], cols = [], c = new T.Color();
+  for (let i = 0; i < R.N; i++) { if (filt && !filt(i)) continue; const j = (i + 1) % R.N, P0 = R.pts[i], P1 = R.pts[j];
+    const q = (p, ii, o) => [p.x + R.tz[ii] * o, Math.max(heightAt(p.x + R.tz[ii] * o, p.z - R.tx[ii] * o), 1.2) + y, p.z - R.tx[ii] * o];
+    const a = q(P0, i, o0), b2 = q(P0, i, o1), cc = q(P1, j, o0), dd = q(P1, j, o1); pos.push(...a, ...cc, ...b2, ...b2, ...cc, ...dd);
+    c.set(colFn(i)); for (let k = 0; k < 6; k++) cols.push(c.r, c.g, c.b); }
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new T.Float32BufferAttribute(cols, 3)); g.computeVertexNormals();
+  const m = new T.Mesh(g, new T.MeshStandardMaterial({ vertexColors: true, roughness: .92, side: T.DoubleSide })); m.receiveShadow = true; scene.add(m); return m;
+}
+function buildRace(is, b, col) {
+  const R = raceTrack(), W2 = R.W, corner = i => Math.abs(R.k[i]) > .012;
+  raceRibbon(R, -W2, W2, .06, i => (i & 1) ? '#34343a' : '#37373d');
+  raceRibbon(R, W2 - .45, W2 - .15, .075, () => '#f2f2f2'); raceRibbon(R, -W2 + .15, -W2 + .45, .075, () => '#f2f2f2');
+  raceRibbon(R, W2, W2 + 1.5, .07, i => ((i >> 1) & 1) ? '#e02020' : '#f4f4f4', corner); raceRibbon(R, -W2 - 1.5, -W2, .07, i => ((i >> 1) & 1) ? '#e02020' : '#f4f4f4', corner);
+  const P0 = R.pts[0], y0 = Math.max(heightAt(P0.x, P0.z), 1.2), ry0 = Math.atan2(R.tx[0], R.tz[0]), nx = R.tz[0], nz = -R.tx[0];
+  for (let r = 0; r < 2; r++) for (let c = 0; c < 14; c++) { const o = -6.5 + c, f = r - .5; b.box((r + c) & 1 ? '#111' : '#f4f4f4', P0.x + nx * o + R.tx[0] * f, y0 + .085, P0.z + nz * o + R.tz[0] * f, 1, .02, 1, ry0); }
+  // Startaufstellung (5 Plätze)
+  RT.grid = [];
+  for (let k = 0; k < 5; k++) { const back = 10 + k * 9, i = (R.N - Math.round(back / R.ds)) % R.N, o = k % 2 ? -3.2 : 3.2, p = R.pts[i], x = p.x + R.tz[i] * o, z = p.z - R.tx[i] * o, ry = Math.atan2(R.tx[i], R.tz[i]);
+    RT.grid.push({ x, z, yaw: ry, s: -back }); b.box('#f4f4f4', x + R.tx[i] * 2.6, Math.max(heightAt(x, z), 1.2) + .085, z + R.tz[i] * 2.6, 3, .02, .3, ry); b.box('#f4f4f4', x + R.tx[i] * 1.5 + R.tz[i] * 1.4, Math.max(heightAt(x, z), 1.2) + .085, z + R.tx[i] * -1.4 + R.tz[i] * 1.5, .25, .02, 2.2, ry); }
+  // Start-Ampel über der Ziellinie
+  const gi = Math.round(3 / R.ds), gp = R.pts[gi], gy = Math.max(heightAt(gp.x, gp.z), 1.2);
+  for (const s2 of [1, -1]) { b.box('#3a3a40', gp.x + nx * 9.8 * s2, gy + 3.8, gp.z + nz * 9.8 * s2, .5, 7.6, .5); col(gp.x + nx * 9.8 * s2, gp.z + nz * 9.8 * s2, .4, .4, gy + 7.6); }
+  b.box('#26262c', gp.x, gy + 7.4, gp.z, 20.2, 1.1, .7, ry0).box('#ffd23f', gp.x, gy + 8.1, gp.z, 20.2, .25, .72, ry0);
+  RT.lights = [];
+  for (let i = 0; i < 5; i++) { const o = (i - 2) * 1.5, m = new T.Mesh(new T.SphereGeometry(.38, 12, 8), new T.MeshBasicMaterial({ color: '#2a0606' })); m.position.set(gp.x + nx * o - R.tx[0] * .4, gy + 7.4, gp.z + nz * o - R.tz[0] * .4); scene.add(m); RT.lights.push(m); }
+  { const lb = makeLabel('🏁 KAISER-RING', 1.6, { color: '#fff', bg: 'rgba(198,47,47,.92)', stroke: null }); lb.position.set(gp.x, gy + 9.4, gp.z); scene.add(lb); }
+  // Boxengebäude (innen an der Start-Ziel-Geraden) – die Gerade liegt fast parallel zur x-Achse
+  const zs = P0.z, inner = Math.sign(is.z - zs) || -1, bx = P0.x + 22, bz = zs + inner * 27, h0 = Math.max(heightAt(bx, bz), 1.2);
+  b.box('#f2f2f2', bx, h0 + 3.5, bz, 64, 7, 11).box('#1a2a3a', bx, h0 + 5.3, bz - inner * 5.55, 63, 1.6, .1).box('#c62f2f', bx, h0 + 7.2, bz, 64.4, .5, 11.4).box('#2a2a30', bx, h0 + .03, zs + inner * 15.5, 70, .06, 6);
+  for (let i = 0; i < 8; i++) b.box('#2a2a30', bx - 28 + i * 8, h0 + 1.8, bz - inner * 5.55, 6.2, 3.4, .12).box('#ffd23f', bx - 28 + i * 8, h0 + 3.75, bz - inner * 5.57, 1.4, .4, .05);
+  col(bx, bz, 32, 5.5, h0 + 7.4);
+  { const lb = makeLabel('🔧 BOXENGASSE', 1.1, { color: '#fff', bg: 'rgba(31,31,40,.9)', stroke: null }); lb.position.set(bx, h0 + 8.6, bz - inner * 5.6); scene.add(lb); }
+  RT.desk = new T.Vector3(bx - 36, h0, zs + inner * 17); b.box('#c62f2f', RT.desk.x, h0 + .6, RT.desk.z + inner * 1.6, 3, 1.2, 1).box('#f2f2f2', RT.desk.x, h0 + 1.25, RT.desk.z + inner * 1.6, 3.2, .1, 1.2).box('#3a3a40', RT.desk.x, h0 + 2.5, RT.desk.z + inner * 2.1, .2, 2.4, .2);
+  col(RT.desk.x, RT.desk.z + inner * 1.6, 1.5, .5, h0 + 1.3);
+  { const lb = makeLabel('🏁 Rennleitung', 1, { color: '#fff', bg: 'rgba(198,47,47,.92)', stroke: null }); lb.position.set(RT.desk.x, h0 + 4, RT.desk.z + inner * 2); scene.add(lb); }
+  // Ausstellungsfahrzeuge vor den Boxen
+  RT.show = []; ['formel', 'proto', 'rgt', 'rmoto', 'rsuper', 'rcross'].forEach((k, i) => { const m = makeCar(k, RACE_COL[i]); m.position.set(bx - 22 + i * 8.4, h0, bz - inner * 8.2); m.rotation.y = Math.PI / 2 * (inner > 0 ? -1 : 1) + Math.PI; RT.show.push(m); });
+  // Tribünen außen an der Geraden
+  const R2 = mulberry(777), outer = -inner, crowd = ['#c62f2f', '#3d8bff', '#ffd23f', '#f2f2f2', '#2fbf6b', '#ff7a1a', '#a24bff', '#111'];
+  for (const cx of [P0.x - 45, P0.x + 2, P0.x + 49]) {
+    const z0 = zs + outer * 14, hh = Math.max(heightAt(cx, z0), 1.2);
+    for (let j = 0; j < 6; j++) { const z = z0 + outer * (j * 1.8 + .9); b.box(j & 1 ? '#8a8e96' : '#9aa0a8', cx, hh + j * .8 + .4, z, 40, .8 + j * 1.6, 1.8);
+      for (let q = 0; q < 20; q++) if (R2() < .8) b.box(crowd[(R2() * crowd.length) | 0], cx - 19 + q * 2 + R2() * .6, hh + j * .8 + 1.15, z, .5, .7, .4); }
+    b.box('#c62f2f', cx, hh + 9, z0 + outer * 5.5, 41, .3, 12).box('#3a3a40', cx - 19.5, hh + 4.5, z0 + outer * 11, .3, 9, .3).box('#3a3a40', cx + 19.5, hh + 4.5, z0 + outer * 11, .3, 9, .3);
+    col(cx, z0 + outer * 5.5, 20, 5.6, hh + 9);
+  }
+  // Werbetafeln und Reifenstapel außen an den schärfsten Kurven
+  const keep = [{ x: bx, z: bz, r: 38 }, { x: RT.desk.x, z: RT.desk.z, r: 8 }, { x: bx + 5, z: bz + inner * 22, r: 14 }, ...[P0.x - 45, P0.x + 2, P0.x + 49].map(cx => ({ x: cx, z: zs + outer * 20, r: 24 }))];
+  const ads = ['RAMEN TURBO', 'NEO-TOKIO ENERGY', 'SAMURAI-ÖL', 'JAPAN EMPIRE', 'KITSUNE REIFEN', 'SAKURA COLA'], used = [];
+  for (let n = 0; n < 6; n++) { let best = -1, bk = 0; for (let i = 0; i < R.N; i++) if (Math.abs(R.k[i]) > bk && used.every(u => Math.min(Math.abs(u - i), R.N - Math.abs(u - i)) > 60)) { bk = Math.abs(R.k[i]); best = i; } if (best < 0) break; used.push(best);
+    const sg = -Math.sign(R.k[best]) || 1, p = R.pts[best], o = 17 * sg, x = p.x + R.tz[best] * o, z = p.z - R.tx[best] * o;
+    if (R.pts.some(q => Math.hypot(q.x - x, q.z - z) < 13)) continue; const hh = Math.max(heightAt(x, z), 1.2), ry = Math.atan2(R.tx[best], R.tz[best]);
+    b.box('#f2f2f2', x, hh + 2.2, z, 10, 2.6, .3, ry).box('#3a3a40', x, hh + .45, z, 10.2, .9, .4, ry);
+    const lb = makeLabel(ads[n], .9, { color: '#111', bg: 'rgba(255,255,255,.0)', stroke: null }); lb.position.set(x, hh + 2.3, z); scene.add(lb);
+    for (let t = -2; t <= 2; t++) { const tx2 = x - R.tz[best] * sg * 5.5 + R.tx[best] * t * 2.4, tz2 = z + R.tx[best] * sg * 5.5 + R.tz[best] * t * 2.4; if (R.pts.some(q => Math.hypot(q.x - tx2, q.z - tz2) < 11)) continue; for (let l = 0; l < 3; l++) b.cyl(l & 1 ? '#f2f2f2' : '#151517', tx2, hh + .22 + l * .44, tz2, .55, .42); col(tx2, tz2, .6, .6, hh + 1.3); }
+    col(x, z, 2.2, 2.2, hh + 3.5); keep.push({ x, z, r: 9 });
+  }
+  // Gestaltung: Kirschblütenbäume, kleine japanische Häuser, Steinlaternen und ein Torii
+  const free = (x, z, r) => Math.hypot(x - is.x, z - is.z) < is.r * .88 && R.pts.every(q => Math.hypot(q.x - x, q.z - z) > R.W + 4 + r) && keep.every(k => Math.hypot(k.x - x, k.z - z) > k.r + r);
+  const RD = mulberry(4242), roofs = ['#b02a20', '#2a2a34', '#3a4a6a', '#6a2a1a'];
+  for (let n = 0, tries = 0; n < 7 && tries < 400; tries++) { const a = RD() * TAU, rr = is.r * (.2 + RD() * .65), x = is.x + Math.sin(a) * rr, z = is.z + Math.cos(a) * rr; if (!free(x, z, 7)) continue;
+    const hh = Math.max(heightAt(x, z), 1.2), w = 6 + RD() * 2, d = 5 + RD() * 1.5, rf = roofs[n % 4];
+    b.box('#f2eee6', x, hh + 1.5, z, w, 3, d).box('#5a3d33', x, hh + .15, z, w + .4, .3, d + .4).box('#3a2a1a', x, hh + 1.1, z + d / 2 + .02, 1.2, 2.2, .06).box('#9fd4ff', x - w / 3, hh + 1.8, z + d / 2 + .02, 1, .8, .06).box('#9fd4ff', x + w / 3, hh + 1.8, z + d / 2 + .02, 1, .8, .06)
+     .pyr(rf, x, hh + 3, z, w + 1.6, 2.4, d + 1.6).box(rf, x, hh + 5.3, z, w * .6, .2, .3);
+    col(x, z, w / 2 + .1, d / 2 + .1, hh + 3.2); keep.push({ x, z, r: 8 }); n++;
+    for (const s2 of [-1, 1]) { const lx = x + s2 * (w / 2 + 1.6), lz = z + d / 2 + 1.5; b.box('#9a9690', lx, hh + .5, lz, .5, 1, .5).box('#ffe9a8', lx, hh + 1.15, lz, .7, .4, .7).pyr('#8a8680', lx, hh + 1.5, lz, 1, .5, 1); } }
+  for (let n = 0, tries = 0; n < 60 && tries < 900; tries++) { const a = RD() * TAU, rr = is.r * (.1 + RD() * .78), x = is.x + Math.sin(a) * rr, z = is.z + Math.cos(a) * rr; if (!free(x, z, 2.5)) continue;
+    const hh = Math.max(heightAt(x, z), 1.2), sc = .9 + RD() * .5; b.cyl('#5a3d33', x, hh + 1.3 * sc, z, .22 * sc, 2.6 * sc).sph(RD() < .5 ? '#f4b6cc' : '#f9cddb', x, hh + 3.8 * sc, z, 2 * sc, 1.6 * sc, 2 * sc, GEO.ico).sph('#fde3ec', x + .8 * sc, hh + 4.4 * sc, z - .4 * sc, 1.3 * sc, 1.1 * sc, 1.3 * sc, GEO.ico);
+    col(x, z, .3, .3, hh + 2.6 * sc); keep.push({ x, z, r: 3 }); n++; }
+  for (let tries = 0; tries < 200; tries++) { const a = RD() * TAU, rr = is.r * (.3 + RD() * .4), x = is.x + Math.sin(a) * rr, z = is.z + Math.cos(a) * rr; if (!free(x, z, 5)) continue; const hh = Math.max(heightAt(x, z), 1.2);
+    for (const s2 of [-1, 1]) b.cyl('#d22c1c', x + s2 * 2.6, hh + 3, z, .32, 6); b.box('#1a1a1a', x, hh + 6.2, z, 7.8, .5, .7).box('#d22c1c', x, hh + 5.2, z, 6.6, .35, .5); col(x - 2.6, z, .35, .35, hh + 6); col(x + 2.6, z, .35, .35, hh + 6); break; }
+  // Insel-Flughafen hinter den Boxen
+  const hx = bx, hz = bz + inner * 22, hy = Math.max(heightAt(hx, hz), 1.2);
+  b.cyl('#4a4a50', hx, hy + .1, hz, 6, .3).cyl('#f2f2f2', hx, hy + .27, hz, 4.5, .05).cyl('#4a4a50', hx, hy + .29, hz, 4.1, .05).box('#f2f2f2', hx, hy + .31, hz, 2.2, .04, .5).box('#f2f2f2', hx - 1.1, hy + .31, hz, .5, .04, 3).box('#f2f2f2', hx + 1.1, hy + .31, hz, .5, .04, 3);
+  b.box('#f6f4ef', hx + 10, hy + 1.2, hz, 3.4, 2.4, 2).box('#1f6fd0', hx + 10, hy + 2.55, hz, 3.8, .3, 2.4); col(hx + 10, hz, 1.7, 1, hy + 2.6);
+  islPorts.push({ is, name: 'Insel-Flughafen Rennstrecken-Insel', pos: new T.Vector3(hx + 7.5, hy, hz) });
+  return { lab: { x: is.x, z: is.z, h: Math.max(heightAt(is.x, is.z), 1.2) }, ch: { x: bx - 40, z: bz + inner * 6, h: Math.max(heightAt(bx - 40, bz + inner * 6), 1.2) } };
+}
+const RACE_COL = ['#c62f2f', '#1f4e9c', '#2fbf6b', '#ff7a1a', '#ffd23f', '#a24bff'];
+const RACE_KINDS = { car: ['formel', 'proto', 'rgt'], bike: ['rmoto', 'rsuper', 'rcross'] };
+const RACE_LVL = [{ n: '🟢 Anfänger', f: .8, pay: 1200 }, { n: '🟠 Profi', f: .9, pay: 2500 }, { n: '🔴 Weltmeister', f: 1, pay: 4500 }];
+const RACE_PLACE = [1, .55, .35, .2, .1];
+const RC = { on: false, lob: new Map(), guest: null };
+function raceCfg() { return S.race || (S.race = { cls: 'car', veh: 0, lvl: 0, laps: 3, bots: 4, best: {} }); }
+const fmtT = t => t == null || !isFinite(t) ? '–' : Math.floor(t / 60) + ':' + (t % 60).toFixed(1).padStart(4, '0');
+// Bots: vorausberechnete Fahrt (gleich auf allen Geräten bei gleichem Startwert)
+function botPlan(seed, slot, lvl, laps, cls) {
+  const R = RT, rr = mulberry(seed * 7 + slot * 131), f = RACE_LVL[lvl].f * (.97 + rr() * .05), vmax = (cls === 'bike' ? 92 : 100) * f, grip = f * (cls === 'bike' ? 1.12 : 1), acc = 40 * f;
+  const out = [], dt = .05, end = laps * R.L + 25; let s = RT.grid[slot].s, v = 0, t = 0, fin = null;
+  while (t < 900) { const i = ((Math.floor(((s % R.L) + R.L) % R.L / R.ds)) % R.N + R.N) % R.N, tgt = Math.min(vmax, R.vlim[i] * grip);
+    v = v < tgt ? Math.min(tgt, v + acc * dt) : Math.max(tgt, v - 30 * dt); s += v * dt; t += dt; out.push(s);
+    if (fin == null && s >= laps * R.L) fin = t; if (s > end) break; }
+  return { s: out, fin, s0: RT.grid[slot].s, lane: (rr() - .5) * 4 };
+}
+function botAt(b, t) { if (t <= 0) return b.s0; const k = t / .05, i = Math.floor(k); if (i >= b.s.length - 1) return b.s[b.s.length - 1]; return b.s[i] + (b.s[i + 1] - b.s[i]) * (k - i); }
+function trackPose(s, lane) { const R = RT, u = ((s % R.L) + R.L) % R.L, f = u / R.ds, i = Math.floor(f) % R.N, j = (i + 1) % R.N, w = f - Math.floor(f), p = R.pts[i], q = R.pts[j];
+  const tx = R.tx[i] + (R.tx[j] - R.tx[i]) * w, tz = R.tz[i] + (R.tz[j] - R.tz[i]) * w, x = p.x + (q.x - p.x) * w + tz * lane, z = p.z + (q.z - p.z) * w - tx * lane; return { x, z, y: Math.max(heightAt(x, z), 1.2), yaw: Math.atan2(tx, tz) }; }
+function nearestIdx(x, z, hint) {
+  const R = RT; let best = hint, bd = 1e18;
+  const scan = (a, b2) => { for (let k = a; k <= b2; k++) { const i = ((k % R.N) + R.N) % R.N, dx = R.pts[i].x - x, dz = R.pts[i].z - z, dd = dx * dx + dz * dz; if (dd < bd) { bd = dd; best = i; } } };
+  if (hint != null) scan(hint - 30, hint + 30); if (hint == null || bd > 30 * 30) scan(0, R.N - 1);
+  return { i: best, dist: Math.sqrt(bd) };
+}
+function botRider(mesh, seed) { const h = buildHumanoid(randomNpcCfg(mulberry(seed))); h.root.position.set(0, .35, -.15); h.hL.rotation.x = h.hR.rotation.x = -1.35; h.kL.rotation.x = h.kR.rotation.x = 1.6; h.sL.rotation.x = h.sR.rotation.x = -1.3; h.body.rotation.x = .6;
+  const hel = new T.Mesh(new T.SphereGeometry(.2, 10, 8), new T.MeshStandardMaterial({ color: '#f2f2f2', roughness: .3 })); hel.position.set(0, 1.55, .25); h.root.add(hel); mesh.add(h.root); }
+/* ----- Menü an der Rennleitung ----- */
+function raceInteract(consider) {
+  if (!RT.desk) return;
+  if (RC.on) return;
+  if (Math.abs(RT.desk.x - P.pos.x) < 9 && Math.abs(RT.desk.z - P.pos.z) < 9) consider(RT.desk, 4, RC.guest ? '⏳ Warte auf den Start …' : '🏁 Rennen fahren', () => RC.guest ? msg('⏳ ' + RC.guest.name + ' startet gleich das Rennen …') : openRaceMenu());
+}
+function raceHumans() { return [...RC.lob.values()].filter(m => m.st === 'acc'); }
+function openRaceMenu() {
+  const c = raceCfg(), hum2 = raceHumans(), maxBots = 4 - hum2.length; c.bots = Math.min(c.bots, maxBots); const kinds = RACE_KINDS[c.cls];
+  const net = NET.ws && NET.ws.readyState === 1, list = net ? [...others.values()] : [];
+  const btn = (attr, v, cur, txt) => `<button class="opt ${String(v) === String(cur) ? 'on' : ''}" ${attr}="${v}">${txt}</button>`;
+  $('liftT').textContent = '🏁 Kaiser-Ring – Rennleitung';
+  $('liftB').innerHTML = `<p class="pnote">Fahr ${c.laps} Runden gegen Bots oder Freunde – bis zu 5 Fahrer. Platz 1 bekommt das meiste Geld!</p>
+   <div class="sub2">Rennart</div><div class="opts">${btn('data-rcls', 'car', c.cls, '🏎 Autorennen')}${btn('data-rcls', 'bike', c.cls, '🏍 Motorradrennen')}</div>
+   <div class="sub2">Fahrzeug <small>(alle sind gleich schnell)</small></div><div class="opts">${kinds.map((k, i) => btn('data-rveh', i, c.veh, VEH[k].icon + ' ' + VEH[k].name)).join('')}</div>
+   <div class="sub2">Schwierigkeit</div><div class="opts">${RACE_LVL.map((l, i) => btn('data-rlvl', i, c.lvl, l.n + ' · 1. Platz ¥' + l.pay.toLocaleString('de-DE'))).join('')}</div>
+   <div class="sub2">Runden</div><div class="opts">${[1, 2, 3, 5].map(n => btn('data-rlaps', n, c.laps, n + ' Runde' + (n > 1 ? 'n' : ''))).join('')}</div>
+   <div class="sub2">Bots</div><div class="opts">${[0, 1, 2, 3, 4].filter(n => n <= maxBots).map(n => btn('data-rbots', n, c.bots, n ? n + ' 🤖' : 'Keine')).join('')}</div>
+   <div class="sub2">Freunde einladen (online) · ${hum2.length}/4 dabei</div>
+   ${!net ? '<p class="pnote">Geh online (Hauptmenü → Online spielen), um andere Spieler einzuladen.</p>' : !list.length ? '<p class="pnote">Gerade ist niemand anderes online.</p>' :
+     `<div class="opts">${list.map(o => { const m = RC.lob.get(o.id), st = m ? m.st : ''; return `<button class="opt ${st === 'acc' ? 'on' : ''}" data-rinv="${o.id}" ${st === 'acc' || st === 'wait' || (hum2.length >= 4 && st !== 'acc') ? 'disabled' : ''}>${esc(o.name)} ${st === 'acc' ? '✅ dabei' : st === 'wait' ? '⏳ eingeladen' : st === 'no' ? '❌ (nochmal?)' : '✉️ Einladen'}</button>`; }).join('')}</div>`}
+   <p class="pnote">Bestzeit ${c.cls === 'car' ? 'Auto' : 'Motorrad'}: <b>${fmtT((c.best || {})[c.cls])}</b> pro Runde</p>
+   <button class="buy" id="rcGo">🏁 Rennen starten · ${1 + hum2.length + c.bots} Fahrer</button>`;
+  const B = $('liftB'), re = () => { save(); openRaceMenu(); };
+  B.querySelectorAll('[data-rcls]').forEach(x => x.onclick = () => { if (c.cls !== x.dataset.rcls && hum2.length) { msg('Die Rennart ändert sich auch für deine eingeladenen Freunde.'); } c.cls = x.dataset.rcls; c.veh = 0; re(); });
+  B.querySelectorAll('[data-rveh]').forEach(x => x.onclick = () => { c.veh = +x.dataset.rveh; re(); });
+  B.querySelectorAll('[data-rlvl]').forEach(x => x.onclick = () => { c.lvl = +x.dataset.rlvl; re(); });
+  B.querySelectorAll('[data-rlaps]').forEach(x => x.onclick = () => { c.laps = +x.dataset.rlaps; re(); });
+  B.querySelectorAll('[data-rbots]').forEach(x => x.onclick = () => { c.bots = +x.dataset.rbots; re(); });
+  B.querySelectorAll('[data-rinv]').forEach(x => x.onclick = () => { const id = +x.dataset.rinv, o = others.get(id); if (!o) return; RC.lob.set(id, { id, name: o.name, st: 'wait', veh: 0 }); netSend({ t: 'rc', to: id, d: { k: 'inv', cls: c.cls === 'bike' ? 1 : 0, lvl: c.lvl, laps: c.laps } }); msg('✉️ Einladung an ' + o.name + ' gesendet'); openRaceMenu(); });
+  $('rcGo').onclick = () => { closeUI(); raceHostStart(); };
+  if (G.ui !== 'lift') openUI('lift');
+}
+function raceHostStart() {
+  const c = raceCfg(), hum2 = raceHumans().filter(m => others.has(m.id)).slice(0, 4), ids = [NET.id || 0, ...hum2.map(m => m.id)], seed = (Math.random() * 1e6) | 0, n = Math.min(c.bots, 5 - ids.length);
+  for (const m of RC.lob.values()) if (m.st === 'wait') netSend({ t: 'rc', to: m.id, d: { k: 'x' } });
+  hum2.forEach((m, i) => { const d = { k: 'go', slot: i + 1, n, seed, laps: c.laps, lvl: c.lvl, cls: c.cls === 'bike' ? 1 : 0 }; ids.forEach((id, j) => d['m' + j] = id); netSend({ t: 'rc', to: m.id, d }); });
+  RC.lob.clear(); raceStart({ slot: 0, ids, n, seed, laps: c.laps, lvl: c.lvl, cls: c.cls, veh: c.veh });
+}
+function raceStart(o) {
+  const R = raceTrack(); if (!R || !RT.grid) return;
+  if (MS.cur) msEnd('Du fährst jetzt ein Rennen.');
+  if (P.veh) exitVehicle(); P.board = P.alight = null;
+  const kinds = RACE_KINDS[o.cls], g = RT.grid[o.slot], kind = kinds[o.veh % 3], m = makeCar(kind, RACE_COL[o.slot]);
+  const v = { kind, mesh: m, ai: false, parked: true, own: false, pos: new T.Vector3(g.x, Math.max(heightAt(g.x, g.z), 1.2), g.z), yaw: g.yaw, pitch: 0, roll: 0, type: 'car', speed: 0, race: true };
+  m.position.copy(v.pos); m.rotation.y = g.yaw; cars.push(v); P.pos.copy(v.pos); enterVehicle(v); P.board = P.alight = null; C.yaw = g.yaw;
+  const bots = [];
+  for (let k = 0; k < o.n; k++) { const slot = o.ids.length + k, bk = kinds[(o.seed + k) % 3], bm = makeCar(bk, RACE_COL[slot % 6]); if (o.cls === 'bike') botRider(bm, o.seed + k); const pl = botPlan(o.seed, slot, o.lvl, o.laps, o.cls); bots.push(Object.assign(pl, { mesh: bm, name: '🤖 ' + pick(['Kaito', 'Ren', 'Sora', 'Mei', 'Haruto', 'Yuki', 'Riku', 'Aoi']) + ' ' + (k + 1), lane0: slot % 2 ? -3.2 : 3.2, ph: k * 1.7 })); }
+  const peers = new Map(); o.ids.forEach((id, j) => { if (j !== o.slot && id) { const ot = others.get(id); peers.set(id, { name: ot ? ot.name : RC.guest && RC.guest.host === id ? RC.guest.name : 'Spieler', p: RT.grid[j].s, fin: null, left: false }); } });
+  Object.assign(RC, { on: true, guest: null, o, veh: v, bots, peers, t: -6, lap: -1, idx: R.N - 5, cp: false, back: false, lapT0: 0, laps: [], fin: null, off: 0, sendT: 0, done: false, prog: g.s });
+  $('raceHud').classList.remove('hide'); msg('🏁 Gleich geht’s los! Warte auf die Ampel …', true);
+}
+function raceProg() { return RC.lap < 0 ? RT.d[RC.idx] - (RC.idx > RT.N / 2 ? RT.L : 0) : RC.lap * RT.L + RT.d[RC.idx]; }
+function raceTick(dt) {
+  if (!RC.on) { if (RC.guest && RT.is && d2(P.pos, RT.is) > RT.is.r + 200) { netSend({ t: 'rc', to: RC.guest.host, d: { k: 'no' } }); RC.guest = null; msg('Du hast die Rennstrecken-Insel verlassen – Einladung abgesagt.'); } if (RC.guest) $('raceHud').classList.remove('hide'), $('raceHud').innerHTML = '⏳ Warte auf den Start von <b>' + esc(RC.guest.name) + '</b> …'; else if (!$('raceHud').classList.contains('hide') && !RC.on) $('raceHud').classList.add('hide'); return; }
+  const R = RT, v = RC.veh; RC.t += dt; const t = RC.t;
+  // Ampel
+  RT.lights.forEach((l, i) => l.material.color.set(t < 0 && t >= -5 + i ? '#ff1a1a' : t >= 0 && t < 1.2 ? '#22ff55' : '#2a0606'));
+  if (t < 0) { const g = RT.grid[RC.o.slot]; if (P.veh === v) { v.pos.set(g.x, Math.max(heightAt(g.x, g.z), 1.2), g.z); v.yaw = g.yaw; v.speed = 0; v.mesh.position.copy(v.pos); v.mesh.rotation.set(0, g.yaw, 0); P.pos.copy(v.pos); }
+    const sec = Math.floor(t); if (sec !== RC.lastSec) { RC.lastSec = sec; if (sec >= -5 && sec < 0) sfx('beep'); } }
+  else if (!RC.goSaid) { RC.goSaid = true; sfx('ding'); msg('🟢 LOS!!!', true); RC.lapT0 = 0; }
+  // Bots bewegen
+  for (const b of RC.bots) { const s = botAt(b, t), lane = (t > 3 ? b.lane0 * Math.max(0, 1 - (t - 3) / 6) : b.lane0) + Math.sin(t * .4 + b.ph) * 1.6, p = trackPose(s, lane), p2 = trackPose(s + 2, lane);
+    b.mesh.position.set(p.x, p.y, p.z); b.mesh.rotation.set(0, Math.atan2(p2.x - p.x, p2.z - p.z), 0); b.cur = s; const sp = (botAt(b, t + .05) - s) / .05; for (const w of b.mesh.userData.wheels || []) w.w.rotation.x += sp * dt / .36 * w.s;
+    if (P.veh === v && Math.hypot(p.x - v.pos.x, p.z - v.pos.z) < 3) { const a = Math.atan2(v.pos.x - p.x, v.pos.z - p.z); v.pos.x += Math.sin(a) * .5; v.pos.z += Math.cos(a) * .5; if (Math.abs(v.speed) > 15) { v.speed *= .8; C.shake = .2; sfx('thud'); } } }
+  if (RC.done) { raceHud(); return; }
+  // Fortschritt des Spielers
+  if (P.veh !== v) { RC.off += dt; if (RC.off > 6) { raceEnd(true, 'Du bist ausgestiegen.'); return; } } else RC.off = 0;
+  const ni = nearestIdx(v.pos.x, v.pos.z, RC.idx), oi = RC.idx; RC.idx = ni.i;
+  if (ni.dist > R.W + 2 && Math.abs(v.speed) > 22) v.speed *= (1 - 1.4 * dt);
+  if (ni.dist > 60) { RC.off2 = (RC.off2 || 0) + dt; if (RC.off2 > 8) { raceEnd(true, 'Du bist zu weit von der Strecke weg.'); return; } } else RC.off2 = 0;
+  if (Math.abs(RC.idx - R.N / 2) < 50) RC.cp = true;
+  if (oi > R.N * .8 && RC.idx < R.N * .2) { // Ziellinie vorwärts überquert
+    if (RC.back) RC.back = false; else if (RC.lap < 0) { RC.lap = 0; RC.cp = false; } else if (RC.cp && t > 0) { const lt = t - RC.lapT0; RC.laps.push(lt); RC.lapT0 = t; RC.lap++; RC.cp = false; sfx('ding');
+      const c = raceCfg(); c.best = c.best || {}; if (!c.best[RC.o.cls] || lt < c.best[RC.o.cls]) { c.best[RC.o.cls] = lt; msg('⏱ Neue Bestzeit: ' + fmtT(lt) + '!', true); }
+      if (RC.lap >= RC.o.laps) { raceEnd(false); return; } msg('🏁 Runde ' + (RC.lap + 1) + '/' + RC.o.laps + (RC.lap + 1 === RC.o.laps ? ' – LETZTE RUNDE!' : '') + ' · ' + fmtT(lt), true); } }
+  else if (oi < R.N * .2 && RC.idx > R.N * .8) RC.back = true;
+  RC.prog = raceProg();
+  if ((RC.sendT -= dt) <= 0) { RC.sendT = .4; for (const id of RC.peers.keys()) netSend({ t: 'rc', to: id, d: { k: 'pr', p: Math.round(RC.prog) } }); }
+  raceHud();
+}
+function raceOrder() {
+  const L = RT.L * RC.o.laps, me = { name: '⭐ Du', p: RC.fin != null ? L + 1e5 - RC.fin : RC.prog, me: true, fin: RC.fin };
+  const list = [me].concat(RC.bots.map(b => ({ name: b.name, p: b.fin != null && RC.t >= b.fin ? L + 1e5 - b.fin : b.cur || b.s0, fin: b.fin != null && RC.t >= b.fin ? b.fin : null })),
+    [...RC.peers.values()].map(q => ({ name: '🌐 ' + q.name, p: q.left ? -1e9 : q.fin != null ? L + 1e5 - q.fin : q.p, fin: q.fin, left: q.left })));
+  return list.sort((a, b) => b.p - a.p);
+}
+function raceHud() {
+  const ord = raceOrder(), me = ord.findIndex(q => q.me) + 1, t = RC.t, el = $('raceHud');
+  el.innerHTML = t < 0 ? `<div class="rhbig">${t < -5 ? '🏁 Bereit machen …' : '🔴'.repeat(Math.min(5, Math.floor(t + 6)))}</div>` :
+    `<div class="rhtop"><b>Runde ${Math.max(1, Math.min(RC.o.laps, RC.lap + 1))}/${RC.o.laps}</b> · <b>Platz ${me}/${ord.length}</b> · ⏱ ${fmtT(t)}</div><div class="rhlist">${ord.map((q, i) => `<div class="${q.me ? 'me' : ''}">${i + 1}. ${esc(q.name)}${q.fin != null ? ' 🏁' : q.left ? ' (weg)' : ''}</div>`).join('')}</div>`;
+}
+function raceEnd(dnf, why) {
+  if (!RC.on || RC.done) return; RC.done = true; RC.fin = dnf ? null : RC.t;
+  for (const id of RC.peers.keys()) netSend({ t: 'rc', to: id, d: dnf ? { k: 'x' } : { k: 'fin', t: Math.round(RC.t * 100) / 100 } });
+  const ord = raceOrder(), place = dnf ? 0 : ord.filter(q => !q.me && q.fin != null && q.fin < RC.fin).length + 1, n = ord.length, lv = RACE_LVL[RC.o.lvl];
+  let prize = 0; if (!dnf) prize = n > 1 ? Math.round(lv.pay * RACE_PLACE[place - 1] * (.6 + .4 * RC.o.laps / 3) / 10) * 10 : 300 * RC.o.laps;
+  S.yen += prize; if (prize) { sfx('coin'); addXp(place === 1 ? 300 : 120); } S.raceWins = (S.raceWins || 0) + (place === 1 && n > 1 ? 1 : 0); save();
+  setTimeout(() => {
+    $('liftT').textContent = dnf ? '🏳 Rennen abgebrochen' : place === 1 && n > 1 ? '🏆 SIEG!' : '🏁 Im Ziel!';
+    $('liftB').innerHTML = `<p class="pnote">${dnf ? esc(why || '') : (n > 1 ? `Du bist <b>${place}.</b> von ${n} geworden!` : 'Zeitfahren beendet!') + ` Zeit: <b>${fmtT(RC.fin)}</b>`}</p>
+      ${RC.laps.length ? `<p class="pnote">Runden: ${RC.laps.map(fmtT).join(' · ')}</p>` : ''}${prize ? `<p class="pnote">💰 Preisgeld: <b>¥${prize.toLocaleString('de-DE')}</b></p>` : ''}
+      <div class="rhlist">${raceOrder().map((q, i) => `<div class="${q.me ? 'me' : ''}">${i + 1}. ${esc(q.name)} ${q.fin != null ? fmtT(q.fin) : q.left ? '(aufgegeben)' : '(fährt noch)'}</div>`).join('')}</div>
+      <button class="buy" id="rcAgain">🔁 Nochmal fahren</button>`;
+    $('rcAgain').onclick = () => { closeUI(); openRaceMenu(); };
+    openUI('lift'); raceClean();
+  }, dnf ? 50 : 1600);
+  if (!dnf) msg(place === 1 && n > 1 ? '🏆 Du hast gewonnen! +¥' + prize : '🏁 Ziel! Platz ' + place + ' · +¥' + prize, true);
+}
+function raceClean() {
+  const v = RC.veh; if (P.veh === v) { exitVehicle(); P.board = P.alight = null; }
+  if (P.veh === v) { P.veh = null; P.model.root.visible = true; }
+  if (v) { scene.remove(v.mesh); const i = cars.indexOf(v); if (i >= 0) cars.splice(i, 1); }
+  for (const b of RC.bots) scene.remove(b.mesh); RC.bots = []; RC.on = false; RC.veh = null; RC.goSaid = false; RC.lastSec = null;
+  RT.lights.forEach(l => l.material.color.set('#2a0606')); $('raceHud').classList.add('hide');
+  if (RT.desk) { P.pos.set(RT.desk.x + 2, RT.desk.y + .3, RT.desk.z); P.vel.set(0, 0, 0); }
+}
+/* ----- Online: Einladungen, Start, Fortschritt ----- */
+function rcNet(m) {
+  const d = m.d || {}, from = m.from, name = m.name || 'Spieler';
+  if (d.k === 'inv') {
+    if (RC.on || RC.guest || G.ui === 'brawl' || BR.on) { netSend({ t: 'rc', to: from, d: { k: 'no' } }); return; }
+    const cls = d.cls ? 'bike' : 'car', kinds = RACE_KINDS[cls]; let veh = 0;
+    const show = () => { $('liftT').textContent = '🏁 Renn-Einladung'; $('liftB').innerHTML = `<p class="pnote"><b>${esc(name)}</b> lädt dich zu einem <b>${cls === 'car' ? 'Autorennen 🏎' : 'Motorradrennen 🏍'}</b> auf der Rennstrecken-Insel ein! (${d.laps | 0} Runden · ${RACE_LVL[d.lvl | 0] ? RACE_LVL[d.lvl | 0].n : ''})</p>
+      <div class="sub2">Dein Fahrzeug (alle gleich schnell)</div><div class="opts">${kinds.map((k, i) => `<button class="opt ${i === veh ? 'on' : ''}" data-rgv="${i}">${VEH[k].icon} ${VEH[k].name}</button>`).join('')}</div>
+      <div class="opts"><button class="buy" id="rcYes">✅ Mitfahren</button><button class="opt" id="rcNo">❌ Nein danke</button></div>`;
+      $('liftB').querySelectorAll('[data-rgv]').forEach(x => x.onclick = () => { veh = +x.dataset.rgv; show(); });
+      $('rcYes').onclick = () => { closeUI(); RC.guest = { host: from, name, veh, cls }; netSend({ t: 'rc', to: from, d: { k: 'acc', veh } }); if (P.veh) exitVehicle();
+        if (RT.desk && d2(P.pos, RT.desk) > 60) travelTo('flight', { name: 'Kaiser-Ring', x: RT.desk.x + 3, z: RT.desk.z, y: RT.desk.y + .1 }, null); msg('🏁 Du bist dabei! Warte an der Rennleitung auf den Start.', true); };
+      $('rcNo').onclick = () => { closeUI(); netSend({ t: 'rc', to: from, d: { k: 'no' } }); };
+      if (G.ui !== 'lift') openUI('lift'); };
+    if (G.ui && G.ui !== 'lift') { msg('🏁 ' + name + ' lädt dich zu einem Rennen ein – schließ das Menü, um zu antworten.', true); const iv = setInterval(() => { if (!G.ui) { clearInterval(iv); show(); } }, 500); setTimeout(() => clearInterval(iv), 30000); }
+    else show(); return;
+  }
+  if (d.k === 'acc' || d.k === 'no') { const l = RC.lob.get(from); if (l) { l.st = d.k; l.veh = d.veh | 0; msg(d.k === 'acc' ? '✅ ' + name + ' fährt mit!' : '❌ ' + name + ' kann gerade nicht.'); if (G.ui === 'lift' && $('rcGo')) openRaceMenu(); } return; }
+  if (d.k === 'go') { if (!RC.guest || RC.guest.host !== from || RC.on) return; const ids = []; for (let j = 0; j < 5; j++) if (Number.isInteger(d['m' + j])) ids.push(d['m' + j]);
+    if (G.ui) closeUI(); raceStart({ slot: d.slot | 0, ids, n: d.n | 0, seed: d.seed | 0, laps: d.laps | 0 || 3, lvl: d.lvl | 0, cls: d.cls ? 'bike' : 'car', veh: RC.guest.veh }); return; }
+  if (d.k === 'x') { if (RC.guest && RC.guest.host === from && !RC.on) { RC.guest = null; msg('Das Rennen wurde abgesagt.'); } const p = RC.on && RC.peers.get(from); if (p) p.left = true; const l = RC.lob.get(from); if (l) l.st = 'no'; return; }
+  const p = RC.on && RC.peers.get(from); if (!p) return;
+  if (d.k === 'pr' && typeof d.p === 'number') p.p = d.p;
+  if (d.k === 'fin' && typeof d.t === 'number') p.fin = d.t;
+}
+/* ================= Einstellungen (Handy-App ⚙️) – gelten für dieses Gerät ================= */
+const KEY_ACTS = [['interact', '🤝 Benutzen / Reden', 'KeyE'], ['vehicle', '🚗 Ein-/Aussteigen', 'KeyF'], ['jump', '⬆️ Springen', 'Space'], ['sprint', '🏃 Rennen / Boost', 'ShiftLeft'], ['crouch', '🧎 Ducken', 'KeyC'],
+  ['power', '✨ Kraft', 'KeyQ'], ['sheath', '⚔️ Waffe weg', 'KeyX'], ['view', '🎥 Kamera wechseln', 'KeyV'], ['map', '🗺 Karte', 'KeyM'], ['phone', '📱 Handy', 'KeyP'], ['fleet', '🚘 Fahrzeuge', 'KeyN'], ['emotes', '😀 Emotes', 'KeyT']];
+const SET_DEF = { ctl: 'auto', sens: 1, inv: false, fov: 70, cam: 1, shadows: true, far: 1, res: 1, touchOp: 1, keys: {}, view: 'tps' };
+let SET = Object.assign({}, SET_DEF); try { Object.assign(SET, JSON.parse(localStorage.getItem('je.settings') || '{}')); } catch (e) { }
+const SETU = { wait: null, keyMap: {}, block: new Set() };
+function setSave() { try { localStorage.setItem('je.settings', JSON.stringify(SET)); } catch (e) { } }
+function keyName(c) { return !c ? '–' : c === 'Space' ? 'Leertaste' : c === 'ShiftLeft' ? 'Shift links' : c === 'ShiftRight' ? 'Shift rechts' : c === 'ControlLeft' ? 'Strg' : c === 'Tab' ? 'Tab' : c.startsWith('Key') ? c.slice(3) : c.startsWith('Digit') ? c.slice(5) : c.replace('Arrow', 'Pfeil ').replace('Numpad', 'Num '); }
+function keyBuild() { SETU.keyMap = {}; SETU.block = new Set(); for (const [a, , def] of KEY_ACTS) { const c = SET.keys[a]; if (c && c !== def) { SETU.keyMap[c] = def; SETU.block.add(def); } } for (const c in SETU.keyMap) SETU.block.delete(c); }
+function keyMap(c) { return SETU.keyMap[c] || (SETU.block.has(c) ? 'Blocked_' + c : c); }
+function setApply() {
+  isTouch = SET.ctl === 'touch' ? true : SET.ctl === 'keys' ? false : TOUCH_DEV;
+  if (G.state === 'play') $('touch').classList.toggle('hide', !isTouch);
+  $('touch').style.opacity = SET.touchOp;
+  sun.castShadow = !!SET.shadows;
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, TOUCH_DEV ? 1.5 : 1.75) * SET.res); renderer.setSize(innerWidth, innerHeight);
+  keyBuild();
+}
+addEventListener('keydown', e => { // Taste neu belegen
+  if (!SETU.wait) return; e.preventDefault(); e.stopImmediatePropagation();
+  if (e.code !== 'Escape') { const cur = a => SET.keys[a] || KEY_ACTS.find(q => q[0] === a)[2], old = cur(SETU.wait); for (const [a] of KEY_ACTS) if (a !== SETU.wait && cur(a) === e.code) SET.keys[a] = old;
+    SET.keys[SETU.wait] = e.code; setSave(); setApply(); sfx('ding'); }
+  SETU.wait = null; renderPhone();
+}, true);
+function renderSettings() {
+  const ch = (attr, list, cur) => `<div class="opts">${list.map(([v, l]) => `<button class="opt ${String(v) === String(cur) ? 'on' : ''}" ${attr}="${v}">${l}</button>`).join('')}</div>`;
+  return phoneHead('⚙️ Einstellungen') + `<div class="pbody">
+  <div class="sub2">🎮 Steuerung</div>${ch('data-sctl', [['auto', '🤖 Automatisch'], ['keys', '⌨️ Tastatur & Maus'], ['touch', '👆 Touch']], SET.ctl)}
+  <p class="pnote">Gerade aktiv: <b>${isTouch ? '👆 Touch-Knöpfe' : '⌨️ Tastatur & Maus'}</b></p>
+  ${isTouch ? `<div class="sub2">👆 Touch-Knöpfe sichtbar</div>${ch('data-stop', [[.45, 'Durchsichtig'], [.75, 'Halb'], [1, 'Voll']], SET.touchOp)}` : ''}
+  <div class="sub2">🖱 Umschau-Empfindlichkeit · ${Math.round(SET.sens * 100)} %</div>${ch('data-ssens', [[.4, 'Sehr langsam'], [.7, 'Langsam'], [1, 'Normal'], [1.4, 'Schnell'], [2, 'Sehr schnell']], SET.sens)}
+  <div class="sub2">↕️ Hoch/Runter umdrehen</div>${ch('data-sinv', [[0, 'Normal'], [1, 'Umgedreht']], SET.inv ? 1 : 0)}
+  <div class="sub2">👀 Sicht</div>${ch('data-sview', [['tps', '🧍 Von hinten'], ['fps', '👁 Ego-Sicht']], C.mode)}
+  <div class="sub2">📐 Sichtfeld (Blickwinkel) · ${SET.fov}°</div>${ch('data-sfov', [[60, 'Eng'], [70, 'Normal'], [80, 'Weit'], [90, 'Sehr weit']], SET.fov)}
+  <div class="sub2">🎥 Kamera-Abstand</div>${ch('data-scam', [[.75, 'Nah'], [1, 'Normal'], [1.35, 'Weit']], SET.cam)}
+  <div class="sub2">🌄 Sichtweite</div>${ch('data-sfar', [[.65, 'Kurz (schneller)'], [1, 'Normal'], [1.5, 'Weit']], SET.far)}
+  <div class="sub2">✨ Grafik</div>${ch('data-sres', [[.7, 'Sparsam (schneller)'], [1, 'Normal'], [1.3, 'Scharf']], SET.res)}${ch('data-ssha', [[1, '🌗 Schatten an'], [0, 'Schatten aus']], SET.shadows ? 1 : 0)}
+  <div class="sub2">⌨️ Tastenbelegung</div><p class="pnote">Laufen: W A S D oder Pfeiltasten · Angreifen: Maus links · Kraft auch: Maus rechts. Tippe auf eine Aktion und drück dann die neue Taste (Esc = abbrechen).</p>
+  <div class="setkeys">${KEY_ACTS.map(([a, n, def]) => `<button class="opt ${SETU.wait === a ? 'on' : ''}" data-skey="${a}">${n}: <b>${SETU.wait === a ? '… Taste drücken' : keyName(SET.keys[a] || def)}</b></button>`).join('')}</div>
+  <div class="opts"><button class="opt" id="sKeyReset">↩️ Tasten zurücksetzen</button><button class="opt" id="sAllReset">↩️ Alles auf Standard</button></div></div>`;
+}
+function wireSettings(b) {
+  const on = (attr, fn) => b.querySelectorAll('[' + attr + ']').forEach(x => x.onclick = () => { fn(x.getAttribute(attr)); setSave(); setApply(); renderPhone(); });
+  on('data-sctl', v => { SET.ctl = v; msg(v === 'touch' ? '👆 Touch-Steuerung an' : v === 'keys' ? '⌨️ Tastatur & Maus' : '🤖 Steuerung automatisch'); });
+  on('data-stop', v => SET.touchOp = +v); on('data-ssens', v => SET.sens = +v); on('data-sinv', v => SET.inv = v === '1');
+  on('data-sview', v => { SET.view = v; if (C.mode !== v && !(P.veh && P.veh.type === 'plane')) { C.mode = v; P.model.root.visible = C.mode !== 'fps' && !P.veh; } });
+  on('data-sfov', v => SET.fov = +v); on('data-scam', v => SET.cam = +v); on('data-sfar', v => SET.far = +v); on('data-sres', v => SET.res = +v); on('data-ssha', v => SET.shadows = v === '1');
+  b.querySelectorAll('[data-skey]').forEach(x => x.onclick = () => { SETU.wait = x.dataset.skey; renderPhone(); });
+  const kr = b.querySelector('#sKeyReset'); if (kr) kr.onclick = () => { SET.keys = {}; setSave(); setApply(); renderPhone(); msg('Tasten zurückgesetzt'); };
+  const ar = b.querySelector('#sAllReset'); if (ar) ar.onclick = () => { if (!confirm('Alle Einstellungen auf Standard zurücksetzen?')) return; SET = Object.assign({}, SET_DEF, { keys: {} }); setSave(); setApply(); renderPhone(); };
+}
 function flashShot() { const f = $('flash'); if (!f) return; f.style.background = '#fff'; f.style.opacity = .8; setTimeout(() => { f.style.opacity = 0; f.style.background = ''; }, 120); }
 function msGoal(text, pos) { MS.goal = { text, pos: pos ? pos.clone ? pos.clone() : new T.Vector3(pos.x, pos.y || 0, pos.z) : null }; }
 function msStart(id) {
@@ -7409,7 +7763,7 @@ function strTick(dt) {
 function strClear() { const s = MS.str; if (!s) return; scene.remove(s.h.root); scene.remove(s.q); MS.str = null; MS.goal = null; msClean(); }
 /* ----- Ticken, Interaktion, Anzeige ----- */
 function missionTick(dt) {
-  sneakHud(); doenerTick(dt); gymTick(dt); { const hs = P.veh ? 0 : Math.hypot(P.vel.x, P.vel.z); trailTick(dt, hs); auraTick(dt); }
+  sneakHud(); doenerTick(dt); gymTick(dt); raceTick(dt); { const hs = P.veh ? 0 : Math.hypot(P.vel.x, P.vel.z); trailTick(dt, hs); auraTick(dt); }
   if (!MS.init) { if (G.state !== 'play') return; msInit(); }
   for (const id in MS.cs) { const c = MS.cs[id], dd = d2(P.pos, c.pos); if (dd > 150) continue; if (dd < 10) { const w = Math.atan2(P.pos.x - c.pos.x, P.pos.z - c.pos.z); c.face += Math.atan2(Math.sin(w - c.face), Math.cos(w - c.face)) * Math.min(1, 4 * dt); } c.h.root.rotation.y = c.face; animH(c.h, dt, { speed: 0 });
     const has = MISSIONS.some(m => m.giver === id && msAvail(m)); c.bang.visible = has && !MS.cur; c.ring.visible = c.bang.visible; c.bang.position.y = c.pos.y + 3.9 + Math.sin(G.time * 3) * .15; }
@@ -7420,7 +7774,7 @@ function missionTick(dt) {
 function missionInteract(consider) {
   stealthInteract(consider);
   if (!MS.init) return;
-  doenerInteract(consider); gymInteract(consider);
+  doenerInteract(consider); gymInteract(consider); raceInteract(consider);
   for (const a of MS.acts) consider(a.pos, a.r, a.label, a.act);
   if (MS.cur) return;
   for (const id in MS.cs) { const c = MS.cs[id]; consider(c.pos, 3, '💬 ' + CONTACTS[id].name + ' ansprechen', () => openPhone('contact', id)); }
@@ -7697,8 +8051,8 @@ function buildIslands() {
       ch = iSpot(is, 3.1, .2);
     } else if (is.type === 'paradise') {
       lab = buildParadise(is, b, col, R); ch = iSpot(is, 4.6, .2);
-    }
-    if (is.type !== 'paradise') { // kleiner Insel-Flughafen (Hubschrauberplatz + Schalter) für Linienflüge
+    } else if (is.type === 'race') { const q = buildRace(is, b, col); lab = q.lab; ch = q.ch; }
+    if (is.type !== 'paradise' && is.type !== 'race') { // kleiner Insel-Flughafen (Hubschrauberplatz + Schalter) für Linienflüge
       let hp = null; for (let k = 0; k < 24 && !hp; k++) { const q = iSpot(is, k * .7 + .3, (is.type === 'volcano' ? .76 : .45) + (k % 3) * .08); if (q.h > 1.6 && q.h < 14 && cols.every(c => Math.abs(c.x - q.x) > c.hw + 8 || Math.abs(c.z - q.z) > c.hd + 8) && Math.hypot(q.x - ch.x, q.z - ch.z) > 12) hp = q; }
       if (hp) { b.cyl('#4a4a50', hp.x, hp.h + .1, hp.z, 6, .3).cyl('#f2f2f2', hp.x, hp.h + .27, hp.z, 4.5, .05).cyl('#4a4a50', hp.x, hp.h + .29, hp.z, 4.1, .05).box('#f2f2f2', hp.x, hp.h + .31, hp.z, 2.2, .04, .5).box('#f2f2f2', hp.x - 1.1, hp.h + .31, hp.z, .5, .04, 3).box('#f2f2f2', hp.x + 1.1, hp.h + .31, hp.z, .5, .04, 3);
         b.box('#f6f4ef', hp.x, hp.h + 1.2, hp.z - 8, 3.4, 2.4, 2).box('#1f6fd0', hp.x, hp.h + 2.55, hp.z - 8, 3.8, .3, 2.4); col(hp.x, hp.z - 8, 1.7, 1, hp.h + 2.6);
@@ -8225,6 +8579,7 @@ function buildMapCanvas() {
   x.putImageData(img, 0, 0);
   x.strokeStyle = 'rgba(60,60,60,.8)'; x.lineWidth = 1;
   for (const r of roads) { x.beginPath(); r.P.forEach((p, i) => { const mx = (p.x + HALF) / CELL, mz = (p.z + HALF) / CELL; i ? x.lineTo(mx, mz) : x.moveTo(mx, mz); }); x.stroke(); }
+  { const R = raceTrack(); if (R) { x.strokeStyle = '#2a2a30'; x.lineWidth = 2.2; x.beginPath(); R.pts.forEach((p, i) => { const mx = (p.x + HALF) / CELL, mz = (p.z + HALF) / CELL; i ? x.lineTo(mx, mz) : x.moveTo(mx, mz); }); x.closePath(); x.stroke(); } }
 }
 const toMap = (v, s) => (v + HALF) / W * s;
 function drawMarkers(x, s, ox, oz, scale, big) {
@@ -8296,16 +8651,16 @@ function drawBigMap() {
 const camPos = new T.Vector3(), camLook = new T.Vector3();
 function updateCamera(dt) {
   cockpitTick(dt);
-  const sens = .0024; if (PH.on) { PH.dx = inp.lx; if (PH.selfie) { inp.lx = inp.ly = 0; } }
+  const sens = .0024 * SET.sens; if (PH.on) { PH.dx = inp.lx; if (PH.selfie) { inp.lx = inp.ly = 0; } }
   const aimFly = P.veh && P.veh.type === 'plane' && flyAim;
-  if (!P.veh || P.veh.type === 'car' || C.mode === 'fps' || aimFly) { C.yaw -= inp.lx * sens; C.pitch = clamp(C.pitch + inp.ly * sens, -1.3, 1.35); }
+  if (!P.veh || P.veh.type === 'car' || C.mode === 'fps' || aimFly) { C.yaw -= inp.lx * sens; C.pitch = clamp(C.pitch + inp.ly * sens * (SET.inv ? -1 : 1), -1.3, 1.35); }
   if (aimFly) { C.yaw -= inp.mx * 1.3 * dt; if (!PLANE_INFO[P.veh.kind].heli) C.pitch = clamp(C.pitch + ((inp.down ? 1 : 0) - (inp.jump ? 1 : 0)) * 1.1 * dt, -1.2, 1.2); }
   const v = P.veh;
-  const fovT = 70 + (P.dash > 0 ? 12 : 0) + (v ? clamp(Math.abs(v.speed) / 8, 0, 14) : 0);
+  const fovT = SET.fov + (P.dash > 0 ? 12 : 0) + (v ? clamp(Math.abs(v.speed) / 8, 0, 14) : 0);
   camera.fov += (fovT - camera.fov) * Math.min(1, 4 * dt); camera.updateProjectionMatrix();
   if (C.mode === 'fps') {
     if (v) {
-      const seat = v.type === 'car' ? (CAR_KINDS[v.kind].glass ? _v.set(-.4, CAR_KINDS[v.kind].glass[1][1] - .2, CAR_KINDS[v.kind].glass[1][0] - .75) : CAR_KINDS[v.kind].tank ? _v.set(0, 3.2, -.6) : _v.set(0, 1.5, 0)) : v.kind === 'heli' ? _v.set(0, .5, 1.2) : v.kind === 'jet' ? _v.set(0, .7, 5.2) : _v.set(0, .9, 1.0);
+      const seat = v.type === 'car' ? (CAR_KINDS[v.kind].glass ? _v.set(-.4, CAR_KINDS[v.kind].glass[1][1] - .2, CAR_KINDS[v.kind].glass[1][0] - .75) : CAR_KINDS[v.kind].f1 ? _v.set(0, CAR_KINDS[v.kind].f1 === 'formel' ? 1.05 : 1.2, .25) : CAR_KINDS[v.kind].tank ? _v.set(0, 3.2, -.6) : _v.set(0, 1.5, 0)) : v.kind === 'heli' ? _v.set(0, .5, 1.2) : v.kind === 'jet' ? _v.set(0, .7, 5.2) : _v.set(0, .9, 1.0);
       if (v.kind === 'fighter') seat.set(0, 1.0, 3.2);
       if (v.kind === 'blackbird') seat.set(0, .95, 5.6);
       seat.applyEuler(v.mesh.rotation).add(v.pos);
@@ -8319,10 +8674,10 @@ function updateCamera(dt) {
       camera.lookAt(_v2.copy(camera.position).add(camDir(_v3)));
     }
   } else {
-    let dist = 4.6, target = P.pos.clone().setY(P.pos.y + 1.55), sh = .65;
+    let dist = 4.6 * SET.cam, target = P.pos.clone().setY(P.pos.y + 1.55), sh = .65;
     if (v && (P.board || P.alight)) { dist = 6.5; sh = .2; target = P.pos.clone().setY(P.pos.y + 1.2); }
     else if (v) {
-      dist = v.type === 'car' ? (CAR_KINDS[v.kind] && CAR_KINDS[v.kind].len ? 6 + CAR_KINDS[v.kind].len * .9 : 9) : v.kind === 'heli' ? 16 : v.kind === 'jet' ? 24 : 18; sh = 0;
+      dist = v.type === 'car' ? (CAR_KINDS[v.kind] && CAR_KINDS[v.kind].len ? 6 + CAR_KINDS[v.kind].len * .9 : 9) : v.kind === 'heli' ? 16 : v.kind === 'jet' ? 24 : 18; dist *= SET.cam; sh = 0;
       target = v.pos.clone().setY(v.pos.y + (v.type === 'car' ? 1.8 : 3));
       if (v.type !== 'car' && aimFly) { /* Kamera folgt dem Blick, das Flugzeug folgt der Kamera */ }
       else if (v.type !== 'car') {
@@ -8361,7 +8716,7 @@ function updateCamera(dt) {
   sky.position.copy(camera.position);
   sun.position.copy(P.pos).addScaledVector(SUN_DIR, 200); sun.target.position.copy(P.pos);
   const high = Math.max(0, camera.position.y - 60);
-  scene.fog.far = 1500 + high * 4; scene.fog.near = 220 + high * 2;
+  scene.fog.far = (1500 + high * 4) * SET.far; scene.fog.near = (220 + high * 2) * SET.far;
 }
 // Sichtlinie von der Spielfigur zur Kamera: keine Wand dazwischen
 const _sl = new T.Vector3();
@@ -8448,7 +8803,7 @@ let phoneApp = 'home', phoneArg = null;
 function openPhone(app = 'home', arg = null) { if (app === 'gallery' && phoneApp !== 'gallery') GAL.list = null; phoneApp = app; phoneArg = arg; if (app === 'map') { closeUI(); openUI('map'); return; } renderPhone(); if (G.ui !== 'phone') openUI('phone'); }
 const APPS = [
   ['map', '🗺', 'Karte', '#2f7a43'], ['style', '⚔', 'Kampfstil', '#c62f2f'], ['wardrobe', '👕', 'Kleider-schrank', '#7a3fb0'], ['skins', '🦸', 'Skins', '#e0a020'],
-  ['tube', '📺', 'Japan-Tube', '#d42424'], ['chat', '💬', 'Japan-Chat', '#25a85a'], ['gallery', '🖼', 'Galerie', '#7a5ac8'], ['sights', '📍', 'Sehens-würdig.', '#8a3aa8'], ['train', '💪', 'Training', '#c0392b'], ['aura', '✨', 'Auras', '#8a3ac8'], ['missions', '🎯', 'Neben-missionen', '#b8860b'], ['contacts', '📇', 'Kontakte', '#3a6ea5'], ['fleet', '🚘', 'Meine Fahr-zeuge', '#c2410c'], ['pets', '🐾', 'Haus-tiere', '#b8743a'], ['garage', '🚗', 'Garage', '#1f4e9c'], ['weather', '⛅', 'Wetter', '#2fa6b5'], ['profile', '📊', 'Profil', '#5a5a64'], ['online', '🌐', 'Online', '#2f8f5b'], ['rank', '🏆', 'Rangliste', '#d4a017'], ['house', '🏠', 'Mein Haus', '#8a5a2a'], ['yokai', '👻', 'Yōkai-Buch', '#4a1a5a'], ['ptime', '⏱', 'Spiel-zeit', '#3a6ad4'], ['admin', '🛡', 'Admin', '#111'], ['hreq', '📨', 'Haus-Anträge', '#3a2a5a']];
+  ['tube', '📺', 'Japan-Tube', '#d42424'], ['chat', '💬', 'Japan-Chat', '#25a85a'], ['gallery', '🖼', 'Galerie', '#7a5ac8'], ['sights', '📍', 'Sehens-würdig.', '#8a3aa8'], ['train', '💪', 'Training', '#c0392b'], ['settings', '⚙️', 'Einstel-lungen', '#5a6070'], ['aura', '✨', 'Auras', '#8a3ac8'], ['missions', '🎯', 'Neben-missionen', '#b8860b'], ['contacts', '📇', 'Kontakte', '#3a6ea5'], ['fleet', '🚘', 'Meine Fahr-zeuge', '#c2410c'], ['pets', '🐾', 'Haus-tiere', '#b8743a'], ['garage', '🚗', 'Garage', '#1f4e9c'], ['weather', '⛅', 'Wetter', '#2fa6b5'], ['profile', '📊', 'Profil', '#5a5a64'], ['online', '🌐', 'Online', '#2f8f5b'], ['rank', '🏆', 'Rangliste', '#d4a017'], ['house', '🏠', 'Mein Haus', '#8a5a2a'], ['yokai', '👻', 'Yōkai-Buch', '#4a1a5a'], ['ptime', '⏱', 'Spiel-zeit', '#3a6ad4'], ['admin', '🛡', 'Admin', '#111'], ['hreq', '📨', 'Haus-Anträge', '#3a2a5a']];
 function phoneHead(title) { return `<div class="phd"><button class="pback" data-app="home">‹</button><h3>${title}</h3></div>`; }
 function chips(list, cur, attr) { return `<div class="opts">${list.map(([v, l]) => `<button class="opt ${String(v) === String(cur) ? 'on' : ''}" ${attr}="${esc(v)}">${l}</button>`).join('')}</div>`; }
 function swatches(list, cur, attr) { return `<div class="opts">${list.map(c => `<button class="sw ${c === cur ? 'on' : ''}" ${attr}="${c}" style="background:${c}" aria-label="${c}"></button>`).join('')}</div>`; }
@@ -8585,6 +8940,7 @@ function renderPhone() {
   else if (phoneApp === 'ptime' && isAdmin()) h = renderPlaytime();
   else if (phoneApp === 'missions') h = renderMissions();
   else if (phoneApp === 'train') h = renderTrain();
+  else if (phoneApp === 'settings') h = renderSettings();
   else if (phoneApp === 'aura') h = renderAuras();
   else if (phoneApp === 'contacts') h = renderContacts();
   else if (phoneApp === 'contact') h = renderContact(phoneArg);
@@ -8593,7 +8949,7 @@ function renderPhone() {
   b.querySelectorAll('[data-app]').forEach(x => x.onclick = () => openPhone(x.dataset.app));
   b.querySelectorAll('[data-buy]').forEach(x => x.onclick = () => { buySkin(+x.dataset.buy); renderPhone(); });
   b.querySelectorAll('[data-play]').forEach(x => x.onclick = () => { S.look = null; closeUI(); switchChar(+x.dataset.play); });
-  wireMissions(b); wireTrain(b); wireWardrobe(b); wireStyles(b); wireGarage(b); if (phoneApp === 'fleet') wireFleet(b); if (phoneApp === 'tube') wireTube(b); if (phoneApp === 'chat') wireChat(b); if (phoneApp === 'gallery') wireGallery(b); if (phoneApp === 'pets') wirePets(b); wireAdmin(b); wireOnline(b); wireHouse(b); wireHouseAdmin(b); if (phoneApp === 'ptime' && $('ptre')) $('ptre').onclick = () => { PT.list = null; renderPhone(); }; if (phoneApp === 'yokai') wireYokaiBook(b);
+  wireMissions(b); wireTrain(b); if (phoneApp === 'settings') wireSettings(b); wireWardrobe(b); wireStyles(b); wireGarage(b); if (phoneApp === 'fleet') wireFleet(b); if (phoneApp === 'tube') wireTube(b); if (phoneApp === 'chat') wireChat(b); if (phoneApp === 'gallery') wireGallery(b); if (phoneApp === 'pets') wirePets(b); wireAdmin(b); wireOnline(b); wireHouse(b); wireHouseAdmin(b); if (phoneApp === 'ptime' && $('ptre')) $('ptre').onclick = () => { PT.list = null; renderPhone(); }; if (phoneApp === 'yokai') wireYokaiBook(b);
 }
 function renderWardrobe() {
   const L = ensureLook(), owned = CHARS.map((c, i) => i).filter(ownsChar);
@@ -8847,7 +9203,7 @@ function updateWorldTime(dt) {
 const rimMats = {}, TINT = new T.MeshStandardMaterial({ color: 0x020304, roughness: .08, metalness: .6 });
 const carWingGeo = {};
 function applyTune(m, kind, tn) {
-  const K2 = CAR_KINDS[kind]; if (!K2 || K2.boat || K2.tank) return;
+  const K2 = CAR_KINDS[kind]; if (!K2 || K2.boat || K2.tank || K2.f1) return;
   if (tn.neon) { const n = new T.Mesh(new T.PlaneGeometry(K2.bike ? .9 : 2.6, K2.bike ? 2 : 5), new T.MeshBasicMaterial({ color: tn.neon, transparent: true, opacity: .55, blending: T.AdditiveBlending, depthWrite: false })); n.rotation.x = -Math.PI / 2; n.position.y = .08; m.add(n); }
   if (tn.rim) { const mt = rimMats[tn.rim] || (rimMats[tn.rim] = new T.MeshStandardMaterial({ vertexColors: true, color: tn.rim, roughness: .3, metalness: .6 })); for (const w of m.userData.wheels || []) w.w.material = mt; }
   if (K2.bike) return;
@@ -8954,7 +9310,7 @@ function wireFleet(b) {
   b.querySelectorAll('[data-spawn]').forEach(x => x.onclick = () => { const [t, k] = x.dataset.spawn.split('|'); if (k.includes(':')) { const [id, w] = k.split(':'); summonPack(id, w, t === 'a'); } else if (t === 'v') summonVehicle(k); else spawnSky(k, t === 'a'); });
 }
 function renderGarage() {
-  const shop = phoneArg === 'boats', list = Object.entries(VEH).filter(([k, v]) => shop ? v.boat : (!v.boat || S.vehicles.includes(k)));
+  const shop = phoneArg === 'boats', list = Object.entries(VEH).filter(([k, v]) => !v.race).filter(([k, v]) => shop ? v.boat : (!v.boat || S.vehicles.includes(k)));
   if (shop) list.sort((a2, b2) => (b2[1].jp ? 1 : 0) - (a2[1].jp ? 1 : 0) || a2[1].price - b2[1].price);
   return phoneHead(shop ? '⚓ Bootsladen' : 'Garage') + `<p class="pnote">${shop ? 'Japanische und normale Boote. Gekaufte Boote rufst du an jeder Küste herbei (auch in der Garage).' : 'Kaufe Fahrzeuge, rufe sie zu dir und tune sie. Boote gibt es im ⚓ Bootsladen am Hafen.'} ¥ ${S.yen.toLocaleString('de-DE')}</p>` + list.map(([k, v]) => {
     const own = S.vehicles.includes(k), tn = S.tune[k] || {}, eng = tn.eng || 0, ec = Math.round(v.price * .35 * (eng + 1) / 10) * 10;
@@ -9022,6 +9378,7 @@ function netMsg(m) {
   else if (m.t === 'cfg') { const o = others.get(m.id); if (o) { o.cfg = m.cfg; buildOther(o); } }
   else if (m.t === 'adm') admApply(m.a, m.arg, m.from);
   else if (m.t === 'bm') bmNet(m);
+  else if (m.t === 'rc') rcNet(m);
   else if (m.t === 'e') { const o = others.get(m.id); if (o && EMOTES[m.e]) showEmote(o, EMOTES[m.e]); }
 }
 function addOther(id, name, cfg) {
@@ -9269,7 +9626,7 @@ function toMenu() {
 }
 function applySave(s) {
   Object.assign(S, { skins: (s.skins || []).concat(s.skins && s.skins.includes(s.char || 0) ? [] : [s.char || 0]), look: s.look || null, style: s.style || 'samurai', sxp: s.sxp || {}, xp: s.xp || 0, vehicles: s.vehicles || [], tune: s.tune || {}, katanas: s.katanas || [], katana: s.katana || null, equip: s.equip || (s.powers || []).slice(0, SLOTS), lvl: s.lvl || {}, yen: s.yen, powers: s.powers || [], planes: s.planes || [], owned: s.owned || [], destroyed: s.destroyed || [], char: s.char || 0, sel: s.sel || 0, kills: s.kills || 0 });
-  S.towers = s.towers || []; S.bossWon = !!s.bossWon; S.hotelWon = !!s.hotelWon; S.found = s.found || 0; S.twSetup = s.twSetup || {}; S.yokai = s.yokai || {}; S.yokaiPrize = !!s.yokaiPrize; S.islChest = s.islChest || {}; S.islFound = s.islFound || []; S.spyPics = s.spyPics || []; S.villas = s.villas || []; S.pets = s.pets || []; S.trip = s.trip || null; S.packs = s.packs || []; S.favs = s.favs || []; S.park = s.park || []; S.msDone = s.msDone || []; S.contacts = s.contacts || []; S.msCd = s.msCd || {}; S.train = s.train || {}; S.auras = s.auras || []; S.aura = s.aura || null; S.auraInt = s.auraInt == null ? 2 : s.auraInt; S.trailOff = !!s.trailOff; S.doener = s.doener || null; S.msCount = s.msCount || 0; S.arcade = s.arcade || {}; S.brawl = s.brawl || null; S.sights = s.sights || []; S.sightPics = s.sightPics || []; S.okikuHair = s.okikuHair || null;
+  S.towers = s.towers || []; S.bossWon = !!s.bossWon; S.hotelWon = !!s.hotelWon; S.found = s.found || 0; S.twSetup = s.twSetup || {}; S.yokai = s.yokai || {}; S.yokaiPrize = !!s.yokaiPrize; S.islChest = s.islChest || {}; S.islFound = s.islFound || []; S.spyPics = s.spyPics || []; S.villas = s.villas || []; S.pets = s.pets || []; S.trip = s.trip || null; S.packs = s.packs || []; S.favs = s.favs || []; S.park = s.park || []; S.msDone = s.msDone || []; S.contacts = s.contacts || []; S.msCd = s.msCd || {}; S.train = s.train || {}; S.auras = s.auras || []; S.aura = s.aura || null; S.auraInt = s.auraInt == null ? 2 : s.auraInt; S.trailOff = !!s.trailOff; S.doener = s.doener || null; S.race = s.race || null; S.raceWins = s.raceWins || 0; S.msCount = s.msCount || 0; S.arcade = s.arcade || {}; S.brawl = s.brawl || null; S.sights = s.sights || []; S.sightPics = s.sightPics || []; S.okikuHair = s.okikuHair || null;
   for (const id of S.towers) { const t = towersList.find(t => t.id === id); if (t && !t.owned) ownTower(t, false); }
   for (const id of S.villas) { const v = villas.find(v => v.id === id); if (v && !v.owned) ownVilla(v, false); }
   for (const id of S.owned) { const p = plots.find(p => p.id === id); if (p && !p.owned) ownPlot(p, false); }
@@ -9299,7 +9656,7 @@ function startGame(s) {
   if (s) applySave(s);
   else {
     let k = null; try { k = JSON.parse(sessionStorage.getItem('je.keep')); sessionStorage.removeItem('je.keep'); } catch (e) { }
-    k = k || {}; S.bossWon = !!k.bossWon; S.hotelWon = !!k.hotelWon; S.found = k.found || 0; S.twSetup = k.twSetup || {}; S.yokai = k.yokai || {}; S.yokaiPrize = !!k.yokaiPrize; S.islChest = k.islChest || {}; S.islFound = k.islFound || []; S.spyPics = k.spyPics || []; S.villas = []; S.pets = k.pets || []; S.packs = k.packs || []; S.favs = k.favs || []; S.park = k.park || []; S.msDone = k.msDone || []; S.contacts = k.contacts || []; S.msCd = k.msCd || {}; S.train = {}; S.auras = []; S.aura = null; S.trailOff = false; S.doener = null; S.msCount = 0; S.arcade = k.arcade || {}; S.brawl = k.brawl || null; S.sights = k.sights || []; S.sightPics = k.sightPics || []; S.okikuHair = k.okikuHair || null;
+    k = k || {}; S.bossWon = !!k.bossWon; S.hotelWon = !!k.hotelWon; S.found = k.found || 0; S.twSetup = k.twSetup || {}; S.yokai = k.yokai || {}; S.yokaiPrize = !!k.yokaiPrize; S.islChest = k.islChest || {}; S.islFound = k.islFound || []; S.spyPics = k.spyPics || []; S.villas = []; S.pets = k.pets || []; S.packs = k.packs || []; S.favs = k.favs || []; S.park = k.park || []; S.msDone = k.msDone || []; S.contacts = k.contacts || []; S.msCd = k.msCd || {}; S.train = {}; S.auras = []; S.aura = null; S.trailOff = false; S.doener = null; S.race = null; S.raceWins = 0; S.msCount = 0; S.arcade = k.arcade || {}; S.brawl = k.brawl || null; S.sights = k.sights || []; S.sightPics = k.sightPics || []; S.okikuHair = k.okikuHair || null;
     Object.assign(S, { skins: k.skins || (k.char != null ? [k.char] : []), look: k.look || null, style: k.style || 'samurai', sxp: k.sxp || {}, xp: k.xp || 0, vehicles: k.vehicles || [], tune: k.tune || {}, katanas: k.katanas || [], katana: k.katana || null,
       equip: k.equip || (k.powers || []).slice(0, SLOTS), lvl: k.lvl || {}, yen: selChar === 0 ? 800 : 300, powers: k.powers || [], planes: k.planes || [], towers: [], owned: [], destroyed: [], char: selChar, sel: 0, kills: k.kills || 0 });
   }
@@ -9311,7 +9668,7 @@ function startGame(s) {
   if (!S.skins.includes(S.char)) S.skins.push(S.char);
   P.maxHp = 100 + (charLevel() - 1) * 6 + trLvl('ausdauer') * 10; P.maxMana = 100 + trLvl('konz') * 10;
   if (s && s.clock != null) G.clock = s.clock;
-  $('menu').classList.add('hide'); $('hud').classList.remove('hide'); if (isTouch) $('touch').classList.remove('hide');
+  $('menu').classList.add('hide'); $('hud').classList.remove('hide'); setApply(); if (isTouch) $('touch').classList.remove('hide'); if (SET.view === 'fps') C.mode = 'fps';
   G.state = 'play'; renderHotbar(); audio();
   if (G.pendingVeh) { const d = G.pendingVeh; G.pendingVeh = null; restoreVeh(d); }
   if (!s) { openUI('help'); msg('Willkommen in Japan, ' + CHARS[S.char].name + '!', true); }
@@ -9353,5 +9710,5 @@ async function boot(data) {
 const hot = window.claude?.hot;
 if (hot && hot.ready) hot.ready(d => boot(d)); else boot(null);
 // Test-Hook
-window.__JE = { ISLANDS, trAdd, trLvl, GYM, AURAS, exitVehicle, KB: () => KB, openKebab, doenerCash, closeUI, roads, harbors, stealthInteract, MS, MISSIONS, msStart, msEnd, CONTACTS, usePerk, etemples, temples, reserved, colliders, onRoad, hitEnemy, WT, civList, civDamage, wantedTick, places, enemies, towersList, plots, parkSet, PK, parkTake, cockpitTick, get myRide() { return myRide; }, get mySky() { return mySky; }, brLobInfo, brLobView, findInteract, TERM, airports, openCheckin, terminalInteract, BR, BRAWLERS, brawlLobby, brStart, brS, brNet, brTryFire, AR, arcHalls, openArcade, arcStart, sellVehicle, renderFleet, PACKS, openAnime, buyPack, summonPack, animeShops, hasPack, pkItemImg, PH, photoOpen, photoClose, galAll, GAL, CH, sights, nearSight, renderChat, chatOpenConv, chatState, TB, tapi, renderTube, tubeUploadForm, REC, toggleRec, metroSt, openTravel, travelTo, buyPet, petsLive, homeSpot, PETS, petMesh, villas, islPorts, buyVilla, myProps, updatePlane, fleetList, spawnSky, get mySky() { return mySky; }, spyPhoto, CHARS, ownsChar, ISLANDS, islandAt, islChests, ykPrize, groundAt, heightAt2: (x, z) => heightAt(x, z), YK, ykStart, ykRemove, ykTick, kisLeave, redRoom, renderYokaiBook, buildOkiku, get renderer() { return renderer; }, towerLocal, applyTowerSetup, HELI_SKINS, myProps, sellProp, buyPlot, temples, plots, hForm, hAdm, hapi, applyTune, renderGarage, openPhone, boardPlane, get pboard() { return P.pboard; }, finds, startPick, FIND, enterHotel, leaveHotel, get HT() { return HT; }, hcabs, hChoose, hPanel, hCall, get hotel() { return hotel; }, get figMesh() { return figMesh; }, hInside, hCenter, hFront, get hMaze() { return hMaze; }, F666, snapshot, restoreVeh, planeMesh, get BM() { return BM; }, startBM, endBM, bmHalls, openBadminton, bmFinish, hitEnemy, startBoss, usePortal, get boss() { return boss; }, get portal() { return portal; }, ARENA, etemples, hitTemple, harbors, makeShip, summonVehicle, attachKatana, updatePlane, inp, planes, PLANE_INFO, KATA, buildKatana, KAT, towersList, rideLift, buyTower, openLift, placeBy, towerAt, surfaceBelow, GESTURES, buildHumanoid, animH, playerCfg, scene, camera, NET, others, sendEmote, openPhone, doSpecial: () => doSpecial(stats()), summonVehicle, setWeather, get myRide() { return myRide; }, VEH, STYLES, doLogin, buySkin, buyKatana, KATANAS, get vm() { return vmKatana; }, openShop, usePower, POWERS, selectPower, enemyTarget: () => enemies.find(e => !e.dead), arenas, openDuel, startDuel, DUELS, onRoad, get duel() { return duel; }, S, P, C, G, places, etemples, temples, plots, airports, cars, planes, enemies, startGame, spawnPlane, enterVehicle, heightAt };
+window.__JE = { SET: () => SET, setApply, keyMap, RT, RC, raceStart, raceEnd, openRaceMenu, rcNet, raceHostStart, gx, gz, ISLANDS, trAdd, trLvl, GYM, AURAS, exitVehicle, KB: () => KB, openKebab, doenerCash, closeUI, roads, harbors, stealthInteract, MS, MISSIONS, msStart, msEnd, CONTACTS, usePerk, etemples, temples, reserved, colliders, onRoad, hitEnemy, WT, civList, civDamage, wantedTick, places, enemies, towersList, plots, parkSet, PK, parkTake, cockpitTick, get myRide() { return myRide; }, get mySky() { return mySky; }, brLobInfo, brLobView, findInteract, TERM, airports, openCheckin, terminalInteract, BR, BRAWLERS, brawlLobby, brStart, brS, brNet, brTryFire, AR, arcHalls, openArcade, arcStart, sellVehicle, renderFleet, PACKS, openAnime, buyPack, summonPack, animeShops, hasPack, pkItemImg, PH, photoOpen, photoClose, galAll, GAL, CH, sights, nearSight, renderChat, chatOpenConv, chatState, TB, tapi, renderTube, tubeUploadForm, REC, toggleRec, metroSt, openTravel, travelTo, buyPet, petsLive, homeSpot, PETS, petMesh, villas, islPorts, buyVilla, myProps, updatePlane, fleetList, spawnSky, get mySky() { return mySky; }, spyPhoto, CHARS, ownsChar, ISLANDS, islandAt, islChests, ykPrize, groundAt, heightAt2: (x, z) => heightAt(x, z), YK, ykStart, ykRemove, ykTick, kisLeave, redRoom, renderYokaiBook, buildOkiku, get renderer() { return renderer; }, towerLocal, applyTowerSetup, HELI_SKINS, myProps, sellProp, buyPlot, temples, plots, hForm, hAdm, hapi, applyTune, renderGarage, openPhone, boardPlane, get pboard() { return P.pboard; }, finds, startPick, FIND, enterHotel, leaveHotel, get HT() { return HT; }, hcabs, hChoose, hPanel, hCall, get hotel() { return hotel; }, get figMesh() { return figMesh; }, hInside, hCenter, hFront, get hMaze() { return hMaze; }, F666, snapshot, restoreVeh, planeMesh, get BM() { return BM; }, startBM, endBM, bmHalls, openBadminton, bmFinish, hitEnemy, startBoss, usePortal, get boss() { return boss; }, get portal() { return portal; }, ARENA, etemples, hitTemple, harbors, makeShip, summonVehicle, attachKatana, updatePlane, inp, planes, PLANE_INFO, KATA, buildKatana, KAT, towersList, rideLift, buyTower, openLift, placeBy, towerAt, surfaceBelow, GESTURES, buildHumanoid, animH, playerCfg, scene, camera, NET, others, sendEmote, openPhone, doSpecial: () => doSpecial(stats()), summonVehicle, setWeather, get myRide() { return myRide; }, VEH, STYLES, doLogin, buySkin, buyKatana, KATANAS, get vm() { return vmKatana; }, openShop, usePower, POWERS, selectPower, enemyTarget: () => enemies.find(e => !e.dead), arenas, openDuel, startDuel, DUELS, onRoad, get duel() { return duel; }, S, P, C, G, places, etemples, temples, plots, airports, cars, planes, enemies, startGame, spawnPlane, enterVehicle, heightAt };
 })();

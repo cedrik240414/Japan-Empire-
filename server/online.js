@@ -119,6 +119,13 @@ export class Room {
           const d = { k: m.d.k }; for (const key of ['x', 'y', 'vx', 'vy', 'hold', 'side', 'slot', 'a', 'b', 'srv', 'win']) { const v = m.d[key]; if (typeof v === 'number' && isFinite(v)) d[key] = Math.round(v * 1000) / 1000; }
           try { tg.ws.send(JSON.stringify({ t: 'bm', from: id, name, d })); } catch (e) { }
         }
+        else if (m.t === 'rc' && Number.isInteger(m.to) && m.d && typeof m.d === 'object') {
+          // Rennen: nur feste Befehle und Zahlen an genau einen Mitspieler weiterleiten (kein freier Text)
+          const now = Date.now(); if (now - (me.rcT || 0) < 1000) { if ((me.rcN = (me.rcN || 0) + 1) > 30) return; } else { me.rcT = now; me.rcN = 0; }
+          const tg = this.socks.get(m.to); if (!tg || tg === me || !['inv', 'acc', 'no', 'go', 'pr', 'fin', 'x'].includes(m.d.k)) return;
+          const d = { k: m.d.k }; for (const key of ['cls', 'lvl', 'laps', 'slot', 'n', 'seed', 'veh', 'p', 't', 'm0', 'm1', 'm2', 'm3', 'm4']) { const v = m.d[key]; if (typeof v === 'number' && isFinite(v)) d[key] = Math.round(v * 100) / 100; }
+          try { tg.ws.send(JSON.stringify({ t: 'rc', from: id, name, d })); } catch (e) { }
+        }
         else if (m.t === 'abq' && AB_MODES[m.mode] && Number.isInteger(m.hero) && m.hero >= 0 && m.hero < 40) this.abQueue(me, m.mode, m.hero);
         else if (m.t === 'lobmk' && AB_MODES[m.mode] && Number.isInteger(m.hero) && m.hero >= 0 && m.hero < 40) this.lobMake(me, m.mode, m.hero);
         else if (m.t === 'lobjn' && typeof m.code === 'string' && /^[A-Z0-9]{5}$/.test(m.code) && Number.isInteger(m.hero) && m.hero >= 0 && m.hero < 40) this.lobJoin(me, m.code, m.hero);
