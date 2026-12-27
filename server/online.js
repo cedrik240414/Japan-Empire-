@@ -350,8 +350,11 @@ export class Room {
       return json({ ok: false }, 404);
     }
     if (url.pathname === '/api/top') {
-      const b = (await this.ctx.storage.get('board')) || [];
-      return json({ top: b.slice(0, 30), online: this.socks.size, players: [...this.socks.values()].map(p => p.name) });
+      // Ranglisten: Geld, Abschüsse, Missionen, Fortschritt (alles zusammen)
+      const b = (await this.ctx.storage.get('board2')) || [], by = ['yen', 'kills', 'ms', 'prog'].includes(url.searchParams.get('by')) ? url.searchParams.get('by') : 'prog';
+      const me = (url.searchParams.get('me') || '').toLowerCase(), list = b.slice().sort((x, y) => (y[by] || 0) - (x[by] || 0));
+      const mi = me ? list.findIndex(e => e.name.toLowerCase() === me) : -1;
+      return json({ by, top: list.slice(0, 30), total: list.length, myRank: mi + 1, mine: mi >= 0 ? list[mi] : null, online: this.socks.size, players: [...this.socks.values()].map(p => p.name) });
     }
     if (url.pathname === '/api/score' && req.method === 'POST') {
       let d; try { d = await req.json(); } catch (e) { return json({ ok: false }, 400); }
@@ -360,15 +363,15 @@ export class Room {
       if (now - (this.posted.get(key) || 0) < 15000) return json({ ok: false, err: 'zu oft' }, 429);
       this.posted.set(key, now);
       const n = (v, max) => Number.isInteger(v) && v >= 0 ? Math.min(v, max) : 0;
-      const lvl = n(d.lvl, 200), kills = n(d.kills, 100000), temples = n(d.temples, 16), style = WORD.test(d.style) ? d.style : '';
-      const score = lvl * 1000 + temples * 500 + kills * 5;
-      const b = (await this.ctx.storage.get('board')) || [];
-      const i = b.findIndex(e => e.name.toLowerCase() === key);
-      if (i >= 0) { if (b[i].score >= score) { b[i].t = now; await this.ctx.storage.put('board', b); return json({ ok: true, rank: i + 1 }); } b.splice(i, 1); }
-      b.push({ name: d.name, score, lvl, kills, temples, style, t: now });
-      b.sort((a, c) => c.score - a.score); b.length = Math.min(b.length, 200);
-      await this.ctx.storage.put('board', b);
-      return json({ ok: true, rank: b.findIndex(e => e.name.toLowerCase() === key) + 1 });
+      const lvl = n(d.lvl, 200), kills = n(d.kills, 1000000), temples = n(d.temples, 16), yen = n(d.yen, 1000000000), ms = n(d.ms, 100000), homes = n(d.homes, 500), style = WORD.test(d.style) ? d.style : '';
+      const prog = lvl * 1000 + Math.min(ms, 500) * 800 + homes * 1500 + temples * 500 + Math.floor(Math.min(yen, 5000000) / 100) + Math.min(kills, 5000) * 2;
+      let b = (await this.ctx.storage.get('board2')) || [];
+      b = b.filter(e => e.name.toLowerCase() !== key);
+      b.push({ name: d.name, yen, kills, ms, homes, lvl, temples, prog, style, t: now });
+      if (b.length > 400) { b.sort((x, y) => y.prog - x.prog); b.length = 400; }
+      await this.ctx.storage.put('board2', b);
+      const rank = b.slice().sort((x, y) => y.prog - x.prog).findIndex(e => e.name.toLowerCase() === key) + 1;
+      return json({ ok: true, rank });
     }
     return new Response('Nicht gefunden', { status: 404 });
   }

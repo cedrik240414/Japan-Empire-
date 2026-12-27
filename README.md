@@ -98,3 +98,7 @@ Three.js (MIT-Lizenz) liegt in `vendor/`.
 - Schleichen: C (Handy: „Ducken“) – langsamer, leiser, kleiner. Wachen haben ein Sichtfeld und brauchen freie Sicht: hinter Kisten, Tischen, Containern und Wänden sehen sie dich nicht. ❓ = Verdacht, ❗ = entdeckt. Von hinten geduckt: „Lautlos ausschalten“ (E). Wände und Objekte halten Schüsse auf (Deckung). Auch Polizisten brauchen Sichtkontakt
 - 13 neue Nebenmissionen (insgesamt 26): Geheimlabor, Botschafts-Wanzen, Versteck der Entführer, Kronzeuge, geklauter Lieferwagen, Boss der Blauen Bande, Graffiti-Nacht, Takus Wette, Fluchtwagen, Polizeisperre, Probefahrt, Medizin per Hubschrauber, Opas Fotoalbum
 - Code-Schutz der Website: Spielcode wird beim Bauen verschleiert (server/protect.mjs, mit Selbstschutz), Rechtsklick-Menü und Entwickler-Tasten sind gesperrt
+- Ali (🥙, Kagoshima, redet in Jugendsprache): Der Döner-Coup (10 kg Döner vom nördlichsten Hafen klauen, im Kühlwagen bis in den Süden bringen, verfolgt von Gangster-Autos), Ein Tag im Dönerladen (Bestell-Minispiel), Döner-Lieferdienst, Die Burger-Bande. Nach den ersten beiden gehört dir der Laden: verdient Geld auch offline (bis 12 h), ausbaubar
+- Paketbotin Mika (📮, Lieferwagen mit Platten bei Osaka): 4 Pakete – reicher Typ mit Sicherheitsleuten, meditierender Meister, Gamer im Haus, Blaue Bande
+- YouTuber Luke (📹, Kyoto, Gruselvideos): Dreh im Spukhaus, Das entlaufene Monster, Das Prank-Video (Schleichen und erschrecken)
+- Ranglisten: Fortschritt, Geld, Abschüsse, Missionen (Server speichert pro Spieler die letzten Werte)
