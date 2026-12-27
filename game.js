@@ -6441,12 +6441,13 @@ function msInit() {
     const c = CONTACTS[id], pos = (c.pos && c.pos()) || msSpotAt(c.at, c.garage || c.shop ? 8 : 3), h = buildHumanoid(c.cfg());
     h.root.position.copy(pos); scene.add(h.root);
     const lab = makeLabel(c.ic + ' ' + c.name, .55, { color: '#fff', bg: 'rgba(20,16,28,.85)', stroke: null }); lab.position.set(pos.x, pos.y + 2.7, pos.z); scene.add(lab);
-    const bang = makeLabel('❗', .9, { color: '#ffd23f' }); bang.position.set(pos.x, pos.y + 3.9, pos.z); scene.add(bang);
+    const bang = makeLabel('❓', 1.1, { color: '#ffd23f' }); bang.position.set(pos.x, pos.y + 3.9, pos.z); scene.add(bang);
     const ring = new T.Mesh(new T.RingGeometry(1.1, 1.4, 28), new T.MeshBasicMaterial({ color: '#ffd23f', transparent: true, opacity: .7, side: T.DoubleSide, depthWrite: false })); ring.rotation.x = -Math.PI / 2; ring.position.set(pos.x, pos.y + .06, pos.z); scene.add(ring);
     if (c.garage) { const b = new PB(), gx = pos.x - 7, gz = pos.z; b.box('#c9c2b4', gx, pos.y + 2.5, gz - 4, 9, 5, .4).box('#c9c2b4', gx, pos.y + 2.5, gz + 4, 9, 5, .4).box('#c9c2b4', gx - 4.5, pos.y + 2.5, gz, .4, 5, 8.4).box('#3a3f48', gx, pos.y + 5.1, gz, 9.6, .3, 9).box('#e0a020', gx + 4.4, pos.y + 5.8, gz, .3, 1, 6).box('#555', gx - 2, pos.y + .8, gz - 2.5, 1.5, 1.6, 1).cyl('#1a1a1a', gx - 2, pos.y + .4, gz + 2, .4, .4);
       scene.add(b.mesh()); for (const [x, z, hw, hd] of [[gx, gz - 4, 4.5, .3], [gx, gz + 4, 4.5, .3], [gx - 4.5, gz, .3, 4.2]]) addCollider({ x, z, hw, hd, top: pos.y + 5 });
       const gl = makeLabel('🔧 Kenjis Werkstatt', 1.6, { color: '#fff', bg: 'rgba(224,160,32,.9)', stroke: null }); gl.position.set(gx + 4.6, pos.y + 7, gz); scene.add(gl); }
-    MS.cs[id] = { id, pos, h, lab, bang, ring, face: 0 };
+    const beam = new T.Mesh(new T.CylinderGeometry(.5, .5, 60, 10, 1, true), new T.MeshBasicMaterial({ color: '#ffd23f', transparent: true, opacity: .28, side: T.DoubleSide, depthWrite: false, fog: false })); beam.position.set(pos.x, pos.y + 34, pos.z); scene.add(beam);
+    MS.cs[id] = { id, pos, h, lab, bang, ring, beam, face: 0, has: true };
     if (c.build) c.build(pos);
   }
 }
@@ -8166,8 +8167,9 @@ function strClear() { const s = MS.str; if (!s) return; scene.remove(s.h.root); 
 function missionTick(dt) {
   sneakHud(); doenerTick(dt); gymTick(dt); raceTick(dt); crRoofTick(); uwTick(dt); { const hs = P.veh ? 0 : Math.hypot(P.vel.x, P.vel.z); trailTick(dt, hs); auraTick(dt); }
   if (!MS.init) { if (G.state !== 'play') return; msInit(); }
-  for (const id in MS.cs) { const c = MS.cs[id], dd = d2(P.pos, c.pos); if (dd > 150) continue; if (dd < 10) { const w = Math.atan2(P.pos.x - c.pos.x, P.pos.z - c.pos.z); c.face += Math.atan2(Math.sin(w - c.face), Math.cos(w - c.face)) * Math.min(1, 4 * dt); } c.h.root.rotation.y = c.face; animH(c.h, dt, { speed: 0 });
-    const has = MISSIONS.some(m => m.giver === id && msAvail(m)); c.bang.visible = has && !MS.cur; c.ring.visible = c.bang.visible; c.bang.position.y = c.pos.y + 3.9 + Math.sin(G.time * 3) * .15; }
+  if ((MS.hasT = (MS.hasT || 0) - dt) <= 0) { MS.hasT = .7; for (const id in MS.cs) { const c = MS.cs[id]; c.has = MISSIONS.some(m => m.giver === id && msAvail(m)); } }
+  for (const id in MS.cs) { const c = MS.cs[id], dd = d2(P.pos, c.pos); c.beam.visible = c.has && !MS.cur && dd > 12 && dd < 2500; if (c.beam.visible) c.beam.material.opacity = .22 + Math.sin(G.time * 2) * .06; if (dd > 150) { c.bang.visible = false; c.ring.visible = false; continue; } if (dd < 10) { const w = Math.atan2(P.pos.x - c.pos.x, P.pos.z - c.pos.z); c.face += Math.atan2(Math.sin(w - c.face), Math.cos(w - c.face)) * Math.min(1, 4 * dt); } c.h.root.rotation.y = c.face; animH(c.h, dt, { speed: 0 });
+    const has = c.has; c.bang.visible = has && !MS.cur; c.ring.visible = c.bang.visible; c.bang.position.y = c.pos.y + 3.9 + Math.sin(G.time * 3) * .15; }
   if (MS.cur) { if (P.dead > 0) msEnd('Du wurdest besiegt.'); else { const r = MS.cur.m.tick(MS.cur.st, dt); if (r) msEnd(r === 'done' ? 'done' : r.slice(5)); } }
   else strTick(dt);
   msHud(dt);
@@ -8189,9 +8191,17 @@ function msHud(dt) {
   MS.beacon.visible = !!tp && !MS.climb; if (tp) { MS.beacon.position.set(tp.x, (tp.y || groundAt(tp.x, tp.z)) + 30, tp.z); MS.beacon.material.opacity = .2 + Math.sin(G.time * 4) * .08; }
   if (MS.hint && d2(P.pos, MS.hint) < 6) MS.hint = null;
 }
-function msMarkers(dot, big, txt) {
+function msMarkers(dot, big, txt, pt, x) {
   if (!MS.init) return;
-  for (const id in MS.cs) { const c = MS.cs[id], has = MISSIONS.some(m => m.giver === id && msAvail(m)); if (has) txt(c.pos.x, c.pos.z, '❓', big ? 20 : 13); else if (big) txt(c.pos.x, c.pos.z, '❔', 13); }
+  const q = (wx, wz, r, on) => { const [a, b] = pt(wx, wz); x.save(); x.fillStyle = on ? '#ffd23f' : 'rgba(200,200,210,.75)'; x.strokeStyle = '#111'; x.lineWidth = 2; x.beginPath(); x.arc(a, b, r, 0, TAU); x.fill(); x.stroke();
+    x.fillStyle = '#111'; x.font = '900 ' + Math.round(r * 1.5) + 'px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('?', a, b + r * .08); x.restore(); return [a, b]; };
+  const S2 = x.canvas.width, edge = [];
+  for (const id in MS.cs) { const c = MS.cs[id]; if (!c.has && !big) continue; const [a, b] = pt(c.pos.x, c.pos.z);
+    if (a < 0 || b < 0 || a > S2 || b > S2) { if (!big && c.has) edge.push([d2(P.pos, c.pos), a, b]); continue; } q(c.pos.x, c.pos.z, c.has ? (big ? 9 : 7) : 6, c.has); }
+  edge.sort((u, v) => u[0] - v[0]);
+  for (const [dd, a, b] of edge.slice(0, 3)) { const cx = S2 / 2, cy = S2 / 2, ang = Math.atan2(b - cy, a - cx), R = S2 / 2 - 11, ex = cx + Math.cos(ang) * R, ey = cy + Math.sin(ang) * R;
+    x.save(); x.translate(ex, ey); x.rotate(ang); x.fillStyle = '#ffd23f'; x.strokeStyle = '#111'; x.lineWidth = 1.5; x.beginPath(); x.moveTo(9, 0); x.lineTo(-3, -6); x.lineTo(-3, 6); x.closePath(); x.fill(); x.stroke(); x.restore();
+    x.save(); x.font = '900 9px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineWidth = 3; x.strokeStyle = '#111'; const t = '?' + (dd / 1000).toFixed(1) + 'km', tx = ex - Math.cos(ang) * 18, ty = ey - Math.sin(ang) * 12; x.strokeText(t, tx, ty); x.fillStyle = '#ffd23f'; x.fillText(t, tx, ty); x.restore(); }
   if (MS.str && !MS.str.on) dot(MS.str.pos.x, MS.str.pos.z, '#7fd0ff', big ? 6 : 4);
   const tp = MS.goal && MS.goal.pos ? MS.goal.pos : MS.hint; if (tp) dot(tp.x, tp.z, '#3dff6b', big ? 8 : 5.5);
 }
@@ -8227,8 +8237,8 @@ function usePerk(id) {
 }
 function renderMissions() {
   const cur = MS.cur ? `<div class="scard"><div class="t">▶ Läuft: ${esc(MS.cur.m.name)}</div><p>${esc(MS.goal ? MS.goal.text : '')}</p><button class="opt" data-msabort="1">✖ Mission abbrechen</button></div>` : '';
-  return phoneHead('🎯 Nebenmissionen') + `<p class="pnote">${(S.msDone || []).length}/${MISSIONS.length} geschafft. Gelbe ❗ auf der Karte = Auftraggeber. Blaue ❓ = Leute, die spontan Hilfe brauchen.</p>` + cur +
-    Object.keys(CONTACTS).map(id => { const c = CONTACTS[id], ms = MISSIONS.filter(m => m.giver === id); return `<div class="scard"><div class="t">${c.ic} ${esc(c.name)} ${metC(id) ? '📇' : ''}</div><p>${ms.map(m => (msDoneC(m.id) ? '✅ ' : m.req && !msDoneC(m.req) ? '🔒 ' : '🎯 ') + esc(m.name)).join('<br>')}</p><button class="opt" data-mshint="${id}">📍 Auf Karte zeigen</button></div>`; }).join('');
+  return phoneHead('🎯 Nebenmissionen') + `<p class="pnote">${(S.msDone || []).length}/${MISSIONS.length} geschafft. Gelbe <b>?</b> auf der Karte und gelbe Lichtsäulen in der Welt = Auftraggeber mit neuer Mission (sortiert nach Entfernung). Blauer Punkt = Leute, die spontan Hilfe brauchen.</p>` + cur +
+    Object.keys(CONTACTS).filter(id => MS.cs[id]).sort((a, b) => (MS.cs[b].has - MS.cs[a].has) || d2(P.pos, MS.cs[a].pos) - d2(P.pos, MS.cs[b].pos)).map(id => { const c = CONTACTS[id], ms = MISSIONS.filter(m => m.giver === id); return `<div class="scard"><div class="t">${MS.cs[id].has ? '❓' : '✔️'} ${c.ic} ${esc(c.name)} ${metC(id) ? '📇' : ''} <small>· ${(d2(P.pos, MS.cs[id].pos) / 1000).toFixed(1)} km</small></div><p>${ms.map(m => (msDoneC(m.id) ? '✅ ' : m.req && !msDoneC(m.req) ? '🔒 ' : '🎯 ') + esc(m.name)).join('<br>')}</p><button class="opt" data-mshint="${id}">📍 Auf Karte zeigen</button></div>`; }).join('');
 }
 function renderContacts() {
   const l = S.contacts || [];
@@ -8992,7 +9002,7 @@ function drawMarkers(x, s, ox, oz, scale, big) {
   for (const p of plots) if (!p.owned) dot(p.x, p.z, '#ffffff', big ? 4 : 3);
   for (const a of arenas) dot(a.x, a.z, '#ff8b5a', big ? 6 : 4);
   const txt = (wx, wz, t, sz) => { const [a, b] = pt(wx, wz); x.save(); x.font = sz + 'px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(t, a, b); x.restore(); };
-  msMarkers(dot, big, txt); crMarkers(dot, txt, big); uwMarkers(txt, big);
+  msMarkers(dot, big, txt, pt, x); crMarkers(dot, txt, big); uwMarkers(txt, big);
   if (typeof GYM !== 'undefined' && GYM.pos) { dot(GYM.pos.x, GYM.pos.z, '#ff7a1a', big ? 7 : 4.5); if (big) { const [a, b] = pt(GYM.pos.x, GYM.pos.z); x.font = '800 14px "M PLUS Rounded 1c", sans-serif'; x.textAlign = 'center'; x.lineWidth = 3; x.strokeStyle = 'rgba(0,0,0,.8)'; x.strokeText('💪 Trainings-Dojo', a, b + 22); x.fillStyle = '#ffb066'; x.fillText('💪 Trainings-Dojo', a, b + 22); } }
   if (typeof DN !== 'undefined' && DN.pos && big) dot(DN.pos.x + 6, DN.pos.z, '#2fbf6b', 5);
   for (const a of airports) { const [u, v] = pt(a.x, a.z); x.fillStyle = '#9fd4ff'; x.fillRect(u - (big ? 7 : 5), v - 2, big ? 14 : 10, 4); }

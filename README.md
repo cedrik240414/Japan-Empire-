@@ -118,3 +118,4 @@ Three.js (MIT-Lizenz) liegt in `vendor/`.
 - 🤿 Unterwasserwelt: Tauchen (beim Schwimmen C / Runter), Luftanzeige, Korallenriffe um alle Inseln und Häfen, Fischschwärme, Schildkröten, Haie, Piratenwrack, Drachenpalast Ryūgū-jō
 - 🤿 Unterwasser-Missionsreihe mit Tauchlehrerin Nami (Palmeninsel): Tauchkurs, Riff aufräumen, Schildkröten befreien, Piratenwrack, Drachenpalast, Ring-Tauchen; Belohnungen Tauchflasche (3 Min. Luft) und Drachenperle (unbegrenzt Luft)
 - 🧑‍💼 Ando Personal in Tokio: Mitarbeiter (Aushilfe, Profi, Filialleiter) für eigene Geschäfte einstellen – halten den Laden immer offen, bekommen Lohn, stehen sichtbar hinter der Theke
+- Nebenmissions-NPCs besser auffindbar: gelbe ?-Abzeichen auf Karte und Minikarte, Pfeile mit Entfernung am Minikarten-Rand, gelbe Lichtsäulen über Auftraggebern, Missionsliste nach Entfernung sortiert
