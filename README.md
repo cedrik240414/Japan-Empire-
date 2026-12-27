@@ -90,3 +90,8 @@ Three.js (MIT-Lizenz) liegt in `vendor/`.
 - Zuhause parken: im Fahrzeugmenü Platz 1–6 wählen, das Auto steht dann an deinem Zuhause (z. B. Hochhaus) und du kannst einsteigen
 - Fahndung (0–5 Sterne): Passanten oder Polizisten angreifen bringt Sterne, Polizeiautos, Polizisten und ab 4 Sternen ein Hubschrauber jagen dich; versteckt blinken die Sterne und verschwinden nach einer Zeit. Dämonen-Tempel, Gegner und Duelle zählen nicht
 - Fix: Anime-Läden, Arcade-Hallen, Sehenswürdigkeiten und Tempel stehen nicht mehr auf Straßen oder in anderen Gebäuden (Platzsuche prüft jetzt den ganzen Grundriss)
+- Nebenmissionen (13) mit 8 Kontakten: Detektiv Sato, Agentin Mori von der Regierungs-Agentur JSA, Ryo vom Drachen-Clan (Gangster), Kleiner Taku (kleiner Gangster), Mechaniker Kenji, Fluchthelferin Yumi, Kurierin Hana, Opa Takeshi. Gelbe ❗ = Auftraggeber
+  - Eigene Missions-Gebäude: Flucht aus der Fabrik (entführt, Zelle aufbrechen, Wachen, Vorarbeiter, Tor), Kuro-Tower (Aufzug, Penthouse, Fenster einschlagen, Fassade runterklettern, Polizei abhängen), Schrottplatz, Lagerhaus sprengen
+  - Weitere: Beschatten, Geheimkoffer, Revierkampf (3 Wellen), Roller-Dieb jagen, Taku retten, Straßenrennen, Flucht-Training, Eil-Lieferung, Katze suchen, Opa zum Arzt fahren
+  - Kontakte geben Vorteile (Handy-App „Kontakte“): +25 % Belohnung, JSA-Heli, Störsender, Taschengeld, Auto bringen, Fahndung löschen, Kurierjobs wiederholen, Heilung
+  - Zufallsbegegnungen (blaue ❓): Taschendieb, Mitfahrt, kleine Gangster vertreiben
