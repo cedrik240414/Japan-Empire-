@@ -2405,7 +2405,7 @@ const enemies = [], projectiles = [], effects = [], clones = [];
 let selChar = 0;
 
 function loadSave() { try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); return s && s.v === 1 ? s : null; } catch (e) { return null; } }
-function snapshot() { return { v: 1, brawl: S.brawl || null, arcade: S.arcade || {}, favs: S.favs || [], park: S.park || [], msDone: S.msDone || [], contacts: S.contacts || [], msCd: S.msCd || {}, doener: S.doener || null, msCount: S.msCount || 0, packs: S.packs || [], sights: S.sights || [], sightPics: S.sightPics || [], trip: S.trip || null, villas: S.villas || [], pets: S.pets || [], spyPics: S.spyPics || [], islChest: S.islChest || {}, islFound: S.islFound || [], yokaiPrize: !!S.yokaiPrize, yokai: S.yokai, okikuHair: S.okikuHair, twSetup: S.twSetup, towers: S.towers, skins: S.skins, look: S.look, style: S.style, sxp: S.sxp, xp: S.xp, vehicles: S.vehicles, tune: S.tune, clock: G.clock, katanas: S.katanas, katana: S.katana, yen: S.yen, powers: S.powers, equip: S.equip, lvl: S.lvl, planes: S.planes, owned: S.owned, destroyed: S.destroyed, char: S.char, sel: S.sel, kills: S.kills, pos: HT && hotel ? [hotel.out.x, hotel.out.y, hotel.out.z] : YK.kis ? [YK.kis.back.x, YK.kis.back.y, YK.kis.back.z] : [P.pos.x, P.pos.y, P.pos.z], hp: P.hp, bossWon: !!S.bossWon, hotelWon: !!S.hotelWon, found: S.found || 0, veh: vehSnap(), saved: Date.now() }; }
+function snapshot() { return { v: 1, brawl: S.brawl || null, arcade: S.arcade || {}, favs: S.favs || [], park: S.park || [], msDone: S.msDone || [], contacts: S.contacts || [], msCd: S.msCd || {}, train: S.train || {}, auras: S.auras || [], aura: S.aura || null, auraInt: S.auraInt == null ? 2 : S.auraInt, trailOff: !!S.trailOff, doener: S.doener || null, msCount: S.msCount || 0, packs: S.packs || [], sights: S.sights || [], sightPics: S.sightPics || [], trip: S.trip || null, villas: S.villas || [], pets: S.pets || [], spyPics: S.spyPics || [], islChest: S.islChest || {}, islFound: S.islFound || [], yokaiPrize: !!S.yokaiPrize, yokai: S.yokai, okikuHair: S.okikuHair, twSetup: S.twSetup, towers: S.towers, skins: S.skins, look: S.look, style: S.style, sxp: S.sxp, xp: S.xp, vehicles: S.vehicles, tune: S.tune, clock: G.clock, katanas: S.katanas, katana: S.katana, yen: S.yen, powers: S.powers, equip: S.equip, lvl: S.lvl, planes: S.planes, owned: S.owned, destroyed: S.destroyed, char: S.char, sel: S.sel, kills: S.kills, pos: HT && hotel ? [hotel.out.x, hotel.out.y, hotel.out.z] : YK.kis ? [YK.kis.back.x, YK.kis.back.y, YK.kis.back.z] : [P.pos.x, P.pos.y, P.pos.z], hp: P.hp, bossWon: !!S.bossWon, hotelWon: !!S.hotelWon, found: S.found || 0, veh: vehSnap(), saved: Date.now() }; }
 // Fahrzeug, in dem man sitzt, mitspeichern (damit es nach einem Update / Weiterspielen noch da ist)
 function vehSnap() {
   const v = P.veh; if (!v || BM) return null;
@@ -2555,7 +2555,8 @@ function readInput() {
 /* ================= Spieler & Kamera ================= */
 function stats() {
   const s = CHARS[S.char].stats, r = P.rage > 0 ? 1.6 : 1, sb = 1 + styleLvl(S.style) * .03;
-  return { spd: (1 + (s[0] - 3) * .07) * (S.style === 'ninja' ? 1.22 : 1) * (P.turbo ? 2.2 : 1), str: (1 + (s[1] - 3) * .15) * r * sb * (S.style === 'kampf' ? 1.5 : 1), mag: (1 + (s[2] - 3) * .15) * r * (S.style === 'magier' ? 1.35 * sb : 1) };
+  const tl = typeof trLvl === 'function' ? trLvl : () => 0;
+  return { spd: (1 + (s[0] - 3) * .07) * (S.style === 'ninja' ? 1.22 : 1) * (P.turbo ? 2.2 : 1) * (1 + tl('lauf') * .04), str: (1 + (s[1] - 3) * .15) * r * sb * (S.style === 'kampf' ? 1.5 : 1) * (1 + tl('kraft') * .06), mag: (1 + (s[2] - 3) * .15) * r * (S.style === 'magier' ? 1.35 * sb : 1) * (1 + tl('konz') * .04) };
 }
 function spawnPlayerModel() {
   if (P.model) scene.remove(P.model.root);
@@ -2627,7 +2628,7 @@ function updatePlayer(dt) {
   const dl = dir.length(); if (dl > 1) dir.multiplyScalar(1 / dl);
   P.dash = Math.max(0, P.dash - dt);
   { const cdn = inp.down && !P.fly && !P.swim; if (cdn && !P._cdn) { P.crouch = !P.crouch; msg(P.crouch ? '🧎 Schleichen (C / Runter = aufstehen)' : '🚶 Normal gehen'); } P._cdn = cdn; if (P.fly || P.swim || keys.ShiftLeft || keys.ShiftRight || touchState.sprint || (inp.jump && P.onGround)) P.crouch = false; }
-  let speed = (inp.sprint && !P.crouch ? 11.5 : 6.2) * (P.crouch ? .45 : 1) * st.spd * (P.dash > 0 ? 3 : 1) * (P.fly ? 2.6 : 1) * (P.swim ? .55 : 1);
+  let speed = (inp.sprint && !P.crouch ? 11.5 : 6.2) * (P.crouch ? .45 : 1) * st.spd * (P.dash > 0 ? 3 : 1) * (P.fly ? 2.6 : 1) * (P.swim ? .55 * (1 + trLvl('schwimm') * .08) : 1);
   const tx = dir.x * speed, tz = dir.z * speed;
   const acc = P.onGround || P.fly ? 12 : 3.5;
   P.vel.x += (tx - P.vel.x) * Math.min(1, acc * dt); P.vel.z += (tz - P.vel.z) * Math.min(1, acc * dt);
@@ -2640,7 +2641,7 @@ function updatePlayer(dt) {
     const fdx = Math.sin(P.face), fdz = Math.cos(P.face);
     if (inp.jump && P.onGround && !P.swim && !P.dive && !P.veh && groundAt(P.pos.x + fdx * 3.5, P.pos.z + fdz * 3.5) < -1.2 && groundAt(P.pos.x + fdx * 1.5, P.pos.z + fdz * 1.5) < P.pos.y + .3) {
       P.dive = { t: 0, dx: fdx, dz: fdz }; P.vel.y = 8; P.onGround = false; sfx('jump');
-    } else if (inp.jump && (P.onGround || P.swim)) { P.vel.y = P.swim ? 7 : 11.5; P.onGround = false; sfx('jump'); }
+    } else if (inp.jump && (P.onGround || P.swim)) { P.vel.y = P.swim ? 7 : 11.5 * (1 + trLvl('sprung') * .05); if (!P.swim) trAdd('sprung', 2.5); P.onGround = false; sfx('jump'); }
   }
   if (P.dive) { P.dive.t += dt; P.vel.x = P.dive.dx * 7.5; P.vel.z = P.dive.dz * 7.5; P.face = Math.atan2(P.dive.dx, P.dive.dz); }
   const nx = P.pos.x + P.vel.x * dt, nz = P.pos.z + P.vel.z * dt;
@@ -2669,6 +2670,7 @@ function updatePlayer(dt) {
   P.slash = Math.max(0, P.slash - dt * 2.6);
   if (P.kata) { P.kata.t += dt; const K0 = P.kata.mv || (P.kata.L || KATA)[P.kata.k]; if (P.kata.t >= K0.dur) P.kata = null; }
   P.wsCd = Math.max(0, (P.wsCd || 0) - dt);
+  trTick(dt, hs);
   animH(P.model, dt, { crouch: P.crouch && !P.fly && !P.swim, speed: hs, air: !P.onGround && !P.fly && !P.swim, fly: P.fly && !P.onGround, swim: P.swim, punch: P.punch, side: P.side, cast: P.cast, gest: P.gest, kata: P.kata, slash: P.slash, katana: S.katana && !P.sheathed, dive: P.dive ? clamp(P.dive.t / .75, 0, 1) : undefined });
   if (P.dash > 0 && hs > 3) particles.emit(_v2.copy(P.pos).setY(P.pos.y + 1), 2, '#bfe6ff', { speed: .5, size: 1.4, life: .35, spread: .6 });
   if (P.fly && !P.onGround) particles.emit(_v2.copy(P.pos).setY(P.pos.y + .2), 1, '#ffd23f', { speed: 1, size: .8, life: .4, spread: .3 });
@@ -2711,6 +2713,7 @@ function toggleSheath() {
   msg(P.sheathed ? 'Katana auf dem Rücken (Schlag = Fäuste)' : 'Katana gezogen');
 }
 function doSlash(st, forced) {
+  trAdd('kraft', 1);
   if (P.atkCd > 0 && !forced) return;
   const k = KAT[S.katana], sam = S.style === 'samurai', col = k.glow || '#ffffff', L = movesFor(S.katana);
   if (!forced) { P.kataI = P.comboT > 0 && P.combo ? ((P.kataI || 0) + 1) % L.length : 0; P.combo = (P.combo || 0) + 1; P.comboT = 1.1; }
@@ -2781,7 +2784,7 @@ function doPunch(st) {
   if (P.atkCd > 0) return;
   const ma = S.style === 'kampf';
   P.combo = (P.combo || 0) + 1; P.comboT = .8; const fin = ma && P.combo % 4 === 0;
-  P.atkCd = ma ? (fin ? .4 : .2) : .32; P.punch = 1; P.side ^= 1; sfx('punch');
+  P.atkCd = ma ? (fin ? .4 : .2) : .32; P.punch = 1; P.side ^= 1; sfx('punch'); trAdd('kraft', 1.5);
   const reach = _v2.set(Math.sin(P.face), 0, Math.cos(P.face)).clone();
   const hitPos = P.pos.clone().addScaledVector(reach, 1.3).setY(P.pos.y + 1.2);
   if (fin) { P.vel.addScaledVector(reach, 9); voiceBlip(); }
@@ -2811,6 +2814,7 @@ function selectPower(i) { if (i < S.equip.length) { S.sel = i; renderHotbar(); }
 function usePower() {
   if (HT) { msg('Deine Kräfte funktionieren in diesem Hotel nicht…'); return; }
   const id = S.equip[S.sel]; if (!id) { msg('Kaufe und rüste Kräfte im Tempel-Shop aus!'); return; }
+  trAdd('konz', 4);
   const pw = POW[id], st0 = stats(), L = lvlMul(id), st = { spd: st0.spd, str: st0.str * L, mag: st0.mag * L };
   if ((P.cds[id] || 0) > 0) return;
   const mana = manaOf(id);
@@ -3112,7 +3116,7 @@ function updateEnemies(dt) {
 function removeEnemy(e) { scene.remove(e.h.root); scene.remove(e.bar); const i = enemies.indexOf(e); if (i >= 0) enemies.splice(i, 1); }
 function hurtPlayer(d) {
   if (P.inv > 0 || P.dead > 0 || P.veh || P.god) return;
-  P.hp -= d * (P.shield > 0 ? .2 : 1); P.inv = .25; sfx('hurt');
+  P.hp -= d * (P.shield > 0 ? .2 : 1); P.inv = .25; sfx('hurt'); trAdd('ausdauer', d * .2);
   const fl = $('flash'); fl.style.opacity = 1; setTimeout(() => fl.style.opacity = 0, 160);
   if (P.hp <= 0 && duel) { endDuel(false, 'Duell verloren! Übe weiter und versuch es nochmal.'); return; }
   if (P.hp <= 0) { P.hp = 0; P.dead = 3; P.fly = false; const loss = Math.floor(S.yen * .1); S.yen -= loss; msg('Besiegt! Du verlierst ¥' + loss, true); }
@@ -7105,6 +7109,159 @@ MISSIONS.push(
         if (n >= 3) { msg('📹 Luke: „HAHAHA! Die Reaktionen sind Gold wert! Das Video geht viral!“', true); return 'done'; } } } }
 );
 MISSIONS.forEach(m => { MBY[m.id] = m; });
+/* ================= Training (Fähigkeiten verbessern), Auras & Lauf-Auras ================= */
+const TRAIN = {
+  lauf: ['🏃', 'Laufen', 'Schneller laufen und rennen (+4 % Tempo pro Stufe). Ab Stufe 2 bist du so schnell, dass deine Aura einen Streifen hinter dir herzieht!', 'Lauf viel – Rennen (Shift) zählt mehr.'],
+  kraft: ['👊', 'Kraft', 'Härtere Schläge (+6 % Stärke pro Stufe).', 'Schlag zu – mit den Fäusten oder dem Katana.'],
+  sprung: ['🦘', 'Sprungkraft', 'Höher springen (+5 % pro Stufe).', 'Spring viel.'],
+  ausdauer: ['❤', 'Ausdauer', 'Mehr Leben (+10 pro Stufe).', 'Lange rennen und Treffer einstecken.'],
+  schwimm: ['🏊', 'Schwimmen', 'Schneller schwimmen (+8 % pro Stufe).', 'Schwimm im Meer oder in Seen.'],
+  konz: ['🧘', 'Konzentration', 'Mehr Mana und stärkere Kräfte (+10 Mana, +4 % Magie pro Stufe).', 'Benutze deine Kräfte (Q).']
+};
+const TR_MAX = 10, trNeed = l => 60 * l * (l + 1);
+function trLvl(k) { const x = (S.train && S.train[k]) || 0; let l = 0; while (l < TR_MAX && x >= trNeed(l + 1)) l++; return l; }
+function trApply() { P.maxHp = 100 + (charLevel() - 1) * 6 + trLvl('ausdauer') * 10; P.maxMana = 100 + trLvl('konz') * 10; }
+function trAdd(k, n) {
+  if (!n || !TRAIN[k]) return; S.train = S.train || {}; const b = trLvl(k); if (b >= TR_MAX) return;
+  S.train[k] = (S.train[k] || 0) + n; const a = trLvl(k);
+  if (a > b) { const T0 = TRAIN[k]; trApply(); msg('⬆ ' + T0[0] + ' ' + T0[1] + ' – Stufe ' + a + '! ' + T0[2].split('(')[0].trim(), true); sfx('buy'); particles.emit(_v.copy(P.pos).setY(P.pos.y + 1), 40, '#ffd23f', { speed: 5, size: 1, life: .7 });
+    if (k === 'lauf' && a === TRAIL_LV) setTimeout(() => msg(S.aura ? '✨ Du bist jetzt richtig schnell! Beim Rennen (Shift) ziehst du einen Streifen in der Farbe deiner Aura hinter dir her.' : '✨ Du bist jetzt richtig schnell! Kauf dir eine Aura (Handy → Auras), dann ziehst du beim Rennen einen leuchtenden Streifen hinter dir her.', true), 2200);
+    save(); }
+}
+function trTick(dt, hs) {
+  if (P.veh || P.fly || P.dead > 0) return;
+  if (P.swim) trAdd('schwimm', hs * dt * .09);
+  else if (P.onGround && hs > 2) { trAdd('lauf', hs * dt * (hs > 9 ? .09 : .045)); if (hs > 9) trAdd('ausdauer', dt * .35); }
+}
+/* ----- Trainings-Dojo (schneller trainieren) ----- */
+const GYM = { built: false, st: [], cur: null };
+function gymBuild() {
+  GYM.built = true; const c = msSpotAt(['Tokio', 3.5, 120], 12), y = c.y, b = new PB(), x = c.x, z = c.z;
+  b.box('#c8b28a', x, y + .08, z, 22, .16, 16).box('#8a2a2a', x, y + 4.3, z - 8, 22, .3, .4);
+  for (const [a, d] of [[-11, -8], [11, -8], [-11, 8], [11, 8]]) b.cyl('#8a2a2a', x + a, y + 2.2, z + d, .25, 4.4);
+  b.box('#6a1a1a', x, y + 4.6, z, 23, .4, 17);
+  const ST = [['lauf', -7, -4, 'Laufband'], ['kraft', 0, -4, 'Boxsack'], ['sprung', 7, -4, 'Trampolin'], ['ausdauer', -7, 4, 'Hantelbank'], ['schwimm', 0, 4, 'Wasserbecken'], ['konz', 7, 4, 'Meditationsmatte']];
+  for (const [k, a, d, n] of ST) { const px = x + a, pz = z + d;
+    if (k === 'lauf') b.box('#333', px, y + .3, pz, 1.4, .25, 3).box('#555', px, y + 1.1, pz - 1.4, 1.2, .9, .2);
+    if (k === 'kraft') b.cyl('#c62f2f', px, y + 1.6, pz, .45, 1.6).cyl('#555', px, y + 3.4, pz, .04, 2);
+    if (k === 'sprung') b.cyl('#1f4e9c', px, y + .45, pz, 1.4, .12).cyl('#333', px, y + .2, pz, 1.5, .4);
+    if (k === 'ausdauer') b.box('#333', px, y + .5, pz, 1.8, .2, .6).cyl('#888', px, y + 1.1, pz, .05, 2.2, 0, 0, 1.57).cyl('#222', px - 1, y + 1.1, pz, .35, .2, 0, 0, 1.57).cyl('#222', px + 1, y + 1.1, pz, .35, .2, 0, 0, 1.57);
+    if (k === 'schwimm') b.box('#bfe6ff', px, y + .35, pz, 3, .5, 2).box('#3ab0ff', px, y + .62, pz, 2.6, .06, 1.6);
+    if (k === 'konz') b.box('#3a7a3a', px, y + .2, pz, 1.6, .06, 1.6).cyl('#e0a020', px + .9, y + .5, pz - .7, .1, .8);
+    const l = makeLabel(TRAIN[k][0] + ' ' + n, .5, { color: '#fff', bg: 'rgba(20,16,28,.8)', stroke: null }); l.position.set(px, y + 2.9, pz + (d < 0 ? 1.6 : -1.6)); scene.add(l);
+    GYM.st.push({ k, n, pos: new T.Vector3(px, y, pz + (d < 0 ? 1.8 : -1.8)) }); }
+  scene.add(b.mesh());
+  const lab = makeLabel('💪 Trainings-Dojo', 2.4, { color: '#fff', bg: 'rgba(138,42,42,.92)', stroke: null }); lab.position.set(x, y + 6.4, z); scene.add(lab);
+  GYM.pos = c;
+}
+function gymTick(dt) {
+  if (!GYM.built) { if (MS.init) gymBuild(); return; }
+  const g = GYM.cur; if (!g) return;
+  if (P.veh || d2(P.pos, g.s.pos) > 2.6) { GYM.cur = null; msg('Training abgebrochen.'); return; }
+  g.t += dt; const k = g.s.k;
+  if (k === 'kraft' && g.t % .45 < dt) { P.punch = 1; P.side ^= 1; sfx('punch'); }
+  if (k === 'sprung' && P.onGround) { P.vel.y = 9; P.onGround = false; }
+  if (k === 'lauf') P.model.root.rotation.y = P.face;
+  if (rand() < .2) particles.emit(_v.copy(P.pos).setY(P.pos.y + 1.6), 1, k === 'konz' ? '#9be7ff' : '#cfefff', { speed: 1, size: .5, life: .5, up: 1 });
+  if ((g.t | 0) !== g.last) { g.last = g.t | 0; msg('🏋 ' + TRAIN[k][0] + ' ' + g.s.n + ' … ' + Math.min(100, Math.round(g.t / 6 * 100)) + ' %'); }
+  if (g.t >= 6) { GYM.cur = null; trAdd(k, 40); msg('💪 Gut trainiert! +40 ' + TRAIN[k][1] + '-Punkte', true); save(); }
+}
+function gymInteract(consider) { if (!GYM.built || GYM.cur) return; for (const s of GYM.st) consider(s.pos, 2.2, '🏋 ' + TRAIN[s.k][0] + ' ' + s.n + ' – ' + TRAIN[s.k][1] + ' trainieren', () => { P.vel.set(0, 0, 0); GYM.cur = { s, t: 0, last: -1 }; }); }
+/* ----- Auras ----- */
+const AURAS = [
+  { id: 'blau', n: 'Blaue Energie', p: 3000, c: '#3ab0ff', glow: 1, fx: 'spark', d: 'Du leuchtest blau, kleine Funken steigen auf.' },
+  { id: 'sakura', n: 'Kirschblüten', p: 4000, c: '#ffb7d5', fx: 'petal', d: 'Rosa Blütenblätter schweben um dich herum.' },
+  { id: 'feuer', n: 'Flammen-Aura', p: 6000, c: '#ff5a1a', c2: '#ffd23f', glow: 1, fx: 'flame', d: 'Flammen lodern an dir hoch.' },
+  { id: 'frost', n: 'Frost-Aura', p: 6000, c: '#bfefff', ring: 1, fx: 'snow', d: 'Eiskristalle rieseln, unter dir ein Frostkreis.' },
+  { id: 'schatten', n: 'Schatten-Aura', p: 7000, c: '#7a3ac8', c2: '#3a0a6a', glow: 1, fx: 'smoke', d: 'Dunkler Nebel steigt von dir auf.' },
+  { id: 'gold', n: 'Goldener Krieger', p: 8000, c: '#ffd23f', glow: 1, ring: 1, fx: 'spark', d: 'Goldenes Leuchten mit pulsierendem Ring.' },
+  { id: 'blitz', n: 'Gewitter-Aura', p: 9000, c: '#b88aff', c2: '#ffffff', glow: 1, fx: 'bolt', d: 'Knisternde Blitze zucken um dich.' },
+  { id: 'geist', n: 'Geisterflammen', p: 10000, c: '#6affd8', fx: 'orbit', orbs: 3, d: 'Drei Geisterlichter kreisen um dich.' },
+  { id: 'galaxie', n: 'Galaxie', p: 15000, c: '#6a5aff', c2: '#ffffff', glow: 1, fx: 'stars', orbs: 5, d: 'Sterne und Planeten umkreisen dich.' },
+  { id: 'regenbogen', n: 'Regenbogen', p: 20000, c: 'rainbow', glow: 1, ring: 1, fx: 'spark', d: 'Alle Farben, die ganze Zeit.' }
+];
+const TRAIL_LV = 2; // ab dieser Laufen-Stufe ist man schnell genug für den Aura-Streifen
+const AU = { root: null, id: null, g: null, glow: null, ring: null, orbs: [] }, _ac = new T.Color();
+const auraCol = (c, k = 0) => c === 'rainbow' ? '#' + _ac.setHSL((G.time * .25 + k) % 1, 1, .6).getHexString() : c;
+function auraBuild() {
+  if (AU.g && AU.root) AU.root.remove(AU.g); AU.g = null; AU.glow = AU.ring = null; AU.orbs = []; AU.root = P.model && P.model.root; AU.id = S.aura || null;
+  const a = AURAS.find(x => x.id === S.aura); if (!a || !AU.root) return;
+  const g = new T.Group(), M = o => new T.MeshBasicMaterial(Object.assign({ color: a.c === 'rainbow' ? '#ff4040' : a.c, transparent: true, depthWrite: false, blending: T.AdditiveBlending }, o));
+  if (a.glow) { AU.glow = new T.Mesh(new T.SphereGeometry(1, 20, 14), M({ opacity: .14 })); AU.glow.scale.set(.72, 1.15, .72); AU.glow.position.y = 1.05; g.add(AU.glow); }
+  if (a.ring) { AU.ring = new T.Mesh(new T.RingGeometry(.75, 1.05, 36), M({ opacity: .6, side: T.DoubleSide })); AU.ring.rotation.x = -Math.PI / 2; AU.ring.position.y = .06; g.add(AU.ring); }
+  for (let i = 0; i < (a.orbs || 0); i++) { const o = new T.Mesh(new T.SphereGeometry(i && a.fx === 'stars' ? .07 : .14, 10, 8), M({ opacity: .9, color: a.fx === 'stars' && i ? '#ffffff' : a.c })); g.add(o); AU.orbs.push(o); }
+  AU.root.add(g); AU.g = g;
+}
+const AURA_INT = [['Blass', .35], ['Mittel', .65], ['Hell', 1], ['Richtig doll', 1.6]], auraI = () => AURA_INT[S.auraInt == null ? 2 : S.auraInt][1];
+function auraTick(dt) {
+  const I = auraI(), em = (q, n, c, o) => { const k = n * I, m = Math.floor(k) + (rand() < k % 1 ? 1 : 0); if (m) particles.emit(q, m, c, Object.assign({}, o, { size: (o.size || 1) * (.75 + I * .25) })); };
+  if (!P.model) return;
+  if (AU.root !== P.model.root || AU.id !== (S.aura || null)) auraBuild();
+  const a = AURAS.find(x => x.id === S.aura), show = !!a && !P.veh && P.dead <= 0 && P.model.root.visible && !BR.on;
+  if (AU.g) AU.g.visible = show; if (!show) return;
+  const t = G.time, col = auraCol(a.c), p = P.pos;
+  if (AU.glow) { AU.glow.visible = C.mode !== 'fps'; AU.glow.material.opacity = (.24 + Math.sin(t * 3) * .07) * I; if (a.c === 'rainbow') AU.glow.material.color.set(col); }
+  if (AU.ring) { const s = 1 + Math.sin(t * 4) * .12; AU.ring.scale.set(s, s, s); AU.ring.material.opacity = Math.min(1, (.45 + Math.sin(t * 4) * .2) * I); if (a.c === 'rainbow') AU.ring.material.color.set(auraCol(a.c, .5)); }
+  AU.orbs.forEach((o, i) => { const n = AU.orbs.length, an = t * (a.fx === 'stars' ? 1.2 : 2.2) + i / n * TAU, r = a.fx === 'stars' ? .7 + i * .12 : .95; o.position.set(Math.sin(an) * r, 1.1 + Math.sin(t * 2 + i) * .35, Math.cos(an) * r); if (rand() < .3) em(_v.copy(o.position).applyMatrix4(P.model.root.matrixWorld), 1, a.c, { speed: .3, size: .5, life: .4 }); });
+  const at = (h, s) => _v.set(p.x + (rand() - .5) * s, p.y + h, p.z + (rand() - .5) * s);
+  if (a.fx === 'spark') em(at(.3 + rand() * 1.6, 1.1), 2, col, { speed: .9, size: .9, life: .7, up: 1.8 });
+  if (a.fx === 'flame') for (let i = 0; i < 5; i++) em(at(.1 + rand() * 1.5, 1), 1, rand() < .5 ? a.c : a.c2, { speed: .6, size: 1.5, life: .5, up: 3.4 });
+  if (a.fx === 'bolt') { if (rand() < .6) em(at(rand() * 2, 1.2), 4, rand() < .5 ? a.c : a.c2, { speed: 4, size: .6, life: .14 }); if (rand() < .025) { em(at(1, 2), 18, '#ffffff', { speed: 7, size: .6, life: .15 }); sfx('zap'); } }
+  if (a.fx === 'petal' && rand() < .7) em(at(2.4, 2), 1, rand() < .7 ? a.c : '#ffffff', { speed: .3, size: 1, life: 1.6, grav: 1.2 });
+  if (a.fx === 'snow' && rand() < .7) em(at(2.3, 1.8), 1, '#ffffff', { speed: .2, size: .7, life: 1.4, grav: 1 });
+  if (a.fx === 'smoke') em(at(.2 + rand() * 1.2, 1.1), 2, rand() < .5 ? a.c : a.c2, { speed: .3, size: 1.7, life: .9, up: 1.2 });
+  if (a.fx === 'stars' && rand() < .8) em(at(rand() * 2.2, 1.6), 1, rand() < .7 ? '#ffffff' : a.c, { speed: .2, size: .55, life: .6 });
+}
+/* ----- Lauf-Aura: leuchtender Streifen beim schnellen Rennen ----- */
+const TR = { pts: [], mesh: null, N: 48 };
+function trailInit() {
+  const N = TR.N, g = new T.BufferGeometry(), pos = new Float32Array(N * 4 * 3), col = new Float32Array(N * 4 * 3), idx = [];
+  for (let i = 0; i < N - 1; i++) { const a = i * 4, b = a + 4; idx.push(a, a + 1, b, a + 1, b + 1, b, a + 2, a + 3, b + 2, a + 3, b + 3, b + 2); }
+  g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setAttribute('color', new T.BufferAttribute(col, 3)); g.setIndex(idx);
+  TR.mesh = new T.Mesh(g, new T.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide }));
+  TR.mesh.frustumCulled = false; scene.add(TR.mesh);
+}
+function trailTick(dt, hs) {
+  const au = AURAS.find(x => x.id === S.aura), t = au && !S.trailOff && trLvl('lauf') >= TRAIL_LV ? { c: au.c, fx: au.fx === 'flame' || au.fx === 'bolt' ? au.fx : null } : null;
+  if (!TR.mesh) trailInit();
+  const on = t && !P.veh && !P.fly && !P.swim && hs > 11 && P.dead <= 0;
+  if (on) { TR.pts.push({ x: P.pos.x, y: P.pos.y + .95, z: P.pos.z, t: G.time }); if (TR.pts.length > TR.N) TR.pts.shift();
+    if (t.fx === 'flame' && rand() < .7) particles.emit(_v.set(P.pos.x, P.pos.y + .5, P.pos.z), 1, rand() < .5 ? '#ff5a1a' : '#ffd23f', { speed: .6, size: .9, life: .4, up: 2 });
+    if (t.fx === 'bolt' && rand() < .4) particles.emit(_v.set(P.pos.x, P.pos.y + 1, P.pos.z), 3, '#ffffff', { speed: 5, size: .4, life: .12 }); }
+  const life = .5; while (TR.pts.length && G.time - TR.pts[0].t > life) TR.pts.shift();
+  const n = TR.pts.length, g = TR.mesh.geometry; TR.mesh.visible = n > 1 && !!t; if (!TR.mesh.visible) return;
+  const pos = g.attributes.position.array, col = g.attributes.color.array, c = new T.Color();
+  for (let i = 0; i < n; i++) {
+    const q = TR.pts[i], nx = TR.pts[Math.min(n - 1, i + 1)], pv = TR.pts[Math.max(0, i - 1)], dx = nx.x - pv.x, dz = nx.z - pv.z, L = Math.hypot(dx, dz) || 1, sx = -dz / L, sz = dx / L;
+    const f = Math.max(0, 1 - (G.time - q.t) / life) * (i / n), w = .5 * (.3 + f), hgt = .6 * (.3 + f);
+    const V = [[q.x + sx * w, q.y, q.z + sz * w], [q.x - sx * w, q.y, q.z - sz * w], [q.x, q.y - hgt, q.z], [q.x, q.y + hgt, q.z]];
+    c.set(auraCol(t.c, i / n * .6)); c.multiplyScalar(Math.min(1.6, f * 1.4 * auraI()));
+    for (let k = 0; k < 4; k++) { pos.set(V[k], (i * 4 + k) * 3); col[(i * 4 + k) * 3] = c.r; col[(i * 4 + k) * 3 + 1] = c.g; col[(i * 4 + k) * 3 + 2] = c.b; }
+  }
+  g.setDrawRange(0, (n - 1) * 12); g.attributes.position.needsUpdate = true; g.attributes.color.needsUpdate = true;
+}
+/* ----- Handy-Apps: Training + Auras ----- */
+function renderTrain() {
+  return phoneHead('💪 Training') + `<p class="pnote">Deine Fähigkeiten werden besser, wenn du sie benutzt. Im 💪 Trainings-Dojo bei Tokio geht es schneller. Faustschläge: Katana mit X wegstecken, dann zuschlagen.</p>` +
+    Object.keys(TRAIN).map(k => { const T0 = TRAIN[k], l = trLvl(k), x = (S.train && S.train[k]) || 0, lo = trNeed(l), hi = trNeed(l + 1), f = l >= TR_MAX ? 1 : (x - lo) / (hi - lo);
+      return `<div class="scard"><div class="t">${T0[0]} ${T0[1]} <small>Stufe ${l}/${TR_MAX}</small></div><div class="kbpat"><i style="width:${Math.round(f * 100)}%;background:#ffd23f"></i></div><p>${esc(T0[2])}</p><p class="pnote">So trainierst du: ${esc(T0[3])}${l < TR_MAX ? ' · noch ' + Math.ceil(hi - x) + ' Punkte' : ' · ⭐ Maximal!'}</p></div>`; }).join('') +
+    (GYM.pos ? '<div class="opts"><button class="opt" data-gym="1">📍 Zum Trainings-Dojo</button></div>' : '');
+}
+function renderAuras() {
+  const own = S.auras || [], lv = trLvl('lauf');
+  return phoneHead('✨ Auras') + `<p class="pnote">Eine Aura ist deine Erscheinung – du leuchtest und funkelst. (Online sehen andere Spieler sie noch nicht.) Mit jeder Aura bekommst du auch ihren Lauf-Streifen – der erscheint, sobald du richtig schnell rennen kannst.</p><h4>Wie stark leuchtet die Aura?</h4><div class="opts">${AURA_INT.map((q, i) => `<button class="opt ${(S.auraInt == null ? 2 : S.auraInt) === i ? 'on' : ''}" data-auraint="${i}">${q[0]}</button>`).join('')}</div><h4>Aura</h4>` +
+    `<div class="scard"><div class="t">🚫 Keine Aura</div><button class="opt ${!S.aura ? 'on' : ''}" data-aura="">${!S.aura ? '✓ Ausgerüstet' : 'Ausrüsten'}</button></div>` +
+    AURAS.map(a => { const has = own.includes(a.id), on = S.aura === a.id; return `<div class="scard"><div class="t"><span style="color:${a.c === 'rainbow' ? '#ff7ad9' : a.c}">●</span> ${esc(a.n)} <small>${has ? '' : '¥' + a.p.toLocaleString('de-DE')}</small></div><p>${esc(a.d)}</p><button class="opt ${on ? 'on' : ''}" data-aura="${a.id}">${on ? '✓ Ausgerüstet' : has ? 'Ausrüsten' : 'Kaufen'}</button></div>`; }).join('') +
+    `<h4>Lauf-Streifen</h4><div class="scard"><p>${lv >= TRAIL_LV ? (S.aura ? '✅ Wenn du richtig schnell rennst (Shift), ziehst du einen Streifen in der Farbe deiner Aura hinter dir her.' : 'Du bist schnell genug – rüste eine Aura aus, dann bekommst du beim Rennen ihren Streifen.') : '🔒 Deine Aura bekommt einen Streifen beim Rennen, sobald du schnell genug bist: trainiere Laufen bis Stufe ' + TRAIL_LV + ' (jetzt: ' + lv + ').'}</p><button class="opt ${S.trailOff ? '' : 'on'}" data-trailtog="1">${S.trailOff ? 'Streifen aus' : 'Streifen an'}</button></div>`;
+}
+function wireTrain(b) {
+  b.querySelectorAll('[data-aura]').forEach(x => x.onclick = () => { const id = x.dataset.aura, a = AURAS.find(q => q.id === id); S.auras = S.auras || [];
+    if (a && !S.auras.includes(id)) { if (S.yen < a.p) { msg('Zu wenig Yen.'); return; } S.yen -= a.p; S.auras.push(id); sfx('buy'); msg('✨ Aura gekauft: ' + a.n, true); }
+    S.aura = id || null; save(); renderPhone(); });
+  b.querySelectorAll('[data-auraint]').forEach(x => x.onclick = () => { S.auraInt = +x.dataset.auraint; save(); renderPhone(); });
+  b.querySelectorAll('[data-trailtog]').forEach(x => x.onclick = () => { S.trailOff = !S.trailOff; save(); renderPhone(); });
+  b.querySelectorAll('[data-gym]').forEach(x => x.onclick = () => { if (P.veh) exitVehicle(); P.pos.set(GYM.pos.x, GYM.pos.y + .5, GYM.pos.z + 10); P.vel.set(0, 0, 0); closeUI(); msg('💪 Willkommen im Trainings-Dojo!'); });
+}
 function flashShot() { const f = $('flash'); if (!f) return; f.style.background = '#fff'; f.style.opacity = .8; setTimeout(() => { f.style.opacity = 0; f.style.background = ''; }, 120); }
 function msGoal(text, pos) { MS.goal = { text, pos: pos ? pos.clone ? pos.clone() : new T.Vector3(pos.x, pos.y || 0, pos.z) : null }; }
 function msStart(id) {
@@ -7158,7 +7315,7 @@ function strTick(dt) {
 function strClear() { const s = MS.str; if (!s) return; scene.remove(s.h.root); scene.remove(s.q); MS.str = null; MS.goal = null; msClean(); }
 /* ----- Ticken, Interaktion, Anzeige ----- */
 function missionTick(dt) {
-  sneakHud(); doenerTick(dt);
+  sneakHud(); doenerTick(dt); gymTick(dt); { const hs = P.veh ? 0 : Math.hypot(P.vel.x, P.vel.z); trailTick(dt, hs); auraTick(dt); }
   if (!MS.init) { if (G.state !== 'play') return; msInit(); }
   for (const id in MS.cs) { const c = MS.cs[id], dd = d2(P.pos, c.pos); if (dd > 150) continue; if (dd < 10) { const w = Math.atan2(P.pos.x - c.pos.x, P.pos.z - c.pos.z); c.face += Math.atan2(Math.sin(w - c.face), Math.cos(w - c.face)) * Math.min(1, 4 * dt); } c.h.root.rotation.y = c.face; animH(c.h, dt, { speed: 0 });
     const has = MISSIONS.some(m => m.giver === id && msAvail(m)); c.bang.visible = has && !MS.cur; c.ring.visible = c.bang.visible; c.bang.position.y = c.pos.y + 3.9 + Math.sin(G.time * 3) * .15; }
@@ -7169,7 +7326,7 @@ function missionTick(dt) {
 function missionInteract(consider) {
   stealthInteract(consider);
   if (!MS.init) return;
-  doenerInteract(consider);
+  doenerInteract(consider); gymInteract(consider);
   for (const a of MS.acts) consider(a.pos, a.r, a.label, a.act);
   if (MS.cur) return;
   for (const id in MS.cs) { const c = MS.cs[id]; consider(c.pos, 3, '💬 ' + CONTACTS[id].name + ' ansprechen', () => openPhone('contact', id)); }
@@ -8164,7 +8321,7 @@ let phoneApp = 'home', phoneArg = null;
 function openPhone(app = 'home', arg = null) { if (app === 'gallery' && phoneApp !== 'gallery') GAL.list = null; phoneApp = app; phoneArg = arg; if (app === 'map') { closeUI(); openUI('map'); return; } renderPhone(); if (G.ui !== 'phone') openUI('phone'); }
 const APPS = [
   ['map', '🗺', 'Karte', '#2f7a43'], ['style', '⚔', 'Kampfstil', '#c62f2f'], ['wardrobe', '👕', 'Kleider-schrank', '#7a3fb0'], ['skins', '🦸', 'Skins', '#e0a020'],
-  ['tube', '📺', 'Japan-Tube', '#d42424'], ['chat', '💬', 'Japan-Chat', '#25a85a'], ['gallery', '🖼', 'Galerie', '#7a5ac8'], ['sights', '📍', 'Sehens-würdig.', '#8a3aa8'], ['missions', '🎯', 'Neben-missionen', '#b8860b'], ['contacts', '📇', 'Kontakte', '#3a6ea5'], ['fleet', '🚘', 'Meine Fahr-zeuge', '#c2410c'], ['pets', '🐾', 'Haus-tiere', '#b8743a'], ['garage', '🚗', 'Garage', '#1f4e9c'], ['weather', '⛅', 'Wetter', '#2fa6b5'], ['profile', '📊', 'Profil', '#5a5a64'], ['online', '🌐', 'Online', '#2f8f5b'], ['rank', '🏆', 'Rangliste', '#d4a017'], ['house', '🏠', 'Mein Haus', '#8a5a2a'], ['yokai', '👻', 'Yōkai-Buch', '#4a1a5a'], ['ptime', '⏱', 'Spiel-zeit', '#3a6ad4'], ['admin', '🛡', 'Admin', '#111'], ['hreq', '📨', 'Haus-Anträge', '#3a2a5a']];
+  ['tube', '📺', 'Japan-Tube', '#d42424'], ['chat', '💬', 'Japan-Chat', '#25a85a'], ['gallery', '🖼', 'Galerie', '#7a5ac8'], ['sights', '📍', 'Sehens-würdig.', '#8a3aa8'], ['train', '💪', 'Training', '#c0392b'], ['aura', '✨', 'Auras', '#8a3ac8'], ['missions', '🎯', 'Neben-missionen', '#b8860b'], ['contacts', '📇', 'Kontakte', '#3a6ea5'], ['fleet', '🚘', 'Meine Fahr-zeuge', '#c2410c'], ['pets', '🐾', 'Haus-tiere', '#b8743a'], ['garage', '🚗', 'Garage', '#1f4e9c'], ['weather', '⛅', 'Wetter', '#2fa6b5'], ['profile', '📊', 'Profil', '#5a5a64'], ['online', '🌐', 'Online', '#2f8f5b'], ['rank', '🏆', 'Rangliste', '#d4a017'], ['house', '🏠', 'Mein Haus', '#8a5a2a'], ['yokai', '👻', 'Yōkai-Buch', '#4a1a5a'], ['ptime', '⏱', 'Spiel-zeit', '#3a6ad4'], ['admin', '🛡', 'Admin', '#111'], ['hreq', '📨', 'Haus-Anträge', '#3a2a5a']];
 function phoneHead(title) { return `<div class="phd"><button class="pback" data-app="home">‹</button><h3>${title}</h3></div>`; }
 function chips(list, cur, attr) { return `<div class="opts">${list.map(([v, l]) => `<button class="opt ${String(v) === String(cur) ? 'on' : ''}" ${attr}="${esc(v)}">${l}</button>`).join('')}</div>`; }
 function swatches(list, cur, attr) { return `<div class="opts">${list.map(c => `<button class="sw ${c === cur ? 'on' : ''}" ${attr}="${c}" style="background:${c}" aria-label="${c}"></button>`).join('')}</div>`; }
@@ -8300,6 +8457,8 @@ function renderPhone() {
   else if (phoneApp === 'hreq' && isAdmin()) h = renderHouseAdmin();
   else if (phoneApp === 'ptime' && isAdmin()) h = renderPlaytime();
   else if (phoneApp === 'missions') h = renderMissions();
+  else if (phoneApp === 'train') h = renderTrain();
+  else if (phoneApp === 'aura') h = renderAuras();
   else if (phoneApp === 'contacts') h = renderContacts();
   else if (phoneApp === 'contact') h = renderContact(phoneArg);
   else if (phoneApp === 'map') { closeUI(); openUI('map'); return; }
@@ -8307,7 +8466,7 @@ function renderPhone() {
   b.querySelectorAll('[data-app]').forEach(x => x.onclick = () => openPhone(x.dataset.app));
   b.querySelectorAll('[data-buy]').forEach(x => x.onclick = () => { buySkin(+x.dataset.buy); renderPhone(); });
   b.querySelectorAll('[data-play]').forEach(x => x.onclick = () => { S.look = null; closeUI(); switchChar(+x.dataset.play); });
-  wireMissions(b); wireWardrobe(b); wireStyles(b); wireGarage(b); if (phoneApp === 'fleet') wireFleet(b); if (phoneApp === 'tube') wireTube(b); if (phoneApp === 'chat') wireChat(b); if (phoneApp === 'gallery') wireGallery(b); if (phoneApp === 'pets') wirePets(b); wireAdmin(b); wireOnline(b); wireHouse(b); wireHouseAdmin(b); if (phoneApp === 'ptime' && $('ptre')) $('ptre').onclick = () => { PT.list = null; renderPhone(); }; if (phoneApp === 'yokai') wireYokaiBook(b);
+  wireMissions(b); wireTrain(b); wireWardrobe(b); wireStyles(b); wireGarage(b); if (phoneApp === 'fleet') wireFleet(b); if (phoneApp === 'tube') wireTube(b); if (phoneApp === 'chat') wireChat(b); if (phoneApp === 'gallery') wireGallery(b); if (phoneApp === 'pets') wirePets(b); wireAdmin(b); wireOnline(b); wireHouse(b); wireHouseAdmin(b); if (phoneApp === 'ptime' && $('ptre')) $('ptre').onclick = () => { PT.list = null; renderPhone(); }; if (phoneApp === 'yokai') wireYokaiBook(b);
 }
 function renderWardrobe() {
   const L = ensureLook(), owned = CHARS.map((c, i) => i).filter(ownsChar);
@@ -8437,7 +8596,7 @@ const styleXpFor = l => 120 * (l - 1) * (l - 1);
 const styleLvl = id => Math.min(20, Math.floor(Math.sqrt(((S.sxp && S.sxp[id]) || 0) / 120)) + 1);
 function addXp(n) {
   const before = charLevel(); S.xp = (S.xp || 0) + n; const now = charLevel();
-  P.maxHp = 100 + (now - 1) * 6;
+  P.maxHp = 100 + (now - 1) * 6 + trLvl('ausdauer') * 10;
   if (now > before) { NET.scoreT = Math.min(NET.scoreT, 2); P.hp = P.maxHp; msg(`⭐ Level ${now}! Mehr Leben. ${personaLine()}`, true); sfx('buy'); particles.emit(_v.copy(P.pos).setY(P.pos.y + 1), 60, '#ffd23f', { speed: 6, up: 4, size: 1.4, life: .9 }); }
 }
 function addStyleXp(n) {
@@ -8983,7 +9142,7 @@ function toMenu() {
 }
 function applySave(s) {
   Object.assign(S, { skins: (s.skins || []).concat(s.skins && s.skins.includes(s.char || 0) ? [] : [s.char || 0]), look: s.look || null, style: s.style || 'samurai', sxp: s.sxp || {}, xp: s.xp || 0, vehicles: s.vehicles || [], tune: s.tune || {}, katanas: s.katanas || [], katana: s.katana || null, equip: s.equip || (s.powers || []).slice(0, SLOTS), lvl: s.lvl || {}, yen: s.yen, powers: s.powers || [], planes: s.planes || [], owned: s.owned || [], destroyed: s.destroyed || [], char: s.char || 0, sel: s.sel || 0, kills: s.kills || 0 });
-  S.towers = s.towers || []; S.bossWon = !!s.bossWon; S.hotelWon = !!s.hotelWon; S.found = s.found || 0; S.twSetup = s.twSetup || {}; S.yokai = s.yokai || {}; S.yokaiPrize = !!s.yokaiPrize; S.islChest = s.islChest || {}; S.islFound = s.islFound || []; S.spyPics = s.spyPics || []; S.villas = s.villas || []; S.pets = s.pets || []; S.trip = s.trip || null; S.packs = s.packs || []; S.favs = s.favs || []; S.park = s.park || []; S.msDone = s.msDone || []; S.contacts = s.contacts || []; S.msCd = s.msCd || {}; S.doener = s.doener || null; S.msCount = s.msCount || 0; S.arcade = s.arcade || {}; S.brawl = s.brawl || null; S.sights = s.sights || []; S.sightPics = s.sightPics || []; S.okikuHair = s.okikuHair || null;
+  S.towers = s.towers || []; S.bossWon = !!s.bossWon; S.hotelWon = !!s.hotelWon; S.found = s.found || 0; S.twSetup = s.twSetup || {}; S.yokai = s.yokai || {}; S.yokaiPrize = !!s.yokaiPrize; S.islChest = s.islChest || {}; S.islFound = s.islFound || []; S.spyPics = s.spyPics || []; S.villas = s.villas || []; S.pets = s.pets || []; S.trip = s.trip || null; S.packs = s.packs || []; S.favs = s.favs || []; S.park = s.park || []; S.msDone = s.msDone || []; S.contacts = s.contacts || []; S.msCd = s.msCd || {}; S.train = s.train || {}; S.auras = s.auras || []; S.aura = s.aura || null; S.auraInt = s.auraInt == null ? 2 : s.auraInt; S.trailOff = !!s.trailOff; S.doener = s.doener || null; S.msCount = s.msCount || 0; S.arcade = s.arcade || {}; S.brawl = s.brawl || null; S.sights = s.sights || []; S.sightPics = s.sightPics || []; S.okikuHair = s.okikuHair || null;
   for (const id of S.towers) { const t = towersList.find(t => t.id === id); if (t && !t.owned) ownTower(t, false); }
   for (const id of S.villas) { const v = villas.find(v => v.id === id); if (v && !v.owned) ownVilla(v, false); }
   for (const id of S.owned) { const p = plots.find(p => p.id === id); if (p && !p.owned) ownPlot(p, false); }
@@ -9013,7 +9172,7 @@ function startGame(s) {
   if (s) applySave(s);
   else {
     let k = null; try { k = JSON.parse(sessionStorage.getItem('je.keep')); sessionStorage.removeItem('je.keep'); } catch (e) { }
-    k = k || {}; S.bossWon = !!k.bossWon; S.hotelWon = !!k.hotelWon; S.found = k.found || 0; S.twSetup = k.twSetup || {}; S.yokai = k.yokai || {}; S.yokaiPrize = !!k.yokaiPrize; S.islChest = k.islChest || {}; S.islFound = k.islFound || []; S.spyPics = k.spyPics || []; S.villas = []; S.pets = k.pets || []; S.packs = k.packs || []; S.favs = k.favs || []; S.park = k.park || []; S.msDone = k.msDone || []; S.contacts = k.contacts || []; S.msCd = k.msCd || {}; S.doener = null; S.msCount = 0; S.arcade = k.arcade || {}; S.brawl = k.brawl || null; S.sights = k.sights || []; S.sightPics = k.sightPics || []; S.okikuHair = k.okikuHair || null;
+    k = k || {}; S.bossWon = !!k.bossWon; S.hotelWon = !!k.hotelWon; S.found = k.found || 0; S.twSetup = k.twSetup || {}; S.yokai = k.yokai || {}; S.yokaiPrize = !!k.yokaiPrize; S.islChest = k.islChest || {}; S.islFound = k.islFound || []; S.spyPics = k.spyPics || []; S.villas = []; S.pets = k.pets || []; S.packs = k.packs || []; S.favs = k.favs || []; S.park = k.park || []; S.msDone = k.msDone || []; S.contacts = k.contacts || []; S.msCd = k.msCd || {}; S.train = {}; S.auras = []; S.aura = null; S.trailOff = false; S.doener = null; S.msCount = 0; S.arcade = k.arcade || {}; S.brawl = k.brawl || null; S.sights = k.sights || []; S.sightPics = k.sightPics || []; S.okikuHair = k.okikuHair || null;
     Object.assign(S, { skins: k.skins || (k.char != null ? [k.char] : []), look: k.look || null, style: k.style || 'samurai', sxp: k.sxp || {}, xp: k.xp || 0, vehicles: k.vehicles || [], tune: k.tune || {}, katanas: k.katanas || [], katana: k.katana || null,
       equip: k.equip || (k.powers || []).slice(0, SLOTS), lvl: k.lvl || {}, yen: selChar === 0 ? 800 : 300, powers: k.powers || [], planes: k.planes || [], towers: [], owned: [], destroyed: [], char: selChar, sel: 0, kills: k.kills || 0 });
   }
@@ -9023,7 +9182,7 @@ function startGame(s) {
   spawnParkedPlanes(); buildHarbors(); buildBadmintonHalls(); buildPortal(); buildBossArena(); if (!hotel) buildHotel(); if (!finds.length) buildFinds(); if (!YK.toilets.length) buildYokai(); ykPrize();
   if (!S.planes.includes('prop')) S.planes.unshift('prop');
   if (!S.skins.includes(S.char)) S.skins.push(S.char);
-  P.maxHp = 100 + (charLevel() - 1) * 6;
+  P.maxHp = 100 + (charLevel() - 1) * 6 + trLvl('ausdauer') * 10; P.maxMana = 100 + trLvl('konz') * 10;
   if (s && s.clock != null) G.clock = s.clock;
   $('menu').classList.add('hide'); $('hud').classList.remove('hide'); if (isTouch) $('touch').classList.remove('hide');
   G.state = 'play'; renderHotbar(); audio();
@@ -9067,5 +9226,5 @@ async function boot(data) {
 const hot = window.claude?.hot;
 if (hot && hot.ready) hot.ready(d => boot(d)); else boot(null);
 // Test-Hook
-window.__JE = { exitVehicle, KB: () => KB, openKebab, doenerCash, closeUI, roads, harbors, stealthInteract, MS, MISSIONS, msStart, msEnd, CONTACTS, usePerk, etemples, temples, reserved, colliders, onRoad, hitEnemy, WT, civList, civDamage, wantedTick, places, enemies, towersList, plots, parkSet, PK, parkTake, cockpitTick, get myRide() { return myRide; }, get mySky() { return mySky; }, brLobInfo, brLobView, findInteract, TERM, airports, openCheckin, terminalInteract, BR, BRAWLERS, brawlLobby, brStart, brS, brNet, brTryFire, AR, arcHalls, openArcade, arcStart, sellVehicle, renderFleet, PACKS, openAnime, buyPack, summonPack, animeShops, hasPack, pkItemImg, PH, photoOpen, photoClose, galAll, GAL, CH, sights, nearSight, renderChat, chatOpenConv, chatState, TB, tapi, renderTube, tubeUploadForm, REC, toggleRec, metroSt, openTravel, travelTo, buyPet, petsLive, homeSpot, PETS, petMesh, villas, islPorts, buyVilla, myProps, updatePlane, fleetList, spawnSky, get mySky() { return mySky; }, spyPhoto, CHARS, ownsChar, ISLANDS, islandAt, islChests, ykPrize, groundAt, heightAt2: (x, z) => heightAt(x, z), YK, ykStart, ykRemove, ykTick, kisLeave, redRoom, renderYokaiBook, buildOkiku, get renderer() { return renderer; }, towerLocal, applyTowerSetup, HELI_SKINS, myProps, sellProp, buyPlot, temples, plots, hForm, hAdm, hapi, applyTune, renderGarage, openPhone, boardPlane, get pboard() { return P.pboard; }, finds, startPick, FIND, enterHotel, leaveHotel, get HT() { return HT; }, hcabs, hChoose, hPanel, hCall, get hotel() { return hotel; }, get figMesh() { return figMesh; }, hInside, hCenter, hFront, get hMaze() { return hMaze; }, F666, snapshot, restoreVeh, planeMesh, get BM() { return BM; }, startBM, endBM, bmHalls, openBadminton, bmFinish, hitEnemy, startBoss, usePortal, get boss() { return boss; }, get portal() { return portal; }, ARENA, etemples, hitTemple, harbors, makeShip, summonVehicle, attachKatana, updatePlane, inp, planes, PLANE_INFO, KATA, buildKatana, KAT, towersList, rideLift, buyTower, openLift, placeBy, towerAt, surfaceBelow, GESTURES, buildHumanoid, animH, playerCfg, scene, camera, NET, others, sendEmote, openPhone, doSpecial: () => doSpecial(stats()), summonVehicle, setWeather, get myRide() { return myRide; }, VEH, STYLES, doLogin, buySkin, buyKatana, KATANAS, get vm() { return vmKatana; }, openShop, usePower, POWERS, selectPower, enemyTarget: () => enemies.find(e => !e.dead), arenas, openDuel, startDuel, DUELS, onRoad, get duel() { return duel; }, S, P, C, G, places, etemples, temples, plots, airports, cars, planes, enemies, startGame, spawnPlane, enterVehicle, heightAt };
+window.__JE = { trAdd, trLvl, GYM, AURAS, exitVehicle, KB: () => KB, openKebab, doenerCash, closeUI, roads, harbors, stealthInteract, MS, MISSIONS, msStart, msEnd, CONTACTS, usePerk, etemples, temples, reserved, colliders, onRoad, hitEnemy, WT, civList, civDamage, wantedTick, places, enemies, towersList, plots, parkSet, PK, parkTake, cockpitTick, get myRide() { return myRide; }, get mySky() { return mySky; }, brLobInfo, brLobView, findInteract, TERM, airports, openCheckin, terminalInteract, BR, BRAWLERS, brawlLobby, brStart, brS, brNet, brTryFire, AR, arcHalls, openArcade, arcStart, sellVehicle, renderFleet, PACKS, openAnime, buyPack, summonPack, animeShops, hasPack, pkItemImg, PH, photoOpen, photoClose, galAll, GAL, CH, sights, nearSight, renderChat, chatOpenConv, chatState, TB, tapi, renderTube, tubeUploadForm, REC, toggleRec, metroSt, openTravel, travelTo, buyPet, petsLive, homeSpot, PETS, petMesh, villas, islPorts, buyVilla, myProps, updatePlane, fleetList, spawnSky, get mySky() { return mySky; }, spyPhoto, CHARS, ownsChar, ISLANDS, islandAt, islChests, ykPrize, groundAt, heightAt2: (x, z) => heightAt(x, z), YK, ykStart, ykRemove, ykTick, kisLeave, redRoom, renderYokaiBook, buildOkiku, get renderer() { return renderer; }, towerLocal, applyTowerSetup, HELI_SKINS, myProps, sellProp, buyPlot, temples, plots, hForm, hAdm, hapi, applyTune, renderGarage, openPhone, boardPlane, get pboard() { return P.pboard; }, finds, startPick, FIND, enterHotel, leaveHotel, get HT() { return HT; }, hcabs, hChoose, hPanel, hCall, get hotel() { return hotel; }, get figMesh() { return figMesh; }, hInside, hCenter, hFront, get hMaze() { return hMaze; }, F666, snapshot, restoreVeh, planeMesh, get BM() { return BM; }, startBM, endBM, bmHalls, openBadminton, bmFinish, hitEnemy, startBoss, usePortal, get boss() { return boss; }, get portal() { return portal; }, ARENA, etemples, hitTemple, harbors, makeShip, summonVehicle, attachKatana, updatePlane, inp, planes, PLANE_INFO, KATA, buildKatana, KAT, towersList, rideLift, buyTower, openLift, placeBy, towerAt, surfaceBelow, GESTURES, buildHumanoid, animH, playerCfg, scene, camera, NET, others, sendEmote, openPhone, doSpecial: () => doSpecial(stats()), summonVehicle, setWeather, get myRide() { return myRide; }, VEH, STYLES, doLogin, buySkin, buyKatana, KATANAS, get vm() { return vmKatana; }, openShop, usePower, POWERS, selectPower, enemyTarget: () => enemies.find(e => !e.dead), arenas, openDuel, startDuel, DUELS, onRoad, get duel() { return duel; }, S, P, C, G, places, etemples, temples, plots, airports, cars, planes, enemies, startGame, spawnPlane, enterVehicle, heightAt };
 })();

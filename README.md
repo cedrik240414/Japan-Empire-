@@ -102,3 +102,5 @@ Three.js (MIT-Lizenz) liegt in `vendor/`.
 - Paketbotin Mika (📮, Lieferwagen mit Platten bei Osaka): 4 Pakete – reicher Typ mit Sicherheitsleuten, meditierender Meister, Gamer im Haus, Blaue Bande
 - YouTuber Luke (📹, Kyoto, Gruselvideos): Dreh im Spukhaus, Das entlaufene Monster, Das Prank-Video (Schleichen und erschrecken)
 - Ranglisten: Fortschritt, Geld, Abschüsse, Missionen (Server speichert pro Spieler die letzten Werte)
+- Training: 6 Fähigkeiten (Laufen, Kraft, Sprungkraft, Ausdauer, Schwimmen, Konzentration) mit je 10 Stufen – werden durch Benutzen besser, im Trainings-Dojo bei Tokio schneller (Handy → Training)
+- Auras (Handy → Auras): 10 Auras mit eigenen Effekten (Funken, Flammen, Blitze, Blüten, Schnee, Nebel, kreisende Lichter, Sterne, Regenbogen), Helligkeit einstellbar (Blass/Mittel/Hell/Richtig doll). Jede Aura hat einen Lauf-Streifen, der beim schnellen Rennen erscheint (ab Laufen Stufe 2)
