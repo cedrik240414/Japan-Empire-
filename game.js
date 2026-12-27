@@ -7974,7 +7974,7 @@ function msg(t, big) { const d = document.createElement('div'); d.className = 'p
 function openUI(name) {
   G.ui = name; $(name === 'map' ? 'mapm' : name).classList.remove('hide');
   if (locked && name !== 'pause') { try { document.exitPointerLock(); } catch (e) { } }
-  if (name === 'map') drawBigMap();
+  if (name === 'map') { mapOpenReset(); drawBigMap(); MZ.iv = MZ.iv || setInterval(() => { if (G.ui === 'map') drawBigMap(); }, 120); }
   if (name === 'map') $('mapm').onclick = e => { if (e.target.id === 'mapm' || e.target.closest('[data-close]')) closeUI(); };
 }
 function closeUI() {
@@ -8142,14 +8142,18 @@ function drawMarkers(x, s, ox, oz, scale, big) {
   for (const p of plots) if (!p.owned) dot(p.x, p.z, '#ffffff', big ? 4 : 3);
   for (const a of arenas) dot(a.x, a.z, '#ff8b5a', big ? 6 : 4);
   msMarkers(dot, big);
+  if (typeof GYM !== 'undefined' && GYM.pos) { dot(GYM.pos.x, GYM.pos.z, '#ff7a1a', big ? 7 : 4.5); if (big) { const [a, b] = pt(GYM.pos.x, GYM.pos.z); x.font = '800 14px "M PLUS Rounded 1c", sans-serif'; x.textAlign = 'center'; x.lineWidth = 3; x.strokeStyle = 'rgba(0,0,0,.8)'; x.strokeText('💪 Trainings-Dojo', a, b + 22); x.fillStyle = '#ffb066'; x.fillText('💪 Trainings-Dojo', a, b + 22); } }
+  if (typeof DN !== 'undefined' && DN.pos && big) dot(DN.pos.x + 6, DN.pos.z, '#2fbf6b', 5);
   for (const a of airports) { const [u, v] = pt(a.x, a.z); x.fillStyle = '#9fd4ff'; x.fillRect(u - (big ? 7 : 5), v - 2, big ? 14 : 10, 4); }
   if (big) {
     x.font = '800 13px "M PLUS Rounded 1c", sans-serif'; x.textAlign = 'center';
     for (const p of places) { if (p.type === 'airport') continue; const [u, v] = pt(p.x, p.z); x.lineWidth = 3; x.strokeStyle = 'rgba(0,0,0,.7)'; x.strokeText(p.name, u, v - 8); x.fillStyle = p.type === 'city' ? '#fff' : '#ffe9b0'; x.fillText(p.name, u, v - 8); }
   }
-  const [u, v] = pt(P.pos.x, P.pos.z);
-  x.save(); x.translate(u, v); x.rotate(-(P.veh ? P.veh.yaw : C.yaw) + Math.PI);
+  const [u, v] = pt(P.pos.x, P.pos.z), k = big ? 1.8 : 1;
+  if (big) { const r = 16 + Math.sin(performance.now() / 180) * 4; x.strokeStyle = 'rgba(230,59,46,.9)'; x.lineWidth = 3; x.beginPath(); x.arc(u, v, r, 0, TAU); x.stroke(); }
+  x.save(); x.translate(u, v); x.rotate(-(P.veh ? P.veh.yaw : C.yaw) + Math.PI); x.scale(k, k);
   x.fillStyle = '#fff'; x.strokeStyle = '#e63b2e'; x.lineWidth = 2; x.beginPath(); x.moveTo(0, -9); x.lineTo(6, 7); x.lineTo(0, 3); x.lineTo(-6, 7); x.closePath(); x.fill(); x.stroke(); x.restore();
+  if (big) { x.font = '900 15px "M PLUS Rounded 1c", sans-serif'; x.textAlign = 'center'; x.lineWidth = 4; x.strokeStyle = '#e63b2e'; x.strokeText('📍 Du bist hier', u, v - 26); x.fillStyle = '#fff'; x.fillText('📍 Du bist hier', u, v - 26); }
 }
 function drawMini() {
   const c = $('mini'), x = c.getContext('2d'), s = c.width;
@@ -8160,14 +8164,40 @@ function drawMini() {
   x.imageSmoothingEnabled = true; x.drawImage(mapCanvas, -ox, -oz, full, full);
   drawMarkers(x, full, ox, oz, 1, false);
 }
-function drawBigMap() {
-  const c = $('bigmapc'), x = c.getContext('2d'), s = c.width;
-  x.fillStyle = '#1b4f7a'; x.fillRect(0, 0, s, s); x.drawImage(mapCanvas, 0, 0, s, s);
-  drawMarkers(x, s, 0, 0, 1, true);
-  x.font = '800 15px "M PLUS Rounded 1c", sans-serif'; x.textAlign = 'left';
-  const leg = [['#ffd23f', 'Tempel-Shop'], ['#3d8bff', 'Dein Tempel'], ['#ffffff', 'Grundstück'], ['#ff2a3a', 'Dämonentempel'], ['#ff8b5a', 'Duell-Tempel'], ['#9fd4ff', 'Flughafen']];
-  leg.forEach(([col, t], i) => { x.fillStyle = 'rgba(23,18,28,.8)'; x.fillRect(14, 14 + i * 26, 170, 24); x.fillStyle = col; x.beginPath(); x.arc(28, 26 + i * 26, 6, 0, TAU); x.fill(); x.fillStyle = '#fff'; x.fillText(t, 42, 31 + i * 26); });
+const MZ = { z: 1, cx: 0, cz: 0, drag: null, pins: new Map() };
+function mapOpenReset() { MZ.z = 1; MZ.cx = 0; MZ.cz = 0; }
+function mapZoom(f, px, py) {
+  const c = $('bigmapc'), s = c.width, old = MZ.z; MZ.z = clamp(MZ.z * f, 1, 12); if (MZ.z === old) return;
+  if (px != null) { const wx = MZ.cx + (px / s - .5) * W / old, wz = MZ.cz + (py / s - .5) * W / old; MZ.cx = wx - (px / s - .5) * W / MZ.z; MZ.cz = wz - (py / s - .5) * W / MZ.z; }
+  drawBigMap();
 }
+function drawBigMap() {
+  const c = $('bigmapc'), x = c.getContext('2d'), s = c.width, full = s * MZ.z, lim = W / 2 - W / MZ.z / 2;
+  MZ.cx = clamp(MZ.cx, -lim, lim); MZ.cz = clamp(MZ.cz, -lim, lim);
+  const ox = toMap(MZ.cx, full) - s / 2, oz = toMap(MZ.cz, full) - s / 2;
+  x.fillStyle = '#1b4f7a'; x.fillRect(0, 0, s, s); x.imageSmoothingEnabled = true; x.drawImage(mapCanvas, -ox, -oz, full, full);
+  drawMarkers(x, full, ox, oz, 1, true);
+  x.font = '800 15px "M PLUS Rounded 1c", sans-serif'; x.textAlign = 'left';
+  const leg = [['#e63b2e', 'Du'], ['#ffd23f', 'Tempel-Shop'], ['#3d8bff', 'Dein Tempel'], ['#ffffff', 'Grundstück'], ['#ff2a3a', 'Dämonentempel'], ['#ff8b5a', 'Duell-Tempel'], ['#9fd4ff', 'Flughafen'], ['#ff7a1a', 'Trainings-Dojo'], ['#3dff6b', 'Missionsziel']];
+  leg.forEach(([col, t], i) => { x.fillStyle = 'rgba(23,18,28,.8)'; x.fillRect(14, 14 + i * 26, 170, 24); x.fillStyle = col; x.beginPath(); x.arc(28, 26 + i * 26, 6, 0, TAU); x.fill(); x.fillStyle = '#fff'; x.fillText(t, 42, 31 + i * 26); });
+  x.textAlign = 'right'; x.fillStyle = 'rgba(23,18,28,.8)'; x.fillRect(s - 120, 14, 106, 24); x.fillStyle = '#fff'; x.fillText('🔍 ' + (Math.round(MZ.z * 10) / 10) + '×', s - 22, 31);
+}
+(() => {
+  const c = $('bigmapc'); if (!c) return;
+  const loc = e => { const r = c.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * c.width, (e.clientY - r.top) / r.height * c.height]; };
+  c.addEventListener('wheel', e => { e.preventDefault(); const [px, py] = loc(e); mapZoom(e.deltaY < 0 ? 1.25 : 1 / 1.25, px, py); }, { passive: false });
+  c.addEventListener('pointerdown', e => { c.setPointerCapture(e.pointerId); MZ.pins.set(e.pointerId, loc(e)); MZ.moved = 0; if (MZ.pins.size === 2) { const [a, b] = [...MZ.pins.values()]; MZ.pd = Math.hypot(a[0] - b[0], a[1] - b[1]); } });
+  c.addEventListener('pointermove', e => { if (!MZ.pins.has(e.pointerId)) return; const pr = MZ.pins.get(e.pointerId), nw = loc(e); MZ.pins.set(e.pointerId, nw);
+    if (MZ.pins.size === 2) { const [a, b] = [...MZ.pins.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (MZ.pd) mapZoom(d / MZ.pd, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2); MZ.pd = d; MZ.moved = 99; return; }
+    const dx = nw[0] - pr[0], dy = nw[1] - pr[1]; MZ.moved += Math.abs(dx) + Math.abs(dy); MZ.cx -= dx / c.width * W / MZ.z; MZ.cz -= dy / c.height * W / MZ.z; drawBigMap(); });
+  const up = e => { MZ.pins.delete(e.pointerId); MZ.pd = 0; }; c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
+  c.addEventListener('click', e => e.stopPropagation());
+  c.style.touchAction = 'none'; c.style.cursor = 'grab';
+  const bt = (id, fn) => { const b = $(id); if (b) b.addEventListener('click', e => { e.stopPropagation(); fn(); }); };
+  bt('mapIn', () => mapZoom(1.5, c.width / 2, c.height / 2)); bt('mapOut', () => mapZoom(1 / 1.5, c.width / 2, c.height / 2));
+  bt('mapMe', () => { if (MZ.z < 3) MZ.z = 4; MZ.cx = P.pos.x; MZ.cz = P.pos.z; drawBigMap(); });
+  bt('mapAll', () => { mapOpenReset(); drawBigMap(); });
+})();
 
 /* ================= Kamera ================= */
 const camPos = new T.Vector3(), camLook = new T.Vector3();

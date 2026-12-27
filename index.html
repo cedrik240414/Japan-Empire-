@@ -107,6 +107,7 @@ h2{margin:0 0 8px;font-size:24px}
 .item .p{color:var(--gold);font-weight:800}
 .item button.own{background:#2f6d3a}
 .close{background:#33293b;min-width:44px;padding:0 14px}
+#mapm .mapbtns{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}#mapm .mapbtns .opt{padding:8px 12px;font-weight:800}
 #bigmapc{width:min(76vh,76dvh,92vw);height:min(76vh,76dvh,92vw);border-radius:14px;background:#1b4f7a}
 #mapX{position:fixed;top:max(12px,env(safe-area-inset-top));right:14px;width:54px;height:54px;border-radius:50%;font-size:26px;font-weight:900;background:#e63b2e;color:#fff;border:3px solid #fff;z-index:60;box-shadow:0 4px 14px #0008}
 #help ul{margin:0;padding-left:18px;columns:2 240px;font-size:14px}
@@ -374,7 +375,8 @@ body.brawling>*:not(#game):not(#brawl){display:none!important}
 <div id="lift" class="modal hide"><div class="panel liftp"><div class="mhead"><h2 id="liftT">Aufzug</h2><button class="close" data-close>Schließen</button></div><div id="liftB"></div></div></div>
 <div id="mapm" class="modal hide"><button id="mapX" data-close aria-label="Karte schließen">✕</button><div style="display:grid;gap:8px;justify-items:center">
   <canvas id="bigmapc" width="900" height="900"></canvas>
-  <button class="close" data-close>Karte schließen (M)</button><div style="color:#fff;font-size:13px;opacity:.8">Tippe neben die Karte zum Schließen</div>
+  <div class="mapbtns"><button class="opt" id="mapIn">＋ Zoom</button><button class="opt" id="mapOut">－ Zoom</button><button class="opt" id="mapMe">📍 Zu mir</button><button class="opt" id="mapAll">🗾 Ganze Karte</button></div>
+  <button class="close" data-close>Karte schließen (M)</button><div style="color:#fff;font-size:13px;opacity:.8">Mausrad / zwei Finger = zoomen · ziehen = verschieben · neben die Karte tippen = schließen</div>
 </div></div>
 
 <div id="help" class="modal hide"><div class="panel">
