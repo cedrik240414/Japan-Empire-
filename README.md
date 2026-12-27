@@ -115,3 +115,6 @@ Three.js (MIT-Lizenz) liegt in `vendor/`.
 - ⛽ 10 Tankstellen zum Ausrauben (★★), 🏠 16 Einbruch-Häuser (45 s bis zur Polizei, dann ★★★; Geld + Schmuck), 💍 Juweliere zum Schmuck-Verkaufen
 - 🏪 5 kaufbare Geschäfte (Ramen, Blumen, Café, Sushi, Werkstatt) mit Arbeits-Minispiel; nach jeder Schicht 3 h geöffnet mit Einnahmen, ausbaubar
 - 💼 Jobs-App mit 10 Jobs (Polizei inkl. Festnehmen von Online-Spielern mit Sternen, Taxi, Pizza, Feuerwehr, Sanitäter, Müllabfuhr, Bus, Pannenhilfe, Lager, Ernte)
+- 🤿 Unterwasserwelt: Tauchen (beim Schwimmen C / Runter), Luftanzeige, Korallenriffe um alle Inseln und Häfen, Fischschwärme, Schildkröten, Haie, Piratenwrack, Drachenpalast Ryūgū-jō
+- 🤿 Unterwasser-Missionsreihe mit Tauchlehrerin Nami (Palmeninsel): Tauchkurs, Riff aufräumen, Schildkröten befreien, Piratenwrack, Drachenpalast, Ring-Tauchen; Belohnungen Tauchflasche (3 Min. Luft) und Drachenperle (unbegrenzt Luft)
+- 🧑‍💼 Ando Personal in Tokio: Mitarbeiter (Aushilfe, Profi, Filialleiter) für eigene Geschäfte einstellen – halten den Laden immer offen, bekommen Lohn, stehen sichtbar hinter der Theke

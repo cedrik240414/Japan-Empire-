@@ -2457,7 +2457,7 @@ const enemies = [], projectiles = [], effects = [], clones = [];
 let selChar = 0;
 
 function loadSave() { try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); return s && s.v === 1 ? s : null; } catch (e) { return null; } }
-function snapshot() { return { v: 1, brawl: S.brawl || null, arcade: S.arcade || {}, favs: S.favs || [], park: S.park || [], msDone: S.msDone || [], contacts: S.contacts || [], msCd: S.msCd || {}, train: S.train || {}, auras: S.auras || [], aura: S.aura || null, auraInt: S.auraInt == null ? 2 : S.auraInt, trailOff: !!S.trailOff, doener: S.doener || null, race: S.race || null, raceWins: S.raceWins || 0, biz: S.biz || {}, jewel: S.jewel || null, jobs: S.jobs || {}, crCd: S.crCd || {}, msCount: S.msCount || 0, packs: S.packs || [], sights: S.sights || [], sightPics: S.sightPics || [], trip: S.trip || null, villas: S.villas || [], pets: S.pets || [], spyPics: S.spyPics || [], islChest: S.islChest || {}, islFound: S.islFound || [], yokaiPrize: !!S.yokaiPrize, yokai: S.yokai, okikuHair: S.okikuHair, twSetup: S.twSetup, towers: S.towers, skins: S.skins, look: S.look, style: S.style, sxp: S.sxp, xp: S.xp, vehicles: S.vehicles, tune: S.tune, clock: G.clock, katanas: S.katanas, katana: S.katana, yen: S.yen, powers: S.powers, equip: S.equip, lvl: S.lvl, planes: S.planes, owned: S.owned, destroyed: S.destroyed, char: S.char, sel: S.sel, kills: S.kills, pos: HT && hotel ? [hotel.out.x, hotel.out.y, hotel.out.z] : YK.kis ? [YK.kis.back.x, YK.kis.back.y, YK.kis.back.z] : [P.pos.x, P.pos.y, P.pos.z], hp: P.hp, bossWon: !!S.bossWon, hotelWon: !!S.hotelWon, found: S.found || 0, veh: vehSnap(), saved: Date.now() }; }
+function snapshot() { return { v: 1, brawl: S.brawl || null, arcade: S.arcade || {}, favs: S.favs || [], park: S.park || [], msDone: S.msDone || [], contacts: S.contacts || [], msCd: S.msCd || {}, train: S.train || {}, auras: S.auras || [], aura: S.aura || null, auraInt: S.auraInt == null ? 2 : S.auraInt, trailOff: !!S.trailOff, doener: S.doener || null, race: S.race || null, raceWins: S.raceWins || 0, dive: S.dive || 0, uwHint: S.uwHint || 0, biz: S.biz || {}, jewel: S.jewel || null, jobs: S.jobs || {}, crCd: S.crCd || {}, msCount: S.msCount || 0, packs: S.packs || [], sights: S.sights || [], sightPics: S.sightPics || [], trip: S.trip || null, villas: S.villas || [], pets: S.pets || [], spyPics: S.spyPics || [], islChest: S.islChest || {}, islFound: S.islFound || [], yokaiPrize: !!S.yokaiPrize, yokai: S.yokai, okikuHair: S.okikuHair, twSetup: S.twSetup, towers: S.towers, skins: S.skins, look: S.look, style: S.style, sxp: S.sxp, xp: S.xp, vehicles: S.vehicles, tune: S.tune, clock: G.clock, katanas: S.katanas, katana: S.katana, yen: S.yen, powers: S.powers, equip: S.equip, lvl: S.lvl, planes: S.planes, owned: S.owned, destroyed: S.destroyed, char: S.char, sel: S.sel, kills: S.kills, pos: HT && hotel ? [hotel.out.x, hotel.out.y, hotel.out.z] : YK.kis ? [YK.kis.back.x, YK.kis.back.y, YK.kis.back.z] : [P.pos.x, P.pos.y, P.pos.z], hp: P.hp, bossWon: !!S.bossWon, hotelWon: !!S.hotelWon, found: S.found || 0, veh: vehSnap(), saved: Date.now() }; }
 // Fahrzeug, in dem man sitzt, mitspeichern (damit es nach einem Update / Weiterspielen noch da ist)
 function vehSnap() {
   const v = P.veh; if (!v || BM) return null;
@@ -2684,7 +2684,8 @@ function updatePlayer(dt) {
   const tx = dir.x * speed, tz = dir.z * speed;
   const acc = P.onGround || P.fly ? 12 : 3.5;
   P.vel.x += (tx - P.vel.x) * Math.min(1, acc * dt); P.vel.z += (tz - P.vel.z) * Math.min(1, acc * dt);
-  if (P.fly) {
+  if (P.uw) { const vy = (inp.jump ? 1 : 0) - (inp.down ? 1 : 0); P.vel.y += (vy * 5.5 + .35 - P.vel.y) * Math.min(1, 4 * dt); }
+  else if (P.fly) {
     const vy = (inp.jump ? 1 : 0) - (inp.down ? 1 : 0);
     P.vel.y += (vy * 14 * (P.dash > 0 ? 2 : 1) - P.vel.y) * Math.min(1, 6 * dt);
   } else {
@@ -2703,7 +2704,11 @@ function updatePlayer(dt) {
   let ground = groundAt(P.pos.x, P.pos.z);
   ground = collide(P.pos, .42, ground);
   P.swim = false;
-  if (ground < -0.9 && P.pos.y < -0.9 && !P.fly) { P.swim = true; P.pos.y = -0.9; P.vel.y = Math.max(P.vel.y, 0); }
+  if (P.uw && (ground > -1.4 || P.fly || P.veh || P.dead > 0)) P.uw = false;
+  if (ground < -0.9 && (P.pos.y < -0.9 || P.uw) && !P.fly) { P.swim = true;
+    if (P.uw) { if (P.pos.y > -.92 && P.vel.y > 0) { P.uw = false; P.pos.y = -0.9; P.vel.y = 0; sfx('door'); particles.emit(_v.copy(P.pos).setY(-.8), 20, '#e8f6ff', { speed: 4, size: .9, life: .5 }); } else P.pos.y = Math.min(P.pos.y, -0.9); }
+    else { P.pos.y = -0.9; P.vel.y = Math.max(P.vel.y, 0); if (inp.down && !P._dn && ground < -2.4) { P.uw = true; P.pos.y = -1.5; P.vel.y = -3; sfx('door'); particles.emit(_v.copy(P.pos).setY(-.8), 25, '#e8f6ff', { speed: 4, size: .9, life: .5 }); if (!S.uwHint) { S.uwHint = 1; msg('🤿 Abgetaucht! Leertaste = hoch, C = runter. Achte auf die Luft!', true); } } } }
+  P._dn = inp.down;
   if (P.pos.y <= ground) { if (P.vel.y < -40 && !P.fly) { /* harte Landung */ particles.emit(P.pos, 20, '#d8c9a8', { speed: 8, size: 1.2, life: .6 }); C.shake = .4; } P.pos.y = ground; if (P.vel.y < 0) P.vel.y = 0; P.onGround = true; }
   else P.onGround = P.pos.y - ground < .05;
   if (P.dive && (P.swim || (P.onGround && P.dive.t > .25) || P.dive.t > 4)) { if (P.swim) { particles.emit(_v.copy(P.pos).setY(-.8), 40, '#e8f6ff', { speed: 7, size: 1.1, life: .7 }); sfx('door'); C.shake = .15; P.vel.x *= .4; P.vel.z *= .4; } P.dive = null; }
@@ -6430,7 +6435,7 @@ function msSpotAt(spec, need) {
   return new T.Vector3(s.x, groundAt(s.x, s.z), s.z);
 }
 function msInit() {
-  MS.init = true; crBuild();
+  MS.init = true; crBuild(); uwBuild();
   for (const k in SITES) MS.sites[k] = msSpotAt(SITES[k], SITES[k][3]);
   for (const id in CONTACTS) {
     const c = CONTACTS[id], pos = (c.pos && c.pos()) || msSpotAt(c.at, c.garage || c.shop ? 8 : 3), h = buildHumanoid(c.cfg());
@@ -7763,7 +7768,12 @@ function crBuild() {
     const s = crShell(sp.x, sp.z, 12, 9, 4, d.wall, d.roof, { flat: true }), y = s.y, b = s.b2;
     b.box(d.roof, sp.x, y + 3.3, sp.z + 5.4, 10, .15, 1.8, 0, -.25).box('#8a6a3a', sp.x, y + .55, sp.z - 1, 7, 1.1, .9).box('#f2f2f2', sp.x, y + 1.15, sp.z - 1, 7.2, .1, 1.1); addCollider({ x: sp.x, z: sp.z - 1, hw: 3.5, hd: .45, top: y + 1.2 });
     crFin(s); const lb = makeLabel(d.ic + ' ' + d.name, 1.1, { color: '#fff', bg: 'rgba(20,16,28,.88)', stroke: null }); lb.position.set(sp.x, y + 5.4, sp.z + 4.6); scene.add(lb);
-    CR.biz.push({ id, d, desk: new T.Vector3(sp.x, y, sp.z + .2), lab: lb }); }
+    CR.biz.push({ id, d, desk: new T.Vector3(sp.x, y, sp.z + .2), lab: lb }); bizStaffVis(CR.biz[CR.biz.length - 1]); }
+  { const pl = city('Tokio'), sp = pl && crSpot(pl, 40, 200, 7); if (sp) { const s = crShell(sp.x, sp.z, 12, 9, 4.5, '#e8e2d4', '#1f6fd0', { flat: true }), y = s.y, b = s.b2;
+    b.box('#5a3d33', sp.x, y + .55, sp.z - 1, 5, 1.1, .9).box('#f2f2f2', sp.x - 4, y + 1.2, sp.z - 3.8, 2.6, 2.4, .1).box('#3d8bff', sp.x + 4, y + .5, sp.z - 3, 1.6, 1, 1.6); addCollider({ x: sp.x, z: sp.z - 1, hw: 2.5, hd: .45, top: y + 1.2 });
+    crFin(s); const lb = makeLabel('🧑‍💼 ANDO Personal', 1.1, { color: '#fff', bg: 'rgba(31,111,208,.92)', stroke: null }); lb.position.set(sp.x, y + 5.9, sp.z + 4.6); scene.add(lb);
+    crNpc(hum({ outfit: 'suit', top: '#2a2a34', bottom: '#2a2a34', shirt: '#fff', acc1: '#1f6fd0', hair: 'swept', hairC: '#888' }), sp.x, y, sp.z - 2.2, 0);
+    CR.ando = { desk: new T.Vector3(sp.x, y, sp.z + .2) }; } }
 }
 function crFoot(x, z, m) { for (const r of CR.roofs) if (Math.abs(x - r.x) < r.w / 2 + m && Math.abs(z - r.z) < r.d / 2 + m) return true; return false; }
 function crClearScatter() {
@@ -7813,6 +7823,7 @@ function crInteract(consider) {
   for (const k of CR.banks) if (near(k.desk, 6)) { const cd = crCd(k.id); consider(k.desk, 2.6, cd ? `🏦 Der Tresor ist leer – wieder voll in ${cd} min` : '😠 Angestellten bedrohen (Bank ausrauben · ★★★★)', () => { if (cd) return msg('Der Tresor wird gerade neu befüllt.'); CR.sel = k; msStart('bankraub'); }); }
   for (const k of CR.gas) if (near(k.desk, 5)) { const cd = crCd(k.id); consider(k.desk, 2.2, cd ? `⛽ Die Kasse ist leer – in ${cd} min wieder` : '😠 Tankstelle ausrauben (★★)', () => { if (cd) return; CR.sel = k; msStart('tankraub'); }); }
   for (const k of CR.houses) if (near(k.door, 4) && !MS.cur) { const cd = crCd(k.id); consider(k.door, 1.8, cd ? `🏠 Hier warst du schon – in ${cd} min wieder` : '🔓 Einbrechen (★★★ nach 45 s)', () => { if (cd) return; CR.sel = k; msStart('einbruch'); }); }
+  if (CR.ando && near(CR.ando.desk, 5)) consider(CR.ando.desk, 2.4, '🧑‍💼 Mitarbeiter einstellen (Ando Personal)', openAndo);
   for (const k of CR.jewel) if (near(k.desk, 5)) { const j = S.jewel || { n: 0, v: 0 }; consider(k.desk, 2.4, j.n ? `💍 Schmuck verkaufen (${j.n} Stück · ¥${j.v.toLocaleString('de-DE')})` : '💍 Juwelier: „Haben Sie Schmuck zu verkaufen?“', () => { if (!j.n) return msg('💍 Du hast keinen Schmuck. Den findest du z. B. bei Einbrüchen.'); S.yen += j.v; sfx('coin'); msg('💍 Schmuck verkauft: +¥' + j.v.toLocaleString('de-DE'), true); S.jewel = { n: 0, v: 0 }; save(); }); }
   for (const k of CR.biz) if (near(k.desk, 5)) { const o = (S.biz || {})[k.id]; consider(k.desk, 2.6, o ? `${k.d.ic} Dein ${k.d.name} · Kasse ¥${bizCash(k.id)}` : `${k.d.ic} ${k.d.name} kaufen (¥${k.d.price.toLocaleString('de-DE')})`, () => openBiz(k)); }
 }
@@ -7825,14 +7836,37 @@ const BIZ = {
   werkstatt: { name: 'Autowerkstatt', ic: '🔧', city: 'Nagoya', price: 40000, wall: '#c9ccd1', roof: '#ff7a1a', items: [['🛞', 'Reifen'], ['🔋', 'Batterie'], ['🛢', 'Öl'], ['💡', 'Licht'], ['🔩', 'Schrauben'], ['🧽', 'Waschen']], who: ['Taxifahrer', 'Rennfahrerin', 'Bauer', 'Pizzabote', 'Yakuza-Opa'] },
 };
 const BIZ_RATE = [0, 30, 60, 110], BIZ_UP = [0, 0, 20000, 50000];
-function bizCash(id) { const o = (S.biz || {})[id]; if (!o) return 0; const now = Date.now(), until = Math.min(now, o.open || 0), mins = Math.max(0, (until - (o.t || now)) / 60000); return Math.floor(Math.min(mins, 180) * BIZ_RATE[o.lvl || 1]); }
+const STAFF = { aus: { n: 'Aushilfe', ic: '🧑‍🍳', cost: 6000, eff: .7, wage: 4, txt: 'hält den Laden offen, arbeitet langsam' }, pro: { n: 'Profi', ic: '👩‍💼', cost: 18000, eff: 1.1, wage: 9, txt: 'schnell und freundlich, mehr Kunden' }, chef: { n: 'Filialleiter/in', ic: '🕴', cost: 45000, eff: 1.6, wage: 16, txt: 'der Beste! Kasse fasst 5 statt 3 Stunden' } };
+const staffOf = o => (o && o.staff) || [];
+function staffRate(o) { const st = staffOf(o); if (!st.length) return 0; return Math.max(0, Math.round(BIZ_RATE[o.lvl || 1] * st.reduce((a, k) => a + STAFF[k].eff, 0) - st.reduce((a, k) => a + STAFF[k].wage, 0))); }
+function bizCash(id) { const o = (S.biz || {})[id]; if (!o) return 0; const now = Date.now(), until = Math.min(now, o.open || 0), mins = Math.max(0, (until - (o.t || now)) / 60000);
+  const cap = staffOf(o).includes('chef') ? 300 : 180, sm = Math.min(cap, Math.max(0, (now - (o.t || now)) / 60000));
+  return Math.floor(Math.min(mins, 180) * BIZ_RATE[o.lvl || 1] + sm * staffRate(o)); }
+function bizStaffVis(k) { const o = (S.biz || {})[k.id]; k.sm = k.sm || []; for (const h of k.sm) scene.remove(h.root); k.sm = [];
+  staffOf(o).forEach((t, i) => { const h = buildHumanoid(hum({ f: i % 2, outfit: 'uniform', top: t === 'chef' ? '#111' : k.d.roof, bottom: '#2a2a30', shirt: '#fff', acc1: '#ffd23f' })); h.root.position.set(k.desk.x + (i - 1) * 2.4, k.desk.y, k.desk.z - 2.4); scene.add(h.root); k.sm.push(h); }); }
+function openAndo() {
+  $('liftT').textContent = '🧑‍💼 Ando Personal · Mitarbeiter für deine Läden';
+  const mine = CR.biz.filter(k => (S.biz || {})[k.id]);
+  if (!mine.length) { $('liftB').innerHTML = '<p class="pnote">Herr Ando: „Willkommen! Bei uns findest du die besten Mitarbeiter in ganz Japan. Aber zuerst brauchst du einen eigenen Laden (🏪 auf der Karte).“</p>'; if (G.ui !== 'lift') openUI('lift'); return; }
+  let h = '<p class="pnote">Herr Ando: „Mitarbeiter halten deinen Laden <b>immer offen</b> – auch wenn du nicht arbeitest. Sie bekommen Lohn, der automatisch von den Einnahmen abgezogen wird. Max. 3 pro Laden.“</p>';
+  for (const k of mine) { const o = S.biz[k.id], st = staffOf(o);
+    h += `<div class="pnote" style="border:1px solid #3a3446;border-radius:10px;padding:8px;margin:8px 0"><b>${k.d.ic} ${k.d.name}</b> (${k.d.city}, Stufe ${o.lvl || 1}) · ${st.length ? 'Mitarbeiter verdienen <b>¥' + staffRate(o) + '/Min.</b> (nach Lohn)' : 'noch keine Mitarbeiter'}<br>`
+      + st.map((t, i) => `${STAFF[t].ic} ${STAFF[t].n} <button class="opt" data-fire="${k.id}:${i}" style="padding:2px 8px">Entlassen</button>`).join(' ')
+      + (st.length < 3 ? '<div class="opts">' + Object.entries(STAFF).map(([t, d]) => `<button class="buy" data-hire="${k.id}:${t}" ${S.yen < d.cost ? 'disabled' : ''} title="${d.txt}">${d.ic} ${d.n} ¥${d.cost.toLocaleString('de-DE')}<br><small>${d.txt} · Lohn ¥${d.wage}/Min.</small></button>`).join('') + '</div>' : '<br>✅ Team ist voll!') + '</div>'; }
+  $('liftB').innerHTML = h;
+  const bank = (k, o) => { const c = bizCash(k.id); if (c) { S.yen += c; msg('💰 Kasse von ' + k.d.name + ' geleert: +¥' + c.toLocaleString('de-DE')); } o.t = Date.now(); };
+  $('liftB').querySelectorAll('[data-hire]').forEach(b => b.onclick = () => { const [id, t] = b.dataset.hire.split(':'), k = CR.biz.find(q => q.id === id), o = S.biz[id], d = STAFF[t]; if (!o || S.yen < d.cost || staffOf(o).length >= 3) return;
+    bank(k, o); S.yen -= d.cost; (o.staff || (o.staff = [])).push(t); sfx('buy'); msg(d.ic + ' Neue/r ' + d.n + ' im ' + k.d.name + ' eingestellt!', true); bizStaffVis(k); save(); openAndo(); });
+  $('liftB').querySelectorAll('[data-fire]').forEach(b => b.onclick = () => { const [id, i] = b.dataset.fire.split(':'), k = CR.biz.find(q => q.id === id), o = S.biz[id]; bank(k, o); o.staff.splice(+i, 1); sfx('door'); bizStaffVis(k); save(); openAndo(); });
+  if (G.ui !== 'lift') openUI('lift');
+}
 function openBiz(k) {
   const d = k.d, o = (S.biz || {})[k.id];
   $('liftT').textContent = d.ic + ' ' + d.name + ' · ' + d.city;
   if (!o) { $('liftB').innerHTML = `<p class="pnote">Kauf den Laden für <b>¥${d.price.toLocaleString('de-DE')}</b>. Du musst selbst arbeiten: Bediene die Kunden in einer Schicht (Minispiel). Nach jeder Schicht ist der Laden <b>3 Stunden</b> geöffnet und verdient von allein Geld.</p><button class="buy" id="bzBuy" ${S.yen < d.price ? 'disabled' : ''}>Kaufen</button>`;
     $('bzBuy').onclick = () => { if (S.yen < d.price) return; S.yen -= d.price; (S.biz || (S.biz = {}))[k.id] = { lvl: 1, t: Date.now(), open: 0 }; sfx('buy'); save(); msg('🎉 Der ' + d.name + ' gehört jetzt dir!', true); openBiz(k); }; }
   else { const open = Math.max(0, Math.ceil(((o.open || 0) - Date.now()) / 60000)), lv = o.lvl || 1, up = BIZ_UP[lv + 1];
-    $('liftB').innerHTML = `<p class="pnote">Stufe <b>${lv}</b> · ${open ? '🟢 Geöffnet noch ' + Math.floor(open / 60) + ' h ' + (open % 60) + ' min' : '🔴 Geschlossen – arbeite eine Schicht, dann öffnet der Laden!'} · verdient ¥${BIZ_RATE[lv]}/Min. wenn geöffnet</p>
+    $('liftB').innerHTML = `<p class="pnote">Stufe <b>${lv}</b> · ${open ? '🟢 Geöffnet noch ' + Math.floor(open / 60) + ' h ' + (open % 60) + ' min' : (staffOf(o).length ? '🟢 Deine Mitarbeiter halten den Laden offen' : '🔴 Geschlossen – arbeite eine Schicht, dann öffnet der Laden!')} · verdient ¥${BIZ_RATE[lv]}/Min. wenn geöffnet</p>${staffOf(o).length ? `<p class="pnote">👥 Team: ${staffOf(o).map(t => STAFF[t].ic).join(' ')} · +¥${staffRate(o)}/Min. rund um die Uhr</p>` : '<p class="pnote">👥 Tipp: Bei <b>Ando Personal</b> in Tokio kannst du Mitarbeiter einstellen, die für dich arbeiten!</p>'}
       <p class="pnote">💰 In der Kasse: <b>¥${bizCash(k.id).toLocaleString('de-DE')}</b></p>
       <div class="opts"><button class="buy" id="bzWork">👷 Schicht arbeiten</button><button class="opt" id="bzCash" ${bizCash(k.id) ? '' : 'disabled'}>💰 Kasse leeren</button>${up ? `<button class="opt" id="bzUp" ${S.yen < up ? 'disabled' : ''}>⬆️ Ausbauen (¥${up.toLocaleString('de-DE')})</button>` : ''}</div>`;
     $('bzWork').onclick = () => bizShift(k);
@@ -7944,11 +7978,135 @@ function crMarkers(dot, txt, big) {
   if (!CR.built) return;
   for (const k of CR.banks) txt(k.desk.x, k.desk.z, '🏦', big ? 18 : 11);
   for (const k of CR.gas) txt(k.pos.x, k.pos.z, '⛽', big ? 15 : 9);
-  for (const k of CR.jewel) txt(k.desk.x, k.desk.z, '💍', big ? 15 : 9);
+  for (const k of CR.jewel) txt(k.desk.x, k.desk.z, '💍', big ? 15 : 9); if (CR.ando) txt(CR.ando.desk.x, CR.ando.desk.z, '🧑‍💼', big ? 15 : 9);
   for (const k of CR.biz) txt(k.desk.x, k.desk.z, (S.biz || {})[k.id] ? '⭐' : '🏪', big ? 15 : 9);
   if (big) for (const k of CR.houses) txt(k.door.x, k.door.z, '🏠', 11);
   if (S.cop && big) for (const o of others.values()) if (o.wl) dot(o.pos.x, o.pos.z, '#ff2a3a', 7);
 }
+/* ================= Unterwasser-Welt: Tauchen, Riffe, Fische, Wrack, Drachenpalast + Missionsreihe mit Tauchlehrerin Nami ================= */
+const UW = { built: false, schools: [], sharks: [], turtles: [], o2: 45, bubT: 0, hurtT: 0, el: null, wreck: null, palace: null, reefs: [] };
+const UWC = new T.Color('#1d6a86');
+const o2Max = () => S.dive >= 2 ? Infinity : S.dive >= 1 ? 180 : 45 + trLvl('schwimm') * 6;
+function uwDeep(cx, cz, r0, r1, minD) { let best = null; for (let k = 0; k < 400; k++) { const a = rand() * TAU, r = r0 + rand() * (r1 - r0), x = cx + Math.sin(a) * r, z = cz + Math.cos(a) * r, h = heightAt(x, z); if (h < -minD && Math.abs(x) < HALF - 60 && Math.abs(z) < HALF - 60 && (!best || h < best.y)) best = { x, y: h, z }; } return best; }
+function uwFloor(cx, cz, r0, r1, dmin, dmax) { for (let k = 0; k < 60; k++) { const a = rand() * TAU, r = r0 + rand() * (r1 - r0), x = cx + Math.sin(a) * r, z = cz + Math.cos(a) * r, h = heightAt(x, z); if (h < -dmin && h > -dmax) return new T.Vector3(x, h, z); } return null; }
+function fishGeo(col) { return new PB().sph(col, 0, 0, 0, .18, .14, .34).box(col, 0, 0, -.38, .03, .22, .16).sph('#111', .1, .04, .2, .03).sph('#111', -.1, .04, .2, .03).geo(); }
+function makeShark() { const b = new PB(); b.sph('#46525e', 0, 0, 0, .7, .6, 2.2).sph('#e8eef2', 0, -.25, .3, .55, .35, 1.6).box('#46525e', 0, .75, -.1, .08, .9, .7, 0, -.4).box('#46525e', 0, .1, -2.3, .08, 1.2, .5, 0, .3).box('#46525e', .7, -.2, .3, .9, .06, .4, 0, 0, -.3).box('#46525e', -.7, -.2, .3, .9, .06, .4, 0, 0, .3).sph('#111', .35, .15, 1.5, .07).sph('#111', -.35, .15, 1.5, .07); const m = b.mesh(); scene.add(m); return m; }
+function makeTurtle() { const b = new PB(); b.sph('#5a7a3a', 0, 0, 0, .8, .35, .95).sph('#8aa05a', 0, .12, 0, .7, .3, .85).sph('#9ab070', 0, 0, 1.0, .25, .22, .3).box('#9ab070', .75, -.1, .45, .7, .06, .3, .3).box('#9ab070', -.75, -.1, .45, .7, .06, .3, -.3).box('#9ab070', .5, -.1, -.6, .4, .06, .25).box('#9ab070', -.5, -.1, -.6, .4, .06, .25).sph('#111', .12, .08, 1.22, .04).sph('#111', -.12, .08, 1.22, .04); const m = b.mesh(); scene.add(m); return m; }
+function uwBuild() {
+  if (UW.built) return; UW.built = true; const b = new PB(), R2 = mulberry(9090);
+  const coral = ['#ff6a8a', '#ff9a3a', '#ffd23f', '#b07cff', '#3dd6c8', '#ff4fd8', '#f2f2f2'];
+  const reef = (cx, cz, r0, r1, n) => { const c0 = { x: cx, z: cz, pts: [] }; for (let i = 0; i < n; i++) { const p = uwFloor(cx, cz, r0, r1, 2.6, 22); if (!p) continue; c0.pts.push(p); const c = coral[(R2() * coral.length) | 0], s = .6 + R2() * 1.2, t = R2();
+      if (t < .25) { for (let k = 0; k < 4; k++) b.cyl(c, p.x + (R2() - .5) * s, p.y + s * .6, p.z + (R2() - .5) * s, .12 * s, 1.2 * s, (R2() - .5) * .6, 0, (R2() - .5) * .6); }
+      else if (t < .45) b.sph(c, p.x, p.y + .3 * s, p.z, .7 * s, .5 * s, .7 * s, GEO.ico);
+      else if (t < .6) b.box(c, p.x, p.y + s, p.z, 1.6 * s, 1.6 * s, .08, R2() * 3);
+      else if (t < .85) { for (let k = 0; k < 3; k++) b.box('#2f8a4a', p.x + (R2() - .5), p.y + 1.6 * s, p.z + (R2() - .5), .25, 3.2 * s, .06, R2() * 3, (R2() - .5) * .2); }
+      else b.sph('#8a8378', p.x, p.y + .3, p.z, s, .6 * s, s, GEO.ico).box('#ff9a3a', p.x + .5, p.y + .62 * s, p.z, .4, .05, .4, R2());
+      if (R2() < .15) b.box('#ff7a1a', p.x + 1, p.y + .05, p.z + .5, .5, .05, .12, R2() * 3).box('#ff7a1a', p.x + 1, p.y + .05, p.z + .5, .12, .05, .5, R2() * 3); }
+    UW.reefs.push(c0); return c0; };
+  for (const is of ISLANDS) if (is.type !== 'race') reef(is.x, is.z, is.r * .85, is.r + 140, 260);
+  for (const h of harbors.slice(0, 6)) reef(h.x, h.z, 20, 160, 90);
+  // Fischschwärme
+  const fcols = ['#ffd23f', '#3d8bff', '#ff7a1a', '#3dd6c8', '#ff4fd8', '#f2f2f2'];
+  for (const rf of UW.reefs) for (let s = 0; s < 2; s++) { const p = rf.pts[(R2() * rf.pts.length) | 0]; if (!p) continue; const g = fishGeo(fcols[(R2() * fcols.length) | 0]), mat = VCOL, fish = [];
+    for (let i = 0; i < 14; i++) { const m = new T.Mesh(g, mat); scene.add(m); fish.push({ m, a: R2() * TAU, rr: 3 + R2() * 4, dy: (R2() - .5) * 2, sp: .5 + R2() * .4 }); }
+    UW.schools.push({ c: new T.Vector3(p.x, Math.min(-2, p.y + 2.5 + R2() * 2), p.z), fish, dir: R2() < .5 ? 1 : -1 }); }
+  // Schildkröten in den Riffen
+  for (const rf of UW.reefs.slice(0, 6)) { const p = rf.pts[3]; if (!p) continue; const m = makeTurtle(); UW.turtles.push({ m, c: new T.Vector3(p.x, Math.min(-1.8, p.y + 3), p.z), a: R2() * TAU }); }
+  // Piratenwrack bei der Pirateninsel
+  const pi = ISLANDS.find(i => i.id === 'pirat'); const wp = pi && uwDeep(pi.x, pi.z, pi.r + 30, pi.r + 160, 8);
+  if (wp) { const x = wp.x, y = wp.y, z = wp.z; b.box('#4a2e18', x, y + 1.4, z, 4, 2.8, 14, .5, 0, .25).box('#3a2410', x, y + 2.9, z, 3.6, .2, 12, .5, 0, .25).cyl('#4a2e18', x + .3, y + 6, z + 1, .25, 8, .3, 0, .6).box('#c8bfa8', x + 1.2, y + 7, z + 1.3, .08, 3, 3.5, .5, .2, .6).box('#4a2e18', x - 1.5, y + .5, z - 5, 1.5, 1, 2, 1.2);
+    for (let k = 0; k < 6; k++) b.box('#5a3a20', x + (R2() - .5) * 12, y + .2, z + (R2() - .5) * 12, .3, .2, 2, R2() * 3);
+    UW.wreck = { pos: new T.Vector3(x, y, z), chest: new T.Vector3(x - Math.cos(.5) * 1, y + .6, z + Math.sin(.5) * 1 - 3) };
+    for (let k = 0; k < 2; k++) UW.sharks.push({ m: makeShark(), c: new T.Vector3(x, Math.min(-3, y + 5 + k * 2), z), r: 16 + k * 8, a: k * 3, sp: .35 + k * .1, hit: 0 }); }
+  // Drachenpalast Ryūgū-jō (aus dem alten Märchen von Urashima Tarō)
+  const pa = ISLANDS.find(i => i.id === 'palmen'); const pp = pa && uwDeep(pa.x, pa.z, pa.r + 120, pa.r + 420, 14);
+  if (pp) { const x = pp.x, y = pp.y, z = pp.z;
+    b.box('#e8d9b0', x, y + .4, z, 22, .8, 22).box('#c62f2f', x, y + 3.2, z, 12, 5, 9).pyr('#ffd23f', x, y + 6, z, 16, 2.6, 13).box('#c62f2f', x, y + 8.4, z, 7, 3, 5).pyr('#ffd23f', x, y + 10.2, z, 10, 2.2, 8).cyl('#ffd23f', x, y + 12, z, .2, 2.4);
+    for (const [ox, oz] of [[-7, -7], [7, -7], [-7, 7], [7, 7]]) b.cyl('#c62f2f', x + ox, y + 2.6, z + oz, .45, 4.4).sph('#fff6a0', x + ox, y + 5.2, z + oz, .5);
+    for (const s2 of [-1, 1]) b.cyl('#c62f2f', x + s2 * 2.6, y + 3, z + 13, .35, 5.2); b.box('#1a1a1a', x, y + 5.8, z + 13, 7.4, .5, .7).box('#c62f2f', x, y + 4.9, z + 13, 6.4, .3, .5);
+    const dome = new T.Mesh(new T.SphereGeometry(17, 24, 14, 0, TAU, 0, Math.PI / 2), new T.MeshStandardMaterial({ color: '#9fe8ff', transparent: true, opacity: .14, roughness: .1, side: T.DoubleSide, depthWrite: false })); dome.position.set(x, y + .4, z); scene.add(dome);
+    UW.palace = { pos: new T.Vector3(x, y + .8, z), gate: new T.Vector3(x, y + .8, z + 13) };
+    const lb = makeLabel('🐉 Ryūgū-jō', 1.4, { color: '#ffd23f', bg: 'rgba(20,16,28,.7)', stroke: null }); lb.position.set(x, Math.min(-1.5, y + 14), z); scene.add(lb); }
+  const m = b.mesh(); scene.add(m);
+}
+function uwTick(dt) {
+  if (!UW.built) return;
+  const near = (c, r) => Math.abs(c.x - P.pos.x) < r && Math.abs(c.z - P.pos.z) < r;
+  for (const s of UW.schools) { const vis = near(s.c, 140); for (const f of s.fish) { f.m.visible = vis; if (!vis) continue; f.a += dt * f.sp * s.dir; const r = f.rr + Math.sin(G.time * .7 + f.a * 3) * .8;
+    f.m.position.set(s.c.x + Math.sin(f.a) * r, s.c.y + f.dy + Math.sin(G.time + f.a * 2) * .3, s.c.z + Math.cos(f.a) * r);
+    if (P.uw && d2(f.m.position, P.pos) < 3) f.a += dt * 3 * s.dir; f.m.rotation.y = f.a + Math.PI / 2 * s.dir; } }
+  for (const t of UW.turtles) { if (!near(t.c, 160)) continue; t.a += dt * .12; t.m.position.set(t.c.x + Math.sin(t.a) * 9, t.c.y + Math.sin(G.time * .5) * .5, t.c.z + Math.cos(t.a) * 9); t.m.rotation.set(0, t.a + Math.PI / 2, Math.sin(G.time) * .08); }
+  for (const s of UW.sharks) { s.m.visible = near(s.c, 200); if (!s.m.visible) continue; s.a += dt * s.sp; const x = s.c.x + Math.sin(s.a) * s.r, z = s.c.z + Math.cos(s.a) * s.r;
+    s.m.position.set(x, s.c.y + Math.sin(G.time * .4 + s.a) * 1.5, z); s.m.rotation.set(0, s.a + Math.PI / 2, Math.sin(G.time * 3) * .08); s.hit -= dt;
+    if (P.uw && s.hit <= 0 && s.m.position.distanceTo(P.pos) < 3.2) { s.hit = 1.5; hurtPlayer(12); C.shake = .3; msg('🦈 Ein Hai hat dich gezwickt! Schwimm weg!'); const a = Math.atan2(P.pos.x - x, P.pos.z - z); P.vel.x += Math.sin(a) * 8; P.vel.z += Math.cos(a) * 8; } }
+  // Luft
+  if (!UW.el) { UW.el = document.createElement('div'); UW.el.id = 'o2bar'; document.body.appendChild(UW.el); }
+  const mx = o2Max();
+  if (P.uw) { if (isFinite(mx)) UW.o2 = Math.max(0, UW.o2 - dt); else UW.o2 = 1;
+    if ((UW.bubT -= dt) <= 0) { UW.bubT = .35; particles.emit(_v.copy(P.pos).setY(P.pos.y + 1.6), 2, '#e8f6ff', { speed: .5, size: .35, life: 1.6, up: 2.5, grav: -2 }); }
+    if (isFinite(mx) && UW.o2 <= 0 && (UW.hurtT -= dt) <= 0) { UW.hurtT = 1; P.inv = 0; hurtPlayer(9); msg('🫧 Keine Luft mehr – schnell nach oben (Leertaste)!'); } }
+  else UW.o2 = Math.min(isFinite(mx) ? mx : 1, UW.o2 + dt * 25);
+  const show = P.uw || (isFinite(mx) && UW.o2 < mx - .5);
+  UW.el.style.display = show ? '' : 'none';
+  if (show) UW.el.innerHTML = isFinite(mx) ? `🫧 Luft <i style="width:${Math.round(UW.o2 / mx * 100)}%;background:${UW.o2 < 10 ? '#ff3b3b' : '#7fd0ff'}"></i> ${Math.ceil(UW.o2)} s` + (P.uw ? ` · Tiefe ${Math.max(0, -P.pos.y - .9).toFixed(0)} m` : '') : `🐉 Drachenperle: unbegrenzt Luft · Tiefe ${Math.max(0, -P.pos.y - .9).toFixed(0)} m`;
+}
+let uwWasUnder = false;
+function uwRender() {
+  const cp = camera.position, under = cp.y < -.05 && heightAt(cp.x, cp.z) < cp.y;
+  if (under) { scene.fog.color.copy(UWC); scene.fog.near = 1; scene.fog.far = 55 + Math.max(0, 25 + cp.y); scene.background = UWC; if (!uwWasUnder) { waterMesh.material.side = T.DoubleSide; waterMesh.material.needsUpdate = true; } }
+  else if (uwWasUnder) { scene.background = FOGC; scene.fog.color.copy(FOGC); waterMesh.material.side = T.FrontSide; waterMesh.material.needsUpdate = true; }
+  uwWasUnder = under;
+}
+function uwMarkers(txt, big) { if (!UW.built || !big) return; if (UW.wreck) txt(UW.wreck.pos.x, UW.wreck.pos.z, '⚓', 15); if (UW.palace && msDoneC('wrack')) txt(UW.palace.pos.x, UW.palace.pos.z, '🐉', 16); }
+/* ----- Missionsreihe: Tauchlehrerin Nami ----- */
+CONTACTS.nami = { name: 'Tauchlehrerin Nami', ic: '🤿', at: ['Tokio', 0, 0], pos: () => islandSpot('palmen', 2.4, .84, 2), cfg: () => hum({ f: 1, outfit: 'uniform', top: '#1f6fd0', bottom: '#111', acc1: '#ffd23f', shirt: '#1f6fd0', hair: 'ponytail', hairC: '#1a1208' }),
+  hi: 'Hey! Ich bin Nami, Tauchlehrerin auf der Palmeninsel. Unter Wasser gibt es eine ganz eigene Welt – Riffe, Wracks und Legenden!', perk: 'Tauch-Tipp: Nami zeigt dir auf der Karte, wo das nächste Riff ist.' };
+const uwNeed = (st, dt) => { if (!P.uw) return '🤿 Tauch ab: beim Schwimmen C / Runter-Knopf drücken'; return null; };
+MISSIONS.push(
+  { id: 'tauchkurs', giver: 'nami', name: 'Der Tauchkurs', reward: 1200, desc: 'Nami bringt dir das Tauchen bei! Schwimm raus, tauch ab (C / Runter-Knopf) und hol 3 Perlen vom Meeresgrund. Achte auf deine Luft! Belohnung: eine Tauchflasche (3 Minuten Luft).',
+    start(st) { const c = MS.cs.nami.pos; st.p = []; for (let i = 0; i < 3; i++) { const p = uwFloor(c.x, c.z, 25, 90, 3, 12); if (p) st.p.push({ p: p.setY(p.y + .4), m: glowItem('⚪ Perle', '#f2f2ff', p) }); } if (st.p.length < 3) return 'abort'; msg('🤿 Nami: „Beim Schwimmen C drücken zum Abtauchen, Leertaste zum Auftauchen!“', true); },
+    tick(st) { const left = st.p.filter(q => q.m); for (const q of left) if (P.uw && P.pos.distanceTo(q.p) < 2.2) { scene.remove(q.m); q.m = null; sfx('ding'); }
+      const l = st.p.filter(q => q.m), hint = uwNeed(); msGoal(hint && l.length ? hint + ' · Perlen ' + (3 - l.length) + '/3' : l.length ? '⚪ Sammle die Perlen am Meeresgrund (' + (3 - l.length) + '/3)' : '🤿 Bring die Perlen zu Nami', l.length ? l[0].p : MS.cs.nami.pos);
+      if (!l.length && d2(P.pos, MS.cs.nami.pos) < 6) return 'done'; },
+    onDone() { S.dive = Math.max(S.dive || 0, 1); setTimeout(() => msg('🤿 Du hast jetzt eine Tauchflasche: 3 Minuten Luft!', true), 1500); } },
+  { id: 'meeresputz', giver: 'nami', req: 'tauchkurs', name: 'Das Riff aufräumen', reward: 1600, desc: 'Leute haben Müll ins Meer geworfen! Sammle 8 Müllteile im Riff der Palmeninsel ein, bevor die Fische sie fressen.',
+    start(st) { const c = ISL('palmen'); st.p = []; for (let i = 0; i < 12 && st.p.length < 8; i++) { const p = uwFloor(c.x, c.z, c.r * .85, c.r + 110, 3, 18); if (p) st.p.push({ p: p.setY(p.y + .4), m: glowItem(pick(['🥫 Dose', '🛍 Tüte', '🍾 Flasche', '👟 Schuh']), '#8a8e96', p) }); } if (st.p.length < 5) return 'abort'; },
+    tick(st) { for (const q of st.p) if (q.m && P.uw && P.pos.distanceTo(q.p) < 2.4) { scene.remove(q.m); q.m = null; sfx('ding'); }
+      const l = st.p.filter(q => q.m).sort((a, b) => P.pos.distanceTo(a.p) - P.pos.distanceTo(b.p)); msGoal('🗑 Sammle den Müll im Riff (' + (st.p.length - l.length) + '/' + st.p.length + ')' + (P.uw ? '' : ' · tauch ab mit C'), l[0] && l[0].p);
+      if (!l.length) { msg('🐠 Die Fische sind dir dankbar!', true); return 'done'; } } },
+  { id: 'schildi', giver: 'nami', req: 'meeresputz', name: 'Schildkröten in Not', reward: 2000, desc: '3 Meeresschildkröten haben sich in alten Fischernetzen verfangen. Tauch zu ihnen und befrei sie (E, 3 Sekunden dableiben).',
+    start(st) { const c = ISL('palmen'); st.t = []; for (let i = 0; i < 6 && st.t.length < 3; i++) { const p = uwFloor(c.x, c.z, c.r * .9, c.r + 150, 4, 20); if (!p) continue; const m = makeTurtle(); msObj(m); m.position.set(p.x, p.y + .7, p.z); const net = msObj(new T.Mesh(new T.SphereGeometry(1.4, 8, 6), new T.MeshBasicMaterial({ color: '#c8bfa8', wireframe: true }))); net.position.copy(m.position); st.t.push({ p: m.position.clone(), m, net, w: 0, on: false, free: false, up: 0 }); } if (st.t.length < 2) return 'abort'; },
+    tick(st, dt) { const left = st.t.filter(q => !q.free);
+      for (const q of st.t) if (q.free && q.up < 12) { q.up += dt * 3; q.m.position.y += dt * 3; q.m.rotation.x = -.5; }
+      const nr = left.sort((a, b) => P.pos.distanceTo(a.p) - P.pos.distanceTo(b.p))[0];
+      if (nr) { const d = P.pos.distanceTo(nr.p); if (nr.on) { if (d > 3.5 || !P.uw) nr.on = false; else { nr.w += dt; nr.net.rotation.y += dt * 4; } }
+        if (nr.w >= 3) { nr.free = true; scene.remove(nr.net); sfx('ding'); msg('🐢 Frei! Die Schildkröte schwimmt glücklich davon.'); }
+        msGoal(nr.on ? '✂️ Netz aufschneiden … ' + Math.round(nr.w / 3 * 100) + ' %' : '🐢 Befrei die Schildkröten (' + (st.t.length - left.length) + '/' + st.t.length + ')' + (P.uw ? '' : ' · tauch ab mit C'), nr.p);
+        MS.acts = !nr.on && P.uw && d < 3.5 ? [{ pos: nr.p, r: 3.5, label: '✂️ Netz aufschneiden', act: () => { nr.on = true; } }] : []; }
+      else { MS.acts = []; return 'done'; } } },
+  { id: 'wrack', giver: 'nami', req: 'schildi', name: 'Das Piratenwrack', reward: 3200, desc: 'Vor der 🏴‍☠️ Pirateninsel liegt ein altes Piratenschiff am Meeresgrund. In der Kapitänskiste soll eine Karte zum Drachenpalast sein! Aber Vorsicht: Haie bewachen das Wrack.',
+    start(st) { if (!UW.wreck) return 'abort'; st.s = 0; },
+    tick(st) { const w = UW.wreck;
+      if (st.s === 0) { const d = d2(P.pos, w.pos); msGoal(d > 60 ? '⚓ Fahr zum Wrack vor der Pirateninsel · ' + (d / 1000).toFixed(1) + ' km' : '🦈 Tauch zum Wrack runter – Vorsicht, Haie!', w.pos); if (d < 60 && !st.m) st.m = glowItem('🗝 Kapitänskiste', '#ffd23f', w.chest);
+        MS.acts = P.uw && P.pos.distanceTo(w.chest) < 3 ? [{ pos: w.chest, r: 3, label: '🗝 Kiste öffnen', act: () => { st.s = 1; scene.remove(st.m); sfx('coin'); msg('🗺 Eine alte Karte! Darauf: ein Palast tief unter dem Meer …', true); } }] : []; }
+      else { MS.acts = []; const c = MS.cs.nami.pos; msGoal('🗺 Bring die Karte zu Nami · ' + (d2(P.pos, c) / 1000).toFixed(1) + ' km', c); if (d2(P.pos, c) < 6) return 'done'; } } },
+  { id: 'drachenpalast', giver: 'nami', req: 'wrack', name: 'Der Drachenpalast Ryūgū-jō', reward: 5000, desc: 'Die Karte zeigt Ryūgū-jō, den Palast der Meeresprinzessin Otohime aus dem alten Märchen. Folge der Schildkröte in die Tiefe, sammle 5 Drachenperlen im Palast und triff die Prinzessin!',
+    start(st) { if (!UW.palace) return 'abort'; st.s = 0; const c = MS.cs.nami.pos; st.g = makeTurtle(); msObj(st.g); st.g.position.set(c.x, -1.5, c.z); },
+    tick(st, dt) { const pa = UW.palace;
+      if (st.s === 0) { const g = st.g, tgt = _v.copy(pa.gate).setY(pa.gate.y + 2), d = g.position.distanceTo(P.pos); if (d < 14) { const dir = _v2.copy(tgt).sub(g.position); const L = dir.length(); if (L > 1) g.position.addScaledVector(dir.normalize(), Math.min(L, 6 * dt)); g.rotation.y = Math.atan2(dir.x, dir.z); if (g.position.y > -1.5) g.position.y = -1.5; }
+        msGoal(d < 14 ? '🐢 Folge der Schildkröte in die Tiefe' : '🐢 Schwimm zur Schildkröte – sie zeigt dir den Weg', g.position);
+        if (d2(P.pos, pa.pos) < 22) { st.s = 1; st.p = [[-6, -6], [6, -6], [-6, 6], [6, 6], [0, -9]].map(([ox, oz]) => { const p = new T.Vector3(pa.pos.x + ox, pa.pos.y + 1, pa.pos.z + oz); return { p, m: glowItem('🐉 Drachenperle', '#7fd0ff', p) }; }); msg('🐉 Wow – der Drachenpalast! Sammle die 5 Drachenperlen!', true); } }
+      else if (st.s === 1) { for (const q of st.p) if (q.m && P.pos.distanceTo(q.p) < 2.4) { scene.remove(q.m); q.m = null; sfx('ding'); } const l = st.p.filter(q => q.m); msGoal('🐉 Drachenperlen (' + (5 - l.length) + '/5)', l[0] && l[0].p);
+        if (!l.length) { st.s = 2; st.o = msPerson(hum({ f: 1, outfit: 'robe', top: '#ff9ad0', bottom: '#c62f2f', acc1: '#ffd23f', hair: 'long', hairC: '#111' }), _v.copy(pa.pos).setZ(pa.pos.z + 5)); } }
+      else { animH(st.o, dt, { speed: 0 }); msGoal('👸 Sprich mit Prinzessin Otohime', st.o.root.position); MS.acts = P.pos.distanceTo(st.o.root.position) < 4 ? [{ pos: st.o.root.position, r: 4, label: '👸 Mit Otohime sprechen', act: () => { st.s = 3; msg('👸 Otohime: „Danke, dass du unser Meer beschützt! Nimm diese Drachenperle – mit ihr brauchst du nie wieder Luft unter Wasser.“', true); } }] : [];
+        if (st.s === 3) { MS.acts = []; return 'done'; } } },
+    onDone() { S.dive = 2; } },
+  { id: 'ringtauchen', giver: 'nami', req: 'drachenpalast', rep: () => true, name: 'Ring-Tauchen', reward: 2200, desc: 'Namis Lieblingsspiel: Tauch durch 8 leuchtende Ringe im Riff, bevor die Zeit abläuft. Kann man immer wieder spielen!',
+    start(st) { const c = ISL('palmen'); st.r = []; let a = rand() * TAU; for (let i = 0; i < 12 && st.r.length < 8; i++) { a += .5; const p = uwFloor(c.x + Math.sin(a) * (c.r + 50), c.z + Math.cos(a) * (c.r + 50), 0, 40, 5, 20); if (!p) continue; p.y = Math.min(-2.5, p.y + 2.5); const m = msObj(new T.Mesh(new T.TorusGeometry(2.2, .2, 8, 24), new T.MeshBasicMaterial({ color: '#7fd0ff' }))); m.position.copy(p); st.r.push({ p, m }); } if (st.r.length < 5) return 'abort'; st.i = 0; st.t = st.r.length * 20; },
+    tick(st, dt) { st.t -= dt; const r = st.r[st.i]; r.m.rotation.y += dt; r.m.material.color.set(Math.sin(G.time * 6) > 0 ? '#7fd0ff' : '#ffd23f'); msGoal('⭕ Tauch durch Ring ' + (st.i + 1) + '/' + st.r.length + ' · ⏱ ' + Math.ceil(st.t) + ' s', r.p);
+      if (P.uw && P.pos.distanceTo(r.p) < 2.8) { scene.remove(r.m); st.i++; sfx('ding'); if (st.i >= st.r.length) return 'done'; } if (st.t <= 0) return 'fail:Die Zeit ist um.'; } }
+);
+MISSIONS.forEach(m => { MBY[m.id] = m; });
 function flashShot() { const f = $('flash'); if (!f) return; f.style.background = '#fff'; f.style.opacity = .8; setTimeout(() => { f.style.opacity = 0; f.style.background = ''; }, 120); }
 function msGoal(text, pos) { MS.goal = { text, pos: pos ? pos.clone ? pos.clone() : new T.Vector3(pos.x, pos.y || 0, pos.z) : null }; }
 function msStart(id) {
@@ -8006,7 +8164,7 @@ function strTick(dt) {
 function strClear() { const s = MS.str; if (!s) return; scene.remove(s.h.root); scene.remove(s.q); MS.str = null; MS.goal = null; msClean(); }
 /* ----- Ticken, Interaktion, Anzeige ----- */
 function missionTick(dt) {
-  sneakHud(); doenerTick(dt); gymTick(dt); raceTick(dt); crRoofTick(); { const hs = P.veh ? 0 : Math.hypot(P.vel.x, P.vel.z); trailTick(dt, hs); auraTick(dt); }
+  sneakHud(); doenerTick(dt); gymTick(dt); raceTick(dt); crRoofTick(); uwTick(dt); { const hs = P.veh ? 0 : Math.hypot(P.vel.x, P.vel.z); trailTick(dt, hs); auraTick(dt); }
   if (!MS.init) { if (G.state !== 'play') return; msInit(); }
   for (const id in MS.cs) { const c = MS.cs[id], dd = d2(P.pos, c.pos); if (dd > 150) continue; if (dd < 10) { const w = Math.atan2(P.pos.x - c.pos.x, P.pos.z - c.pos.z); c.face += Math.atan2(Math.sin(w - c.face), Math.cos(w - c.face)) * Math.min(1, 4 * dt); } c.h.root.rotation.y = c.face; animH(c.h, dt, { speed: 0 });
     const has = MISSIONS.some(m => m.giver === id && msAvail(m)); c.bang.visible = has && !MS.cur; c.ring.visible = c.bang.visible; c.bang.position.y = c.pos.y + 3.9 + Math.sin(G.time * 3) * .15; }
@@ -8045,7 +8203,7 @@ function renderContact(id) {
     ms.map(m => { const done = msDoneC(m.id), lock = m.req && !msDoneC(m.req), av = msAvail(m); return `<div class="scard"><div class="t">${done ? '✅' : lock ? '🔒' : '🎯'} ${esc(m.name)} <small>¥${m.reward}</small></div><p>${esc(m.desc)}</p>${lock ? `<p class="pnote">Erst „${esc(MBY[m.req].name)}“ schaffen.</p>` : av ? `<button class="opt" data-msgo="${m.id}">${done ? '🔁 Nochmal (¥' + Math.round(m.reward * .55) + ')' : '▶ Mission starten'}</button>` : '<p class="pnote">Geschafft!</p>'}</div>`; }).join('') + (id === 'yumi' && metC('yumi') ? `<div class="scard"><div class="t">🦊 Flucht-Tipps</div><p>${msTip.map(esc).join('<br>')}</p></div>` : '');
 }
 function perkBtn(id) {
-  const cd = (S.msCd || {})[id] || 0, left = Math.max(0, Math.ceil((cd - Date.now()) / 1000)), L = { mori: '', ryo: '📡 Störsender (¥500)', taku: '💴 Taschengeld abholen', ali: '🥙 Gratis-Döner essen', aiko: '🚁 Flug-Taxi rufen', haru: '🚤 Kapitäns-Boot rufen', rin: '🔬 Forscher-Bonus abholen', mika: '📦 Überraschungspaket öffnen', luke: '📹 Werbe-Anteil abholen', kenji: '🔧 Auto bringen lassen', yumi: '📞 Fahndung löschen (¥800)', opa: '🍲 Opas Suppe', sato: '', hana: '' }[id];
+  const cd = (S.msCd || {})[id] || 0, left = Math.max(0, Math.ceil((cd - Date.now()) / 1000)), L = { mori: '', ryo: '📡 Störsender (¥500)', taku: '💴 Taschengeld abholen', ali: '🥙 Gratis-Döner essen', aiko: '🚁 Flug-Taxi rufen', nami: '🗺 Nächstes Riff zeigen', haru: '🚤 Kapitäns-Boot rufen', rin: '🔬 Forscher-Bonus abholen', mika: '📦 Überraschungspaket öffnen', luke: '📹 Werbe-Anteil abholen', kenji: '🔧 Auto bringen lassen', yumi: '📞 Fahndung löschen (¥800)', opa: '🍲 Opas Suppe', sato: '', hana: '' }[id];
   if (!L) return id === 'mori' ? '<p class="pnote">Unten bei „Kontakte“ kannst du zu jedem Kontakt fliegen.</p>' : '';
   return `<button class="opt" data-perk="${id}"${left ? ' disabled' : ''}>${L}${left ? ' · ' + left + ' s' : ''}</button>` + (id === 'ali' && S.doener && S.doener.own ? `<button class="opt" data-perk="alikasse">💴 Laden-Kasse leeren (¥${doenerCash()})</button>` : '');
 }
@@ -8054,6 +8212,7 @@ function usePerk(id) {
   const cd = s => { S.msCd[id] = Date.now() + s * 1000; save(); };
   if (id === 'ryo') { if (!WT.lvl) { msg('Du wirst gerade nicht gesucht.'); return; } if (S.yen < 500) { msg('Zu wenig Yen.'); return; } S.yen -= 500; WT.lvl = Math.max(0, WT.lvl - 2); if (!WT.lvl) wantedClear(''); msg('📡 Störsender aktiv – Fahndung gesenkt!', true); cd(240); }
   if (id === 'yumi') { if (!WT.lvl) { msg('Du wirst gerade nicht gesucht.'); return; } if (S.yen < 800) { msg('Zu wenig Yen.'); return; } S.yen -= 800; wantedClear('🦊 Yumi hat deine Spuren verwischt – keine Fahndung mehr!'); cd(180); }
+  if (id === 'nami') { const pts = UW.reefs.flatMap(r => r.pts.slice(0, 5)).sort((a, b) => d2(a, P.pos) - d2(b, P.pos)); if (pts[0]) { MS.hint = pts[0].clone(); closeUI(); msg('🤿 Nami: „Dort ist ein schönes Riff!“ (grüner Punkt auf der Karte)', true); cd(60); } return; }
   if (id === 'aiko') { if (P.veh) exitVehicle(); closeUI(); spawnSky('heli', true); msg('🚁 Aiko: „Hier, dein Heli – viel Spaß!“', true); cd(180); return; }
   if (id === 'haru') { if (P.veh) exitVehicle(); closeUI(); summonVehicle('boat'); if (myRide && CAR_KINDS[myRide.kind].boat) { enterVehicle(myRide); msg('🚤 Haru: „Leinen los!“', true); cd(120); } return; }
   if (id === 'rin') { S.yen += 400; sfx('coin'); msg('🔬 Rin: „Für deine Entdeckungen: ¥400!“', true); cd(300); }
@@ -8833,7 +8992,7 @@ function drawMarkers(x, s, ox, oz, scale, big) {
   for (const p of plots) if (!p.owned) dot(p.x, p.z, '#ffffff', big ? 4 : 3);
   for (const a of arenas) dot(a.x, a.z, '#ff8b5a', big ? 6 : 4);
   const txt = (wx, wz, t, sz) => { const [a, b] = pt(wx, wz); x.save(); x.font = sz + 'px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(t, a, b); x.restore(); };
-  msMarkers(dot, big, txt); crMarkers(dot, txt, big);
+  msMarkers(dot, big, txt); crMarkers(dot, txt, big); uwMarkers(txt, big);
   if (typeof GYM !== 'undefined' && GYM.pos) { dot(GYM.pos.x, GYM.pos.z, '#ff7a1a', big ? 7 : 4.5); if (big) { const [a, b] = pt(GYM.pos.x, GYM.pos.z); x.font = '800 14px "M PLUS Rounded 1c", sans-serif'; x.textAlign = 'center'; x.lineWidth = 3; x.strokeStyle = 'rgba(0,0,0,.8)'; x.strokeText('💪 Trainings-Dojo', a, b + 22); x.fillStyle = '#ffb066'; x.fillText('💪 Trainings-Dojo', a, b + 22); } }
   if (typeof DN !== 'undefined' && DN.pos && big) dot(DN.pos.x + 6, DN.pos.z, '#2fbf6b', 5);
   for (const a of airports) { const [u, v] = pt(a.x, a.z); x.fillStyle = '#9fd4ff'; x.fillRect(u - (big ? 7 : 5), v - 2, big ? 14 : 10, 4); }
@@ -8870,7 +9029,7 @@ function drawBigMap() {
   x.fillStyle = '#1b4f7a'; x.fillRect(0, 0, s, s); x.imageSmoothingEnabled = true; x.drawImage(mapCanvas, -ox, -oz, full, full);
   drawMarkers(x, full, ox, oz, 1, true);
   x.font = '800 15px "M PLUS Rounded 1c", sans-serif'; x.textAlign = 'left';
-  const leg = [['#e63b2e', 'Du'], ['#ffd23f', 'Tempel-Shop'], ['#3d8bff', 'Dein Tempel'], ['#ffffff', 'Grundstück'], ['#ff2a3a', 'Dämonentempel'], ['#ff8b5a', 'Duell-Tempel'], ['#9fd4ff', 'Flughafen'], ['#ff7a1a', 'Trainings-Dojo'], ['#3dff6b', 'Missionsziel'], ['❓', 'Nebenmission'], ['🏦', 'Bank'], ['⛽', 'Tankstelle'], ['💍', 'Juwelier'], ['🏪', 'Geschäft kaufen'], ['🏠', 'Einbruch-Haus']];
+  const leg = [['#e63b2e', 'Du'], ['#ffd23f', 'Tempel-Shop'], ['#3d8bff', 'Dein Tempel'], ['#ffffff', 'Grundstück'], ['#ff2a3a', 'Dämonentempel'], ['#ff8b5a', 'Duell-Tempel'], ['#9fd4ff', 'Flughafen'], ['#ff7a1a', 'Trainings-Dojo'], ['#3dff6b', 'Missionsziel'], ['❓', 'Nebenmission'], ['🏦', 'Bank'], ['⛽', 'Tankstelle'], ['💍', 'Juwelier'], ['🏪', 'Geschäft kaufen'], ['🏠', 'Einbruch-Haus'], ['🧑‍💼', 'Ando Personal'], ['⚓', 'Piratenwrack (Tauchen)']];
   leg.forEach(([col, t], i) => { x.fillStyle = 'rgba(23,18,28,.8)'; x.fillRect(14, 14 + i * 26, 170, 24); if (col[0] === '#') { x.fillStyle = col; x.beginPath(); x.arc(28, 26 + i * 26, 6, 0, TAU); x.fill(); } else { x.save(); x.font = '13px sans-serif'; x.textAlign = 'center'; x.fillText(col, 28, 31 + i * 26); x.restore(); } x.fillStyle = '#fff'; x.fillText(t, 42, 31 + i * 26); });
   x.textAlign = 'right'; x.fillStyle = 'rgba(23,18,28,.8)'; x.fillRect(s - 120, 14, 106, 24); x.fillStyle = '#fff'; x.fillText('🔍 ' + (Math.round(MZ.z * 10) / 10) + '×', s - 22, 31);
 }
@@ -8939,7 +9098,7 @@ function updateCamera(dt) {
     camPos.copy(target).addScaledVector(rt, sh).addScaledVector(back, dist);
     // Kollision mit Gelände & Gebäuden (einfach)
     for (let s = 1; s >= .2; s -= .1) { const p = _v3.copy(target).addScaledVector(rt, sh).addScaledVector(back, dist * s); if (p.y > groundAt(p.x, p.z) + .4 && !insideBuilding(p) && clearSight(target, p)) { camPos.copy(p); break; } if (s <= .21) camPos.copy(p); }
-    camPos.y = Math.max(camPos.y, groundAt(camPos.x, camPos.z) + .4, -0.3);
+    camPos.y = Math.max(camPos.y, groundAt(camPos.x, camPos.z) + .4, P.uw ? -60 : -0.3);
     if (!v) { const tw = towerAt(P.pos); if (tw) { const k = towerFloorOf(tw, P.pos.y); if (k < tw.NF) camPos.y = Math.min(camPos.y, tw.levels[k] + tw.FH - .9); } }
     camera.position.copy(camPos);
     camLook.copy(target).addScaledVector(rt, sh).addScaledVector(back, -10);
@@ -9800,7 +9959,7 @@ function loop(now) {
     let sdt = dt;
     if (G.hitstop > 0) { G.hitstop -= dt; sdt = dt * .08; } else if (G.slowmo > 0) { G.slowmo -= dt; sdt = dt * .4; }
     comboTimer -= dt; if (comboTimer <= 0 && comboN) { comboN = 0; $('combo').style.opacity = 0; }
-    if (BR.on) brFrame(dt); else { update(sdt); renderer.render(scene, camera); if (PH.snap) photoSnapNow(); }
+    if (BR.on) brFrame(dt); else { update(sdt); uwRender(); renderer.render(scene, camera); if (PH.snap) photoSnapNow(); }
   }
   else if (G.state === 'menu') renderMenu(dt);
 }
@@ -9872,7 +10031,7 @@ function toMenu() {
 }
 function applySave(s) {
   Object.assign(S, { skins: (s.skins || []).concat(s.skins && s.skins.includes(s.char || 0) ? [] : [s.char || 0]), look: s.look || null, style: s.style || 'samurai', sxp: s.sxp || {}, xp: s.xp || 0, vehicles: s.vehicles || [], tune: s.tune || {}, katanas: s.katanas || [], katana: s.katana || null, equip: s.equip || (s.powers || []).slice(0, SLOTS), lvl: s.lvl || {}, yen: s.yen, powers: s.powers || [], planes: s.planes || [], owned: s.owned || [], destroyed: s.destroyed || [], char: s.char || 0, sel: s.sel || 0, kills: s.kills || 0 });
-  S.towers = s.towers || []; S.bossWon = !!s.bossWon; S.hotelWon = !!s.hotelWon; S.found = s.found || 0; S.twSetup = s.twSetup || {}; S.yokai = s.yokai || {}; S.yokaiPrize = !!s.yokaiPrize; S.islChest = s.islChest || {}; S.islFound = s.islFound || []; S.spyPics = s.spyPics || []; S.villas = s.villas || []; S.pets = s.pets || []; S.trip = s.trip || null; S.packs = s.packs || []; S.favs = s.favs || []; S.park = s.park || []; S.msDone = s.msDone || []; S.contacts = s.contacts || []; S.msCd = s.msCd || {}; S.train = s.train || {}; S.auras = s.auras || []; S.aura = s.aura || null; S.auraInt = s.auraInt == null ? 2 : s.auraInt; S.trailOff = !!s.trailOff; S.doener = s.doener || null; S.race = s.race || null; S.raceWins = s.raceWins || 0; S.biz = s.biz || {}; S.jewel = s.jewel || null; S.jobs = s.jobs || {}; S.crCd = s.crCd || {}; S.msCount = s.msCount || 0; S.arcade = s.arcade || {}; S.brawl = s.brawl || null; S.sights = s.sights || []; S.sightPics = s.sightPics || []; S.okikuHair = s.okikuHair || null;
+  S.towers = s.towers || []; S.bossWon = !!s.bossWon; S.hotelWon = !!s.hotelWon; S.found = s.found || 0; S.twSetup = s.twSetup || {}; S.yokai = s.yokai || {}; S.yokaiPrize = !!s.yokaiPrize; S.islChest = s.islChest || {}; S.islFound = s.islFound || []; S.spyPics = s.spyPics || []; S.villas = s.villas || []; S.pets = s.pets || []; S.trip = s.trip || null; S.packs = s.packs || []; S.favs = s.favs || []; S.park = s.park || []; S.msDone = s.msDone || []; S.contacts = s.contacts || []; S.msCd = s.msCd || {}; S.train = s.train || {}; S.auras = s.auras || []; S.aura = s.aura || null; S.auraInt = s.auraInt == null ? 2 : s.auraInt; S.trailOff = !!s.trailOff; S.doener = s.doener || null; S.race = s.race || null; S.raceWins = s.raceWins || 0; S.dive = s.dive || 0; S.uwHint = s.uwHint || 0; S.biz = s.biz || {}; S.jewel = s.jewel || null; S.jobs = s.jobs || {}; S.crCd = s.crCd || {}; S.msCount = s.msCount || 0; S.arcade = s.arcade || {}; S.brawl = s.brawl || null; S.sights = s.sights || []; S.sightPics = s.sightPics || []; S.okikuHair = s.okikuHair || null;
   for (const id of S.towers) { const t = towersList.find(t => t.id === id); if (t && !t.owned) ownTower(t, false); }
   for (const id of S.villas) { const v = villas.find(v => v.id === id); if (v && !v.owned) ownVilla(v, false); }
   for (const id of S.owned) { const p = plots.find(p => p.id === id); if (p && !p.owned) ownPlot(p, false); }
@@ -9902,7 +10061,7 @@ function startGame(s) {
   if (s) applySave(s);
   else {
     let k = null; try { k = JSON.parse(sessionStorage.getItem('je.keep')); sessionStorage.removeItem('je.keep'); } catch (e) { }
-    k = k || {}; S.bossWon = !!k.bossWon; S.hotelWon = !!k.hotelWon; S.found = k.found || 0; S.twSetup = k.twSetup || {}; S.yokai = k.yokai || {}; S.yokaiPrize = !!k.yokaiPrize; S.islChest = k.islChest || {}; S.islFound = k.islFound || []; S.spyPics = k.spyPics || []; S.villas = []; S.pets = k.pets || []; S.packs = k.packs || []; S.favs = k.favs || []; S.park = k.park || []; S.msDone = k.msDone || []; S.contacts = k.contacts || []; S.msCd = k.msCd || {}; S.train = {}; S.auras = []; S.aura = null; S.trailOff = false; S.doener = null; S.race = null; S.raceWins = 0; S.biz = {}; S.jewel = null; S.jobs = {}; S.crCd = {}; S.msCount = 0; S.arcade = k.arcade || {}; S.brawl = k.brawl || null; S.sights = k.sights || []; S.sightPics = k.sightPics || []; S.okikuHair = k.okikuHair || null;
+    k = k || {}; S.bossWon = !!k.bossWon; S.hotelWon = !!k.hotelWon; S.found = k.found || 0; S.twSetup = k.twSetup || {}; S.yokai = k.yokai || {}; S.yokaiPrize = !!k.yokaiPrize; S.islChest = k.islChest || {}; S.islFound = k.islFound || []; S.spyPics = k.spyPics || []; S.villas = []; S.pets = k.pets || []; S.packs = k.packs || []; S.favs = k.favs || []; S.park = k.park || []; S.msDone = k.msDone || []; S.contacts = k.contacts || []; S.msCd = k.msCd || {}; S.train = {}; S.auras = []; S.aura = null; S.trailOff = false; S.doener = null; S.race = null; S.raceWins = 0; S.dive = 0; S.uwHint = 0; S.biz = {}; S.jewel = null; S.jobs = {}; S.crCd = {}; S.msCount = 0; S.arcade = k.arcade || {}; S.brawl = k.brawl || null; S.sights = k.sights || []; S.sightPics = k.sightPics || []; S.okikuHair = k.okikuHair || null;
     Object.assign(S, { skins: k.skins || (k.char != null ? [k.char] : []), look: k.look || null, style: k.style || 'samurai', sxp: k.sxp || {}, xp: k.xp || 0, vehicles: k.vehicles || [], tune: k.tune || {}, katanas: k.katanas || [], katana: k.katana || null,
       equip: k.equip || (k.powers || []).slice(0, SLOTS), lvl: k.lvl || {}, yen: selChar === 0 ? 800 : 300, powers: k.powers || [], planes: k.planes || [], towers: [], owned: [], destroyed: [], char: selChar, sel: 0, kills: k.kills || 0 });
   }
@@ -9956,5 +10115,5 @@ async function boot(data) {
 const hot = window.claude?.hot;
 if (hot && hot.ready) hot.ready(d => boot(d)); else boot(null);
 // Test-Hook
-window.__JE = { CR, JOBS, BIZ, bizShift, openBiz, crInteract, wSet, WTo: () => WT, SET: () => SET, setApply, keyMap, RT, RC, raceStart, raceEnd, openRaceMenu, rcNet, raceHostStart, gx, gz, ISLANDS, trAdd, trLvl, GYM, AURAS, exitVehicle, KB: () => KB, openKebab, doenerCash, closeUI, roads, harbors, stealthInteract, MS, MISSIONS, msStart, msEnd, CONTACTS, usePerk, etemples, temples, reserved, colliders, onRoad, hitEnemy, WT, civList, civDamage, wantedTick, places, enemies, towersList, plots, parkSet, PK, parkTake, cockpitTick, get myRide() { return myRide; }, get mySky() { return mySky; }, brLobInfo, brLobView, findInteract, TERM, airports, openCheckin, terminalInteract, BR, BRAWLERS, brawlLobby, brStart, brS, brNet, brTryFire, AR, arcHalls, openArcade, arcStart, sellVehicle, renderFleet, PACKS, openAnime, buyPack, summonPack, animeShops, hasPack, pkItemImg, PH, photoOpen, photoClose, galAll, GAL, CH, sights, nearSight, renderChat, chatOpenConv, chatState, TB, tapi, renderTube, tubeUploadForm, REC, toggleRec, metroSt, openTravel, travelTo, buyPet, petsLive, homeSpot, PETS, petMesh, villas, islPorts, buyVilla, myProps, updatePlane, fleetList, spawnSky, get mySky() { return mySky; }, spyPhoto, CHARS, ownsChar, ISLANDS, islandAt, islChests, ykPrize, groundAt, heightAt2: (x, z) => heightAt(x, z), YK, ykStart, ykRemove, ykTick, kisLeave, redRoom, renderYokaiBook, buildOkiku, get renderer() { return renderer; }, towerLocal, applyTowerSetup, HELI_SKINS, myProps, sellProp, buyPlot, temples, plots, hForm, hAdm, hapi, applyTune, renderGarage, openPhone, boardPlane, get pboard() { return P.pboard; }, finds, startPick, FIND, enterHotel, leaveHotel, get HT() { return HT; }, hcabs, hChoose, hPanel, hCall, get hotel() { return hotel; }, get figMesh() { return figMesh; }, hInside, hCenter, hFront, get hMaze() { return hMaze; }, F666, snapshot, restoreVeh, planeMesh, get BM() { return BM; }, startBM, endBM, bmHalls, openBadminton, bmFinish, hitEnemy, startBoss, usePortal, get boss() { return boss; }, get portal() { return portal; }, ARENA, etemples, hitTemple, harbors, makeShip, summonVehicle, attachKatana, updatePlane, inp, planes, PLANE_INFO, KATA, buildKatana, KAT, towersList, rideLift, buyTower, openLift, placeBy, towerAt, surfaceBelow, GESTURES, buildHumanoid, animH, playerCfg, scene, camera, NET, others, sendEmote, openPhone, doSpecial: () => doSpecial(stats()), summonVehicle, setWeather, get myRide() { return myRide; }, VEH, STYLES, doLogin, buySkin, buyKatana, KATANAS, get vm() { return vmKatana; }, openShop, usePower, POWERS, selectPower, enemyTarget: () => enemies.find(e => !e.dead), arenas, openDuel, startDuel, DUELS, onRoad, get duel() { return duel; }, S, P, C, G, places, etemples, temples, plots, airports, cars, planes, enemies, startGame, spawnPlane, enterVehicle, heightAt };
+window.__JE = { openAndo, staffRate, STAFF, UW, CR, JOBS, BIZ, bizShift, openBiz, crInteract, wSet, WTo: () => WT, SET: () => SET, setApply, keyMap, RT, RC, raceStart, raceEnd, openRaceMenu, rcNet, raceHostStart, gx, gz, ISLANDS, trAdd, trLvl, GYM, AURAS, exitVehicle, KB: () => KB, openKebab, doenerCash, closeUI, roads, harbors, stealthInteract, MS, MISSIONS, msStart, msEnd, CONTACTS, usePerk, etemples, temples, reserved, colliders, onRoad, hitEnemy, WT, civList, civDamage, wantedTick, places, enemies, towersList, plots, parkSet, PK, parkTake, cockpitTick, get myRide() { return myRide; }, get mySky() { return mySky; }, brLobInfo, brLobView, findInteract, TERM, airports, openCheckin, terminalInteract, BR, BRAWLERS, brawlLobby, brStart, brS, brNet, brTryFire, AR, arcHalls, openArcade, arcStart, sellVehicle, renderFleet, PACKS, openAnime, buyPack, summonPack, animeShops, hasPack, pkItemImg, PH, photoOpen, photoClose, galAll, GAL, CH, sights, nearSight, renderChat, chatOpenConv, chatState, TB, tapi, renderTube, tubeUploadForm, REC, toggleRec, metroSt, openTravel, travelTo, buyPet, petsLive, homeSpot, PETS, petMesh, villas, islPorts, buyVilla, myProps, updatePlane, fleetList, spawnSky, get mySky() { return mySky; }, spyPhoto, CHARS, ownsChar, ISLANDS, islandAt, islChests, ykPrize, groundAt, heightAt2: (x, z) => heightAt(x, z), YK, ykStart, ykRemove, ykTick, kisLeave, redRoom, renderYokaiBook, buildOkiku, get renderer() { return renderer; }, towerLocal, applyTowerSetup, HELI_SKINS, myProps, sellProp, buyPlot, temples, plots, hForm, hAdm, hapi, applyTune, renderGarage, openPhone, boardPlane, get pboard() { return P.pboard; }, finds, startPick, FIND, enterHotel, leaveHotel, get HT() { return HT; }, hcabs, hChoose, hPanel, hCall, get hotel() { return hotel; }, get figMesh() { return figMesh; }, hInside, hCenter, hFront, get hMaze() { return hMaze; }, F666, snapshot, restoreVeh, planeMesh, get BM() { return BM; }, startBM, endBM, bmHalls, openBadminton, bmFinish, hitEnemy, startBoss, usePortal, get boss() { return boss; }, get portal() { return portal; }, ARENA, etemples, hitTemple, harbors, makeShip, summonVehicle, attachKatana, updatePlane, inp, planes, PLANE_INFO, KATA, buildKatana, KAT, towersList, rideLift, buyTower, openLift, placeBy, towerAt, surfaceBelow, GESTURES, buildHumanoid, animH, playerCfg, scene, camera, NET, others, sendEmote, openPhone, doSpecial: () => doSpecial(stats()), summonVehicle, setWeather, get myRide() { return myRide; }, VEH, STYLES, doLogin, buySkin, buyKatana, KATANAS, get vm() { return vmKatana; }, openShop, usePower, POWERS, selectPower, enemyTarget: () => enemies.find(e => !e.dead), arenas, openDuel, startDuel, DUELS, onRoad, get duel() { return duel; }, S, P, C, G, places, etemples, temples, plots, airports, cars, planes, enemies, startGame, spawnPlane, enterVehicle, heightAt };
 })();
