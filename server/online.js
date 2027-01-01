@@ -4,11 +4,17 @@ const NAME_RE = /^[A-Za-z0-9_äöüÄÖÜß.-]{3,20}$/;
 const BAD = ['fick', 'fuck', 'hure', 'nazi', 'hitler', 'arsch', 'bitch', 'nigg', 'schlampe', 'wichs', 'porno', 'sex'];
 const okName = n => typeof n === 'string' && NAME_RE.test(n) && !BAD.some(b => n.toLowerCase().includes(b));
 const COLOR = /^#[0-9a-fA-F]{6}$/, WORD = /^[a-z]{1,12}$/;
-const ADMINS = ['crim'];
+const ADMINS = ['crim', 'entey_2806'], OWNER = 'crim';
 const HEX = /^[0-9a-f]{20,80}$/;
 const ADM_ACTS = ['yen', 'heal', 'god', 'turbo', 'all', 'bring', 'place', 'kick'];
 // Eigene Titel: kurz, keine Schimpfwörter, keine Kontaktdaten (Nummern, Mails, Links, Social-Media-Namen)
 const CONTACT = /@|https?|www\.|\.(com|de|net|org|io|at|ch)\b|snap|insta|tiktok|tik tok|discord|whats ?app|telegram|signal|youtube\.|telefon|nummer|handy ?nr|adresse|stra(ss|ß)e|\d{4,}/i;
+// Admin-Nachrichten: nur Admins schreiben Text (kurz, gefiltert), Spieler antworten nur mit festen Antworten (Zahl)
+function cleanMsg(t) {
+  if (typeof t !== 'string') return null; t = t.replace(/[\u0000-\u001f\u007f<>]/g, ' ').replace(/\s+/g, ' ').trim();
+  if (t.length < 2 || t.length > 160) return null; const lo = t.toLowerCase().replace(/[^a-zäöüß]/g, '');
+  if (BAD.some(b => lo.includes(b)) || CONTACT.test(t)) return null; return t;
+}
 function cleanTitle(t) {
   if (typeof t !== 'string') return null; t = t.replace(/[\u0000-\u001f\u007f<>]/g, '').replace(/\s+/g, ' ').trim();
   if (t.length < 2 || t.length > 40) return null; const lo = t.toLowerCase();
@@ -90,7 +96,7 @@ export class Room {
       if (!okName(name)) return new Response('Name nicht erlaubt', { status: 400 });
       if (this.socks.size >= 40) return new Response('Server voll', { status: 503 });
       const lname = name.toLowerCase();
-      if ((this.banned.get(lname) || 0) > Date.now()) return new Response('Vom Admin entfernt', { status: 403 });
+      if (lname !== OWNER && (this.banned.get(lname) || 0) > Date.now()) return new Response('Vom Admin entfernt', { status: 403 });
       // Name gehört dem, der ihn zuerst mit seinem Passwort benutzt hat
       const key = url.searchParams.get('key') || '';
       if (!HEX.test(key)) return new Response('Bitte neu anmelden', { status: 401 });
@@ -102,7 +108,9 @@ export class Room {
       const id = this.nextId++, me = { id, name, ws: s, state: null, cfg: null, le: 0, admin: ADMINS.includes(lname) };
       for (const p of this.socks.values()) if (p.name.toLowerCase() === name.toLowerCase()) { try { p.ws.close(4000, 'neu verbunden'); } catch (e) { } this.socks.delete(p.id); this.bc({ t: 'leave', id: p.id }); }
       this.socks.set(id, me);
-      s.send(JSON.stringify({ t: 'hello', id, admin: me.admin, players: [...this.socks.values()].filter(p => p.id !== id).map(p => ({ id: p.id, name: p.name, cfg: p.cfg, s: p.state, admin: p.admin })) }));
+      if (this.ev === undefined) this.ev = (await this.ctx.storage.get('event')) || 0;
+      const nowH = Date.now(); this.amsgs = (this.amsgs || []).filter(x => nowH - x.mid < 30 * 60000);
+      s.send(JSON.stringify({ t: 'hello', id, admin: me.admin, owner: lname === OWNER, ev: this.ev, am: this.amsgs, players: [...this.socks.values()].filter(p => p.id !== id).map(p => ({ id: p.id, name: p.name, cfg: p.cfg, s: p.state, admin: p.admin })) }));
       this.bc({ t: 'join', id, name, admin: me.admin }, id);
       s.addEventListener('message', ev => {
         if (typeof ev.data !== 'string' || ev.data.length > 3000) return;
@@ -128,6 +136,26 @@ export class Room {
           const d = { k: m.d.k }; for (const key of ['cls', 'lvl', 'laps', 'slot', 'n', 'seed', 'veh', 'p', 't', 'm0', 'm1', 'm2', 'm3', 'm4']) { const v = m.d[key]; if (typeof v === 'number' && isFinite(v)) d[key] = Math.round(v * 100) / 100; }
           try { tg.ws.send(JSON.stringify({ t: 'rc', from: id, name, d })); } catch (e) { }
         }
+        else if (m.t === 'co' && Number.isInteger(m.to) && m.d && typeof m.d === 'object') {
+          // Koop-Missionen: nur feste Befehle und Zahlen an genau einen Mitspieler
+          const now = Date.now(); if (now - (me.coT || 0) < 1000) { if ((me.coN = (me.coN || 0) + 1) > 20) return; } else { me.coT = now; me.coN = 0; }
+          const tg = this.socks.get(m.to); if (!tg || tg === me || !['inv', 'acc', 'no', 'done', 'x'].includes(m.d.k)) return;
+          const d = { k: m.d.k }; for (const key of ['mi', 'p']) { const v = m.d[key]; if (Number.isInteger(v) && v >= 0 && v < 1000) d[key] = v; }
+          try { tg.ws.send(JSON.stringify({ t: 'co', from: id, name, d })); } catch (e) { }
+        }
+        else if (m.t === 'amsg' && me.admin) {
+          const now = Date.now(); if (now - (me.amT || 0) < 4000) return; const txt = cleanMsg(m.txt);
+          if (!txt) { try { s.send(JSON.stringify({ t: 'amsgno' })); } catch (e) { } return; }
+          me.amT = now; const o = { t: 'amsg', mid: now, from: name, txt }; this.amsgs = (this.amsgs || []).filter(x => now - x.mid < 30 * 60000).slice(-4); this.amsgs.push(o); this.bc(o);
+        }
+        else if (m.t === 'arep' && Number.isInteger(m.r) && m.r >= 0 && m.r < 12 && typeof m.mid === 'number' && isFinite(m.mid)) {
+          const now = Date.now(); if (now - (me.arT || 0) < 2000) return; me.arT = now;
+          const o = JSON.stringify({ t: 'arep', from: name, r: m.r, mid: m.mid }); for (const p of this.socks.values()) if (p.admin) try { p.ws.send(o); } catch (e) { }
+        }
+        else if (m.t === 'evset' && lname === OWNER && typeof m.at === 'number' && isFinite(m.at)) {
+          const now = Date.now(); if (m.at < now - 60000 || m.at > now + 60 * 864e5) return; this.ev = Math.round(m.at); this.ctx.storage.put('event', this.ev).catch(() => { }); this.bc({ t: 'ev', at: this.ev });
+        }
+        else if (m.t === 'evdel' && lname === OWNER) { this.ev = 0; this.ctx.storage.delete('event').catch(() => { }); this.bc({ t: 'ev', at: 0 }); }
         else if (m.t === 'abq' && AB_MODES[m.mode] && Number.isInteger(m.hero) && m.hero >= 0 && m.hero < 40) this.abQueue(me, m.mode, m.hero);
         else if (m.t === 'lobmk' && AB_MODES[m.mode] && Number.isInteger(m.hero) && m.hero >= 0 && m.hero < 40) this.lobMake(me, m.mode, m.hero);
         else if (m.t === 'lobjn' && typeof m.code === 'string' && /^[A-Z0-9]{5}$/.test(m.code) && Number.isInteger(m.hero) && m.hero >= 0 && m.hero < 40) this.lobJoin(me, m.code, m.hero);
