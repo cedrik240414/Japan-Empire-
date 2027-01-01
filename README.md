@@ -123,3 +123,6 @@ Three.js (MIT-Lizenz) liegt in `vendor/`.
 - 🍱 8 Restaurants zum Heilen (Onigiri bis Bento-Deluxe mit Schutz)
 - 🤫 Secret: Haus mit Garage zum Aufbrechen – „Wir sind in einer Simulation“, Molotowcocktails und ein Italien-Empire-Bild
 - 🧪 Seltsamer Trank in einem Haus → Aufwachen im Container → Parcours in dunkler Lagerhalle ohne Kräfte, mit Checkpoints und Belohnung
+- 🗡 Laserschwert mit Werkstatt-App: normal, zwei Schwerter (beide Hände) oder Doppelklinge; 4 Griff-Formen, Laser-Farbe(n), Griff-, Kopf-, Knauf- und Ring-Farbe
+- 🌟 Wurfsterne (Tempel-Shop) und 🍾 Molotowcocktails als Wurfwaffe (Taste T / Knopf „Werfen“)
+- ⚡ 5 Schnellfeuer-Kräfte (gedrückt halten = Dauerfeuer): Feuer-Dauerfeuer, Eissplitter-Gewehr, Blitz-MG, Ki-Minigun, Sternen-Schnellfeuer

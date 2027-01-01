@@ -2377,6 +2377,13 @@ for (const [eid, en, col, cat, tier] of ELEMENTS) for (const [fid, fn, price, ma
   const id = eid + '-' + fid; if (id === 'ki-welle') continue;
   POWERS.push({ id, cat, name: en.endsWith('-') ? en + fn[0].toUpperCase() + fn.slice(1) : en + fn, price: Math.round(price * tier / 50) * 50, mana, cd, color: col, desc: desc.replace('ELEMENT', en.replace('-', '').replace(/^Erd$/, 'Erde').replace(/^Drachen$/, 'Drachenfeuer').replace(/^Sternen$/, 'Sternenlicht')), gen: { el: eid, form: fid, tier }, });
 }
+// Schnellfeuer-Kräfte: Taste gedrückt halten = Dauerfeuer
+POWERS.push(
+  { id: 'feuersalve', cat: 'magic', name: 'Feuer-Dauerfeuer', price: 2400, mana: 2, cd: .09, color: '#ff6a1a', rapid: { dmg: 9, sp: 95, sz: .2 }, desc: 'Gedrückt halten: feuert superschnell kleine Feuerkugeln ab!' },
+  { id: 'eisgewehr', cat: 'magic', name: 'Eissplitter-Gewehr', price: 2600, mana: 2, cd: .075, color: '#bff1ff', rapid: { dmg: 7, sp: 120, sz: .16, slow: 1 }, desc: 'Gedrückt halten: Eissplitter im Sekundentakt – verlangsamt Gegner.' },
+  { id: 'blitzhagel', cat: 'magic', name: 'Blitz-Maschinengewehr', price: 3200, mana: 3, cd: .11, color: '#fff36b', rapid: { dmg: 13, sp: 150, sz: .18 }, desc: 'Gedrückt halten: schießt Blitzkugeln wie ein Maschinengewehr.' },
+  { id: 'kiminigun', cat: 'anime', name: 'Ki-Minigun', price: 4000, mana: 1, cd: .05, color: '#4fc3ff', rapid: { dmg: 6, sp: 140, sz: .15 }, desc: 'Gedrückt halten: 20 Ki-Schüsse pro Sekunde!' },
+  { id: 'sternsturm', cat: 'anime', name: 'Sternen-Schnellfeuer', price: 5500, mana: 3, cd: .08, color: '#ff8cf0', rapid: { dmg: 12, sp: 130, sz: .2, spread: 3 }, desc: 'Gedrückt halten: drei Sternenschüsse gleichzeitig, immer wieder!' });
 // Die stärkste Kraft – gibt es NUR nach dem Sieg über den Boss (nicht im Shop, nicht über Admin)
 POWERS.push({ id: 'sonnenkaiser', cat: 'legend', name: 'Sonnenkaiser-Sturm', price: 60000, mana: 60, cd: 6, color: '#ffd23f', desc: 'Die stärkste Kraft im Spiel: goldener Strahl, Sonnen-Schockwelle und Meteore aus Licht – auf einmal.' });
 const POW = Object.fromEntries(POWERS.map(p => [p.id, p]));
@@ -2401,6 +2408,7 @@ const katLvl = id => (S.lvl && S.lvl['k:' + id]) || 1;
 const katUpCost = id => Math.round(KAT[id].price * .6 * katLvl(id) / 10) * 10;
 const katDmg = id => KAT[id].dmg * (1 + (katLvl(id) - 1) * .3);
 function buildSpear(k, sc = 1) {
+  if (k.saber) { const g = buildSaber(k, true); g.scale.setScalar(sc); return g; }
   const g = new T.Group();
   const M = (c, r, m, e) => new T.MeshStandardMaterial({ color: c, roughness: r, metalness: m, emissive: e || 0x000000, emissiveIntensity: e ? 1.4 : 0 });
   const shaft = new T.Mesh(new T.CylinderGeometry(.024, .028, 2.3, 8), M(k.hilt, .6, .1)); shaft.rotation.x = Math.PI / 2; shaft.position.z = .1; g.add(shaft);
@@ -2414,6 +2422,7 @@ function buildSpear(k, sc = 1) {
 }
 function buildKatana(k, sc = 1) {
   if (k.type === 'spear') return buildSpear(k, sc);
+  if (k.saber) { const g = buildSaber(k, false); g.scale.setScalar(sc); return g; }
   const g = new T.Group();
   const M = (c, r, m, e) => new T.MeshStandardMaterial({ color: c, roughness: r, metalness: m, emissive: e || 0x000000, emissiveIntensity: e ? 1.4 : 0 });
   const hilt = new T.Mesh(new T.CylinderGeometry(.022, .024, .26, 8), M(k.hilt, .9, 0)); hilt.rotation.x = Math.PI / 2; hilt.position.z = -.02; g.add(hilt);
@@ -2436,6 +2445,7 @@ function buildKatana(k, sc = 1) {
   return g;
 }
 function buildSaya(k) {
+  if (k.saber) { const g = buildSaber(k, false, true); g.position.z = .3; const w = new T.Group(); w.add(g); return w; }
   const g = new T.Group();
   const sa = new T.Mesh(new T.CylinderGeometry(.03, .026, .96, 8), new T.MeshStandardMaterial({ color: '#111014', roughness: .35, metalness: .3 }));
   sa.rotation.x = Math.PI / 2; sa.position.z = .62; g.add(sa);
@@ -2459,7 +2469,7 @@ const enemies = [], projectiles = [], effects = [], clones = [];
 let selChar = 0;
 
 function loadSave() { try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); return s && s.v === 1 ? s : null; } catch (e) { return null; } }
-function snapshot() { return { v: 1, brawl: S.brawl || null, arcade: S.arcade || {}, favs: S.favs || [], park: S.park || [], msDone: S.msDone || [], contacts: S.contacts || [], msCd: S.msCd || {}, train: S.train || {}, auras: S.auras || [], aura: S.aura || null, auraInt: S.auraInt == null ? 2 : S.auraInt, trailOff: !!S.trailOff, doener: S.doener || null, race: S.race || null, raceWins: S.raceWins || 0, homePriv: S.homePriv || 0, molo: S.molo || 0, moloOwn: S.moloOwn || 0, potCd: S.potCd || 0, pkDone: S.pkDone || 0, secretFound: S.secretFound || 0, dive: S.dive || 0, uwHint: S.uwHint || 0, biz: S.biz || {}, jewel: S.jewel || null, jobs: S.jobs || {}, crCd: S.crCd || {}, msCount: S.msCount || 0, packs: S.packs || [], sights: S.sights || [], sightPics: S.sightPics || [], trip: S.trip || null, villas: S.villas || [], pets: S.pets || [], spyPics: S.spyPics || [], islChest: S.islChest || {}, islFound: S.islFound || [], yokaiPrize: !!S.yokaiPrize, yokai: S.yokai, okikuHair: S.okikuHair, twSetup: S.twSetup, towers: S.towers, skins: S.skins, look: S.look, style: S.style, sxp: S.sxp, xp: S.xp, vehicles: S.vehicles, tune: S.tune, clock: G.clock, katanas: S.katanas, katana: S.katana, yen: S.yen, powers: S.powers, equip: S.equip, lvl: S.lvl, planes: S.planes, owned: S.owned, destroyed: S.destroyed, char: S.char, sel: S.sel, kills: S.kills, pos: HT && hotel ? [hotel.out.x, hotel.out.y, hotel.out.z] : YK.kis ? [YK.kis.back.x, YK.kis.back.y, YK.kis.back.z] : [P.pos.x, P.pos.y, P.pos.z], hp: P.hp, bossWon: !!S.bossWon, hotelWon: !!S.hotelWon, found: S.found || 0, veh: vehSnap(), saved: Date.now() }; }
+function snapshot() { return { v: 1, brawl: S.brawl || null, arcade: S.arcade || {}, favs: S.favs || [], park: S.park || [], msDone: S.msDone || [], contacts: S.contacts || [], msCd: S.msCd || {}, train: S.train || {}, auras: S.auras || [], aura: S.aura || null, auraInt: S.auraInt == null ? 2 : S.auraInt, trailOff: !!S.trailOff, doener: S.doener || null, race: S.race || null, raceWins: S.raceWins || 0, saber: S.saber || null, shur: S.shur || 0, thSel: S.thSel || 'shuriken', moloT: S.moloT || 0, homePriv: S.homePriv || 0, molo: S.molo || 0, moloOwn: S.moloOwn || 0, potCd: S.potCd || 0, pkDone: S.pkDone || 0, secretFound: S.secretFound || 0, dive: S.dive || 0, uwHint: S.uwHint || 0, biz: S.biz || {}, jewel: S.jewel || null, jobs: S.jobs || {}, crCd: S.crCd || {}, msCount: S.msCount || 0, packs: S.packs || [], sights: S.sights || [], sightPics: S.sightPics || [], trip: S.trip || null, villas: S.villas || [], pets: S.pets || [], spyPics: S.spyPics || [], islChest: S.islChest || {}, islFound: S.islFound || [], yokaiPrize: !!S.yokaiPrize, yokai: S.yokai, okikuHair: S.okikuHair, twSetup: S.twSetup, towers: S.towers, skins: S.skins, look: S.look, style: S.style, sxp: S.sxp, xp: S.xp, vehicles: S.vehicles, tune: S.tune, clock: G.clock, katanas: S.katanas, katana: S.katana, yen: S.yen, powers: S.powers, equip: S.equip, lvl: S.lvl, planes: S.planes, owned: S.owned, destroyed: S.destroyed, char: S.char, sel: S.sel, kills: S.kills, pos: HT && hotel ? [hotel.out.x, hotel.out.y, hotel.out.z] : YK.kis ? [YK.kis.back.x, YK.kis.back.y, YK.kis.back.z] : [P.pos.x, P.pos.y, P.pos.z], hp: P.hp, bossWon: !!S.bossWon, hotelWon: !!S.hotelWon, found: S.found || 0, veh: vehSnap(), saved: Date.now() }; }
 // Fahrzeug, in dem man sitzt, mitspeichern (damit es nach einem Update / Weiterspielen noch da ist)
 function vehSnap() {
   const v = P.veh; if (!v || BM) return null;
@@ -2516,7 +2526,7 @@ addEventListener('keydown', e => {
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(k)) e.preventDefault();
   if (!e.repeat) {
     if (k === 'KeyE') pressed.add('interact'); else if (k === 'KeyF') pressed.add('vehicle'); else if (k === 'KeyV') pressed.add('view');
-    else if (k === 'KeyM') pressed.add('map'); else if (k === 'KeyK') pressed.add('heroes'); else if (k === 'KeyH') pressed.add('help'); else if (k === 'KeyQ') pressed.add('power'); else if (k === 'KeyX') pressed.add('sheath'); else if (k === 'KeyG') pressed.add('special'); else if (k === 'KeyP') pressed.add('phone'); else if (k === 'KeyN') pressed.add('fleet'); else if (k === 'KeyR') toggleRec(); else if (k === 'KeyO') { if (PH.on) photoClose(); else photoOpen(); } else if (k === 'Enter' && PH.on) PH.snap = true; else if (k === 'KeyT') pressed.add('emotes'); else if (k === 'KeyL') pressed.add('flyaim');
+    else if (k === 'KeyM') pressed.add('map'); else if (k === 'KeyK') pressed.add('heroes'); else if (k === 'KeyH') pressed.add('help'); else if (k === 'KeyQ') pressed.add('power'); else if (k === 'KeyX') pressed.add('sheath'); else if (k === 'KeyG') pressed.add('special'); else if (k === 'KeyT') pressed.add('throw'); else if (k === 'KeyP') pressed.add('phone'); else if (k === 'KeyN') pressed.add('fleet'); else if (k === 'KeyR') toggleRec(); else if (k === 'KeyO') { if (PH.on) photoClose(); else photoOpen(); } else if (k === 'Enter' && PH.on) PH.snap = true; else if (k === 'KeyT') pressed.add('emotes'); else if (k === 'KeyL') pressed.add('flyaim');
     if (k === 'Space') pressed.add('jumpEdge');
     else if (/^Digit[1-6]$/.test(k)) selectPower(+k.slice(5) - 1);
   }
@@ -2530,9 +2540,9 @@ canvas.addEventListener('mousedown', e => {
   audio();
   if (!locked && !isTouch) { if (!PH.on) relock(); dragLook = true; }
   if (e.button === 0) { pressed.add('attack'); inp.attackHeld = true; }
-  if (e.button === 2) pressed.add('power');
+  if (e.button === 2) { pressed.add('power'); inp.powHeld = true; }
 });
-addEventListener('mouseup', e => { if (e.button === 0) inp.attackHeld = false; dragLook = false; });
+addEventListener('mouseup', e => { if (e.button === 0) inp.attackHeld = false; if (e.button === 2) inp.powHeld = false; dragLook = false; });
 canvas.addEventListener('contextmenu', e => e.preventDefault());
 // Maus wieder einfangen: nach jedem geschlossenen Menü, und mit Hinweis, falls der Browser es kurz verweigert (z. B. direkt nach Esc)
 function relock() {
@@ -2590,9 +2600,9 @@ document.querySelectorAll('#tbtns button').forEach(b => {
     else if (a === 'jump' || a === 'down') { touchState[a] = true; if (a === 'jump') pressed.add('jumpEdge'); }
     else if (a === 'sprint') { touchState.sprint = !touchState.sprint; b.style.background = touchState.sprint ? 'rgba(245,194,76,.85)' : ''; }
     else if (a === 'attack') { pressed.add('attack'); touchState.attack = true; }
-    else pressed.add(a);
+    else { pressed.add(a); if (a === 'power') touchState.power = true; }
   });
-  const up = () => { if (a === 'jump' || a === 'down') { if (touchState.gasUp || touchState.gasDn) b.style.background = ''; touchState.gasUp = touchState.gasDn = false; } if (a === 'jump' || a === 'down') touchState[a] = false; if (a === 'attack') touchState.attack = false; };
+  const up = () => { if (a === 'jump' || a === 'down') { if (touchState.gasUp || touchState.gasDn) b.style.background = ''; touchState.gasUp = touchState.gasDn = false; } if (a === 'jump' || a === 'down') touchState[a] = false; if (a === 'attack') touchState.attack = false; if (a === 'power') touchState.power = false; };
   b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); b.addEventListener('pointerleave', up);
 });
 
@@ -2753,6 +2763,8 @@ function updatePlayer(dt) {
   // Katana nach einer Weile ohne Kampf automatisch zurück auf den Rücken
   P.drawT = (P.drawT || 0) + dt; if (S.katana && !P.sheathed && P.drawT > 6 && !P.kata) { P.sheathed = true; attachKatana(); }
   if (pressed.has('power')) usePower();
+  else if ((keys.KeyQ || inp.powHeld || touchState.power) && S.equip[S.sel] && POW[S.equip[S.sel]] && POW[S.equip[S.sel]].rapid && (P.cds[S.equip[S.sel]] || 0) <= 0 && !G.ui) usePower();
+  if (pressed.has('throw')) throwWeapon();
 }
 function collide(pos, r, ground) {
   const l1 = nearColliders(pos.x, pos.z); if (!l1) return ground;
@@ -2897,6 +2909,7 @@ function gestureFor(id, pw) {
 function powerEffect(id, pw, st) {
   const L = lvlMul(id);
   const o = handOrigin();
+  if (pw.rapid) { const r = pw.rapid, d0 = aimDirFrom(o); P.cast = .25; for (let k = 0; k < (r.spread || 1); k++) { const d = d0.clone().applyAxisAngle(_v2.set(0, 1, 0), (r.spread ? (k - 1) * .09 : 0) + (rand() - .5) * .04); spawnProj('fire', o, d, 'p', r.dmg * st.mag, { speed: r.sp, color: pw.color, size: r.sz, boom: 0, slow: r.slow }); } if (rand() < .35) sfx('zap'); return; }
   if (pw.gen) { castGen(pw, o, st); return; }
   if (id === 'shield') { P.shield = 8; msg('Schutzschild aktiv!'); sfx('heal'); return; }
   if (id === 'regen') { P.regen = 10; sfx('heal'); return; }
@@ -7652,7 +7665,7 @@ function rcNet(m) {
 }
 /* ================= Einstellungen (Handy-App ⚙️) – gelten für dieses Gerät ================= */
 const KEY_ACTS = [['interact', '🤝 Benutzen / Reden', 'KeyE'], ['vehicle', '🚗 Ein-/Aussteigen', 'KeyF'], ['jump', '⬆️ Springen', 'Space'], ['sprint', '🏃 Rennen / Boost', 'ShiftLeft'], ['crouch', '🧎 Ducken', 'KeyC'],
-  ['power', '✨ Kraft', 'KeyQ'], ['sheath', '⚔️ Waffe weg', 'KeyX'], ['view', '🎥 Kamera wechseln', 'KeyV'], ['map', '🗺 Karte', 'KeyM'], ['phone', '📱 Handy', 'KeyP'], ['fleet', '🚘 Fahrzeuge', 'KeyN'], ['emotes', '😀 Emotes', 'KeyT']];
+  ['power', '✨ Kraft', 'KeyQ'], ['throw', '🌟 Werfen', 'KeyT'], ['sheath', '⚔️ Waffe weg', 'KeyX'], ['view', '🎥 Kamera wechseln', 'KeyV'], ['map', '🗺 Karte', 'KeyM'], ['phone', '📱 Handy', 'KeyP'], ['fleet', '🚘 Fahrzeuge', 'KeyN'], ['emotes', '😀 Emotes', 'KeyT']];
 const SET_DEF = { ctl: 'auto', sens: 1, inv: false, fov: 70, cam: 1, shadows: true, far: 1, res: 1, touchOp: 1, keys: {}, view: 'tps' };
 let SET = Object.assign({}, SET_DEF); try { Object.assign(SET, JSON.parse(localStorage.getItem('je.settings') || '{}')); } catch (e) { }
 const SETU = { wait: null, keyMap: {}, block: new Set() };
@@ -8163,7 +8176,7 @@ function inInteract(consider) {
   for (const d of IN.doors) if (near(d.pos, 3)) consider(d.pos, 2.2, '🚪 Haus betreten', () => inEnter('haus' + d.v, 'haus' + d.v, d.pos, 'Ein ganz normales Haus'));
   for (const r of IN.rest) if (near(r.desk, 4)) consider(r.desk, 2.4, '🍱 Essen bestellen (heilt dich)', () => openRest(r));
   const sc = IN.secret; if (sc) { if (near(sc.gdoor, 4) && !sc.open) consider(sc.gdoor, 3, sc.prog ? '🔓 Aufbrechen … ' + Math.round(sc.prog / 4 * 100) + ' %' : '🔓 Garagentor aufbrechen', () => { sc.hold = 4.2; });
-    if (sc.open) for (const m of sc.molo) if (m.mesh.visible && P.pos.distanceTo(m.pos) < 2) consider(m.pos, 2, '🍾 Molotowcocktails einpacken (5 Stück)', () => { m.mesh.visible = false; S.molo = (S.molo || 0) + 5; S.moloOwn = 1; sfx('coin'); save(); msg('🍾 +5 Molotowcocktails! Ausrüsten im Handy → Waffen (oder Taste G werfen).', true); }); }
+    if (sc.open) for (const m of sc.molo) if (m.mesh.visible && P.pos.distanceTo(m.pos) < 2) consider(m.pos, 2, '🍾 Molotowcocktails einpacken (5 Stück)', () => { m.mesh.visible = false; S.molo = (S.molo || 0) + 5; S.moloOwn = 1; S.moloT = Date.now() + 10 * 60000; S.thSel = 'molotov'; sfx('coin'); save(); msg('🍾 +5 Molotowcocktails! Ausgerüstet als Wurfwaffe – Taste T / Knopf „Werfen“.', true); }); }
 }
 function inTick(dt) {
   if (IN.cur) CR.inside = true;
@@ -8265,6 +8278,78 @@ function pkTick(dt) {
   if (!PKR.hud) { PKR.hud = document.createElement('div'); PKR.hud.id = 'pkhud'; PKR.hud.style.cssText = 'position:fixed;top:64px;left:50%;transform:translateX(-50%);z-index:9;background:rgba(17,17,24,.82);color:#fff;border:2px solid #ffd23f;border-radius:12px;padding:5px 14px;font-weight:800;pointer-events:none'; document.body.appendChild(PKR.hud); }
   PKR.hud.style.display = PKR.on ? '' : 'none'; PKR.hud.textContent = '🏃 Parcours · ⏱ ' + Math.floor(PKR.t) + ' s · Checkpoint ' + PKR.cp + '/' + (PKR.cps.length - 1) + ' · keine Kräfte!';
 }
+/* ================= Laserschwert-Werkstatt, Wurfsterne, Molotows ================= */
+const SABER0 = { mode: 'single', hs: 0, c1: '#3d8bff', c2: '#ff3b3b', grip: '#2a2a30', emit: '#c8ccd4', pom: '#c8ccd4', acc: '#ffd23f' };
+const HILTS = [{ n: 'Klassik', r: .026, len: .3 }, { n: 'Schlank', r: .02, len: .34 }, { n: 'Schwer', r: .032, len: .28 }, { n: 'Kreuz-Parierstange', r: .027, len: .3, cross: 1 }];
+const sab = () => Object.assign({}, SABER0, S.saber || {});
+function buildSaber(k, staff, noBlade) {
+  const c = sab(), hs = HILTS[c.hs] || HILTS[0], g = new T.Group(), M = (col, m = .85, r = .3) => new T.MeshStandardMaterial({ color: col, metalness: m, roughness: r });
+  const hl = staff ? .56 : hs.len, z0 = staff ? -hl / 2 : -.16, z1 = z0 + hl;
+  const grip = new T.Mesh(new T.CylinderGeometry(hs.r, hs.r, hl, 12), M(c.grip, .5, .5)); grip.rotation.x = Math.PI / 2; grip.position.z = (z0 + z1) / 2; g.add(grip);
+  for (let i = 1; i < (staff ? 9 : 5); i++) { const rg = new T.Mesh(new T.TorusGeometry(hs.r + .002, .004, 4, 12), M(c.acc)); rg.position.z = z0 + i * hl / (staff ? 9 : 5); g.add(rg); }
+  const bt = new T.Mesh(new T.BoxGeometry(.016, .02, .04), M(c.acc, .3, .4)); bt.position.set(0, hs.r + .006, z0 + hl * .6); g.add(bt);
+  const emitter = (z, dir) => { const e = hs.n === 'Schlank' ? new T.Mesh(new T.CylinderGeometry(hs.r * 1.5, hs.r, .07, 12), M(c.emit)) : new T.Mesh(new T.CylinderGeometry(hs.r * 1.35, hs.r * 1.35, .07, 12), M(c.emit)); e.rotation.x = dir * Math.PI / 2; e.position.z = z + dir * .035; g.add(e);
+    if (hs.n === 'Schwer') for (const s2 of [-1, 1]) { const pr = new T.Mesh(new T.BoxGeometry(.01, .012, .06), M(c.emit)); pr.position.set(s2 * hs.r * 1.2, 0, z + dir * .08); g.add(pr); } };
+  if (staff) { emitter(z1, 1); emitter(z0, -1); } else { emitter(z1, 1); const pm = new T.Mesh(new T.CylinderGeometry(hs.r * 1.2, hs.r * .8, .05, 12), M(c.pom)); pm.rotation.x = Math.PI / 2; pm.position.z = z0 - .025; g.add(pm); }
+  if (!noBlade) { const blade = (zs, dir, col) => { const L = staff ? .95 : 1.05, zc = zs + dir * (L / 2 + .07);
+      const core = new T.Mesh(new T.CylinderGeometry(.016, .018, L, 8), new T.MeshBasicMaterial({ color: col === '#111111' ? '#222' : '#ffffff' })); core.rotation.x = Math.PI / 2; core.position.z = zc; g.add(core);
+      const gl = new T.Mesh(new T.CylinderGeometry(.04, .044, L + .04, 10), new T.MeshBasicMaterial({ color: col, transparent: true, opacity: col === '#111111' ? .85 : .6, blending: col === '#111111' ? T.NormalBlending : T.AdditiveBlending, depthWrite: false })); gl.rotation.x = Math.PI / 2; gl.position.z = zc; g.add(gl);
+      const ou = new T.Mesh(new T.CylinderGeometry(.08, .085, L + .1, 10), new T.MeshBasicMaterial({ color: col === '#111111' ? '#f2f2f2' : col, transparent: true, opacity: .16, blending: T.AdditiveBlending, depthWrite: false })); ou.rotation.x = Math.PI / 2; ou.position.z = zc; g.add(ou);
+      const tip = new T.Mesh(new T.SphereGeometry(.042, 8, 6), gl.material); tip.position.z = zs + dir * (L + .08); g.add(tip);
+      if (hs.cross && dir > 0) for (const s2 of [-1, 1]) { const cq = new T.Mesh(new T.CylinderGeometry(.025, .025, .17, 8), gl.material); cq.rotation.z = Math.PI / 2; cq.position.set(s2 * .11, 0, zs + .04); g.add(cq); } };
+    blade(z1, 1, k.glow || c.c1); if (staff) blade(z0, -1, c.c2); }
+  g.traverse(o => { if (o.isMesh) o.castShadow = !o.material.transparent; }); return g;
+}
+KATANAS.push({ id: 'laser', saber: true, name: 'Laserschwert', price: 8000, dmg: 64, hilt: '#2a2a30', tsuba: '#c8ccd4', blade: '#ffffff', desc: 'Leuchtende Energieklinge! In der Laserschwert-Werkstatt (📱 Handy) kannst du Griff, Teile, Farben und Einzel-, Doppel- oder Doppelklingen-Schwert einstellen.' });
+Object.defineProperties(KATANAS[KATANAS.length - 1], { type: { get: () => ({ dual: 'dual', staff: 'spear' })[sab().mode], enumerable: true }, glow: { get: () => sab().c1, enumerable: true }, glow2: { get: () => sab().c2, enumerable: true }, blade2: { get: () => sab().mode === 'dual' ? '#ffffff' : undefined, enumerable: true } });
+KAT.laser = KATANAS[KATANAS.length - 1];
+const SAB_COL = ['#3d8bff', '#ff3b3b', '#3dff6b', '#b04cff', '#ffd23f', '#ff8a1a', '#f2f2f2', '#4ff6ff', '#ff4fd8', '#111111'];
+const SAB_MET = ['#c8ccd4', '#8a8e96', '#2a2a30', '#111111', '#d4af37', '#b87333', '#f2f2f2', '#c62f2f', '#1f6fd0', '#2f8a4a'];
+function renderSaber() {
+  const c = sab(), own = S.katanas.includes('laser'), sw = (key, pal) => `<div class="opts" style="gap:4px">${pal.map(col => `<button class="opt" data-sc="${key}:${col}" style="width:30px;height:30px;padding:0;border-radius:50%;background:${col};border:3px solid ${c[key] === col ? '#fff' : 'transparent'}"></button>`).join('')}<input type="color" data-sci="${key}" value="${c[key]}" style="width:34px;height:30px;border:0;background:none"></div>`;
+  let h = phoneHead('🗡 Laserschwert-Werkstatt');
+  if (!own) h += `<p class="pnote">Du hast noch kein Laserschwert. Kauf es hier oder im Tempel-Shop (Katana-Tab).</p><button class="buy" data-sbuy="1" ${S.yen < 8000 ? 'disabled' : ''}>Laserschwert kaufen · ¥8.000</button>`;
+  h += `<div class="sub2">Art</div><div class="opts">${[['single', '⚔️ Normal'], ['dual', '⚔️⚔️ Zwei Schwerter (beide Hände)'], ['staff', '🔱 Doppelklinge']].map(([m, n]) => `<button class="opt ${c.mode === m ? 'on' : ''}" data-sm="${m}">${n}</button>`).join('')}</div>
+   <div class="sub2">Griff-Form</div><div class="opts">${HILTS.map((x, i) => `<button class="opt ${c.hs === i ? 'on' : ''}" data-sh="${i}">${x.n}</button>`).join('')}</div>
+   <div class="sub2">Laser-Farbe${c.mode !== 'single' ? ' (Klinge 1)' : ''}</div>${sw('c1', SAB_COL)}${c.mode !== 'single' ? '<div class="sub2">Laser-Farbe Klinge 2</div>' + sw('c2', SAB_COL) : ''}
+   <div class="sub2">Griff</div>${sw('grip', SAB_MET)}<div class="sub2">Klingen-Kopf (Emitter)</div>${sw('emit', SAB_MET)}<div class="sub2">Knauf</div>${sw('pom', SAB_MET)}<div class="sub2">Ringe & Knopf</div>${sw('acc', SAB_MET)}
+   ${own ? `<button class="buy" data-seq="1">${S.katana === 'laser' ? '✓ In der Hand' : 'Ausrüsten'}</button>` : ''}<p class="pnote">Tipp: Die Änderungen siehst du sofort an deiner Figur.</p>`;
+  return h;
+}
+function wireSaber(b) {
+  const upd = (k, v) => { S.saber = Object.assign(sab(), { [k]: v }); if (S.katana === 'laser') { P.sheathed = false; attachKatana(); } save(); renderPhone(); };
+  b.querySelectorAll('[data-sm]').forEach(x => x.onclick = () => upd('mode', x.dataset.sm));
+  b.querySelectorAll('[data-sh]').forEach(x => x.onclick = () => upd('hs', +x.dataset.sh));
+  b.querySelectorAll('[data-sc]').forEach(x => x.onclick = () => { const [k, v] = x.dataset.sc.split(':'); upd(k, v); });
+  b.querySelectorAll('[data-sci]').forEach(x => x.onchange = () => upd(x.dataset.sci, x.value));
+  b.querySelectorAll('[data-sbuy]').forEach(x => x.onclick = () => { buyKatana('laser'); renderPhone(); });
+  b.querySelectorAll('[data-seq]').forEach(x => x.onclick = () => { S.katana = 'laser'; P.sheathed = false; attachKatana(); save(); sfx('zap'); renderPhone(); });
+}
+/* ----- Wurfwaffen: Taste T (Handy: Knopf „Werfen“) ----- */
+const MOLS = [], FIRES = [];
+let thCd = 0, thEl = null;
+function throwWeapon() {
+  if (P.veh || P.dead > 0 || G.ui || thCd > 0) return; const sel = S.thSel || 'shuriken';
+  if (PKR.on) return msg('🚫 Im Parcours keine Waffen!');
+  const o = handOrigin(), d = aimDirFrom(o), st = stats();
+  if (sel === 'shuriken') { if (!(S.shur > 0)) return msg('🌟 Keine Wurfsterne mehr – kauf welche im Tempel-Shop (Katana-Tab)!'); S.shur--; thCd = .22; spawnProj('shuriken', o, d, 'p', 30 * st.str); P.punch = 1; sfx('zap'); }
+  else { if (!(S.molo > 0)) return msg('🍾 Keine Molotowcocktails. Die gibt es nur an einem geheimen Ort …'); S.molo--; thCd = .8; P.punch = 1; sfx('jump');
+    const m = new T.Group(), bt = new T.Mesh(new T.CylinderGeometry(.08, .11, .34, 8), new T.MeshStandardMaterial({ color: '#4a7a2a' })), fl = new T.Mesh(new T.SphereGeometry(.09, 6, 4), new T.MeshBasicMaterial({ color: '#ffb020' })); fl.position.y = .24; m.add(bt, fl); m.position.copy(o); scene.add(m);
+    MOLS.push({ m, v: d.clone().multiplyScalar(24).add(_v.set(0, 6, 0)), t: 0 }); }
+  save();
+}
+function thTick(dt) {
+  thCd = Math.max(0, thCd - dt);
+  for (let i = MOLS.length - 1; i >= 0; i--) { const q = MOLS[i]; q.t += dt; q.v.y -= 22 * dt; q.m.position.addScaledVector(q.v, dt); q.m.rotation.x += dt * 9; particles.emit(q.m.position, 1, '#ff9a2a', { speed: .5, size: .5, life: .3 });
+    const p = q.m.position, g = groundAt(p.x, p.z); if (p.y <= Math.max(g, -.6) || q.t > 5 || (q.t > .1 && inSolid(p.x, p.y, p.z))) { scene.remove(q.m); MOLS.splice(i, 1); sfx('boom'); C.shake = .15;
+      particles.emit(p, 40, '#ff7a1a', { speed: 7, size: 1.4, life: .6 }); FIRES.push({ p: new T.Vector3(p.x, Math.max(g, -.5), p.z), t: 6, tick: 0 }); } }
+  for (let i = FIRES.length - 1; i >= 0; i--) { const f = FIRES[i]; f.t -= dt; f.tick -= dt; for (let k = 0; k < 3; k++) particles.emit(_v.set(f.p.x + (rand() - .5) * 5, f.p.y + .2, f.p.z + (rand() - .5) * 5), 1, rand() < .5 ? '#ff5a1a' : '#ffd23f', { speed: 1, size: 1.4, life: .7, up: 3 });
+    if (f.tick <= 0) { f.tick = .5; for (const e of enemies) if (!e.dead && Math.hypot(e.pos.x - f.p.x, e.pos.z - f.p.z) < 3.4) hitEnemy(e, 14, _v2.set(0, 1, 0)); if (!P.veh && Math.hypot(P.pos.x - f.p.x, P.pos.z - f.p.z) < 2.6 && P.pos.y - f.p.y < 2) hurtPlayer(6); }
+    if (f.t <= 0) FIRES.splice(i, 1); }
+  if (!thEl) { thEl = document.createElement('div'); thEl.id = 'thhud'; thEl.style.cssText = 'position:fixed;left:12px;bottom:12px;z-index:8;background:rgba(17,17,24,.78);color:#fff;border:2px solid #9aa3ad;border-radius:10px;padding:3px 10px;font-weight:800;font-size:13px;pointer-events:none'; document.body.appendChild(thEl); }
+  const sel = S.thSel || 'shuriken', n = sel === 'shuriken' ? S.shur || 0 : S.molo || 0, show = G.state === 'play' && ((S.shur || 0) + (S.molo || 0) > 0) && !P.veh;
+  thEl.style.display = show ? '' : 'none'; if (show) thEl.textContent = (sel === 'shuriken' ? '🌟 Wurfsterne ' : '🍾 Molotow ') + n + (isTouch ? ' · Werfen' : ' · T werfen');
+}
 function flashShot() { const f = $('flash'); if (!f) return; f.style.background = '#fff'; f.style.opacity = .8; setTimeout(() => { f.style.opacity = 0; f.style.background = ''; }, 120); }
 function msGoal(text, pos) { MS.goal = { text, pos: pos ? pos.clone ? pos.clone() : new T.Vector3(pos.x, pos.y || 0, pos.z) : null }; }
 function msStart(id) {
@@ -8322,7 +8407,7 @@ function strTick(dt) {
 function strClear() { const s = MS.str; if (!s) return; scene.remove(s.h.root); scene.remove(s.q); MS.str = null; MS.goal = null; msClean(); }
 /* ----- Ticken, Interaktion, Anzeige ----- */
 function missionTick(dt) {
-  sneakHud(); doenerTick(dt); gymTick(dt); raceTick(dt); crRoofTick(); inTick(dt); uwTick(dt); { const hs = P.veh ? 0 : Math.hypot(P.vel.x, P.vel.z); trailTick(dt, hs); auraTick(dt); }
+  sneakHud(); doenerTick(dt); gymTick(dt); raceTick(dt); crRoofTick(); inTick(dt); thTick(dt); uwTick(dt); { const hs = P.veh ? 0 : Math.hypot(P.vel.x, P.vel.z); trailTick(dt, hs); auraTick(dt); }
   if (!MS.init) { if (G.state !== 'play') return; msInit(); }
   if ((MS.hasT = (MS.hasT || 0) - dt) <= 0) { MS.hasT = .7; for (const id in MS.cs) { const c = MS.cs[id]; c.has = MISSIONS.some(m => m.giver === id && msAvail(m)); } }
   for (const id in MS.cs) { const c = MS.cs[id], dd = d2(P.pos, c.pos); c.beam.visible = c.has && !MS.cur && dd > 12 && dd < 2500; if (c.beam.visible) c.beam.material.opacity = .22 + Math.sin(G.time * 2) * .06; if (dd > 150) { c.bang.visible = false; c.ring.visible = false; continue; } if (dd < 10) { const w = Math.atan2(P.pos.x - c.pos.x, P.pos.z - c.pos.z); c.face += Math.atan2(Math.sin(w - c.face), Math.cos(w - c.face)) * Math.min(1, 4 * dt); } c.h.root.rotation.y = c.face; animH(c.h, dt, { speed: 0 });
@@ -9017,6 +9102,10 @@ function renderShop() {
         : `<button data-kid="${k.id}" ${S.yen < k.price ? 'disabled' : ''}>${S.yen < k.price ? 'Zu teuer' : 'Kaufen'}</button>`;
       return `<div class="item"><div class="t"><i style="background:${k.glow || k.blade}"></i>${k.name}</div><p>${k.desc}</p>${info}${btns}</div>`;
     }).join('');
+    $('items').insertAdjacentHTML('beforeend', `<div class="item"><div class="t"><i style="background:#9aa3ad"></i>🌟 Wurfsterne</div><p>Ninja-Wurfsterne zum Werfen (Taste T / Knopf „Werfen“). Du hast ${S.shur || 0}.</p><div class="p">20 Stück · ¥300</div><div style="display:flex;gap:6px"><button data-shb="1" ${S.yen < 300 ? 'disabled' : ''} style="flex:1">Kaufen</button><button data-ths="shuriken" style="flex:1;background:${(S.thSel || 'shuriken') === 'shuriken' ? '#2f6d3a' : '#33293b'}">${(S.thSel || 'shuriken') === 'shuriken' ? '✓ Ausgerüstet' : 'Ausrüsten'}</button></div></div>`
+      + (S.moloOwn ? `<div class="item"><div class="t"><i style="background:#ff7a1a"></i>🍾 Molotowcocktails</div><p>Setzen den Boden in Flammen. Nicht zu kaufen – nur am geheimen Ort. Du hast ${S.molo || 0}.</p><button data-ths="molotov" style="background:${S.thSel === 'molotov' ? '#2f6d3a' : '#33293b'}">${S.thSel === 'molotov' ? '✓ Ausgerüstet' : 'Ausrüsten'}</button></div>` : ''));
+    $('items').querySelectorAll('button[data-shb]').forEach(b => b.onclick = () => { if (S.yen < 300) return; S.yen -= 300; S.shur = (S.shur || 0) + 20; sfx('buy'); save(); renderShop(); });
+    $('items').querySelectorAll('button[data-ths]').forEach(b => b.onclick = () => { S.thSel = b.dataset.ths; sfx('zap'); save(); renderShop(); });
     $('items').querySelectorAll('button[data-kid]').forEach(b => b.onclick = () => buyKatana(b.dataset.kid));
     $('items').querySelectorAll('button[data-kup]').forEach(b => b.onclick = () => { const id = b.dataset.kup, c = katUpCost(id); if (S.yen < c || katLvl(id) >= MAXLVL) return; S.yen -= c; S.lvl['k:' + id] = katLvl(id) + 1; sfx('buy'); msg(KAT[id].name + ' ist jetzt Stufe ' + S.lvl['k:' + id] + '!', true); renderShop(); save(); });
     $('items').querySelectorAll('button[data-keq]').forEach(b => b.onclick = () => { const id = b.dataset.keq; S.katana = S.katana === id ? null : id; P.sheathed = false; attachKatana(); renderShop(); save(); });
@@ -9373,7 +9462,7 @@ let phoneApp = 'home', phoneArg = null;
 function openPhone(app = 'home', arg = null) { if (app === 'gallery' && phoneApp !== 'gallery') GAL.list = null; phoneApp = app; phoneArg = arg; if (app === 'map') { closeUI(); openUI('map'); return; } renderPhone(); if (G.ui !== 'phone') openUI('phone'); }
 const APPS = [
   ['map', '🗺', 'Karte', '#2f7a43'], ['style', '⚔', 'Kampfstil', '#c62f2f'], ['wardrobe', '👕', 'Kleider-schrank', '#7a3fb0'], ['skins', '🦸', 'Skins', '#e0a020'],
-  ['tube', '📺', 'Japan-Tube', '#d42424'], ['chat', '💬', 'Japan-Chat', '#25a85a'], ['gallery', '🖼', 'Galerie', '#7a5ac8'], ['sights', '📍', 'Sehens-würdig.', '#8a3aa8'], ['train', '💪', 'Training', '#c0392b'], ['jobs', '💼', 'Jobs', '#1f6fd0'], ['settings', '⚙️', 'Einstel-lungen', '#5a6070'], ['aura', '✨', 'Auras', '#8a3ac8'], ['missions', '🎯', 'Neben-missionen', '#b8860b'], ['contacts', '📇', 'Kontakte', '#3a6ea5'], ['fleet', '🚘', 'Meine Fahr-zeuge', '#c2410c'], ['pets', '🐾', 'Haus-tiere', '#b8743a'], ['garage', '🚗', 'Garage', '#1f4e9c'], ['weather', '⛅', 'Wetter', '#2fa6b5'], ['profile', '📊', 'Profil', '#5a5a64'], ['online', '🌐', 'Online', '#2f8f5b'], ['rank', '🏆', 'Rangliste', '#d4a017'], ['house', '🏠', 'Mein Haus', '#8a5a2a'], ['yokai', '👻', 'Yōkai-Buch', '#4a1a5a'], ['ptime', '⏱', 'Spiel-zeit', '#3a6ad4'], ['admin', '🛡', 'Admin', '#111'], ['hreq', '📨', 'Haus-Anträge', '#3a2a5a']];
+  ['tube', '📺', 'Japan-Tube', '#d42424'], ['chat', '💬', 'Japan-Chat', '#25a85a'], ['gallery', '🖼', 'Galerie', '#7a5ac8'], ['sights', '📍', 'Sehens-würdig.', '#8a3aa8'], ['train', '💪', 'Training', '#c0392b'], ['jobs', '💼', 'Jobs', '#1f6fd0'], ['saber', '🗡', 'Laserschwert', '#5a2a9a'], ['settings', '⚙️', 'Einstel-lungen', '#5a6070'], ['aura', '✨', 'Auras', '#8a3ac8'], ['missions', '🎯', 'Neben-missionen', '#b8860b'], ['contacts', '📇', 'Kontakte', '#3a6ea5'], ['fleet', '🚘', 'Meine Fahr-zeuge', '#c2410c'], ['pets', '🐾', 'Haus-tiere', '#b8743a'], ['garage', '🚗', 'Garage', '#1f4e9c'], ['weather', '⛅', 'Wetter', '#2fa6b5'], ['profile', '📊', 'Profil', '#5a5a64'], ['online', '🌐', 'Online', '#2f8f5b'], ['rank', '🏆', 'Rangliste', '#d4a017'], ['house', '🏠', 'Mein Haus', '#8a5a2a'], ['yokai', '👻', 'Yōkai-Buch', '#4a1a5a'], ['ptime', '⏱', 'Spiel-zeit', '#3a6ad4'], ['admin', '🛡', 'Admin', '#111'], ['hreq', '📨', 'Haus-Anträge', '#3a2a5a']];
 function phoneHead(title) { return `<div class="phd"><button class="pback" data-app="home">‹</button><h3>${title}</h3></div>`; }
 function chips(list, cur, attr) { return `<div class="opts">${list.map(([v, l]) => `<button class="opt ${String(v) === String(cur) ? 'on' : ''}" ${attr}="${esc(v)}">${l}</button>`).join('')}</div>`; }
 function swatches(list, cur, attr) { return `<div class="opts">${list.map(c => `<button class="sw ${c === cur ? 'on' : ''}" ${attr}="${c}" style="background:${c}" aria-label="${c}"></button>`).join('')}</div>`; }
@@ -9512,6 +9601,7 @@ function renderPhone() {
   else if (phoneApp === 'train') h = renderTrain();
   else if (phoneApp === 'settings') h = renderSettings();
   else if (phoneApp === 'jobs') h = renderJobs();
+  else if (phoneApp === 'saber') h = renderSaber();
   else if (phoneApp === 'aura') h = renderAuras();
   else if (phoneApp === 'contacts') h = renderContacts();
   else if (phoneApp === 'contact') h = renderContact(phoneArg);
@@ -9520,7 +9610,7 @@ function renderPhone() {
   b.querySelectorAll('[data-app]').forEach(x => x.onclick = () => openPhone(x.dataset.app));
   b.querySelectorAll('[data-buy]').forEach(x => x.onclick = () => { buySkin(+x.dataset.buy); renderPhone(); });
   b.querySelectorAll('[data-play]').forEach(x => x.onclick = () => { S.look = null; closeUI(); switchChar(+x.dataset.play); });
-  wireMissions(b); wireTrain(b); if (phoneApp === 'settings') wireSettings(b); wireWardrobe(b); wireStyles(b); wireGarage(b); if (phoneApp === 'fleet') wireFleet(b); if (phoneApp === 'tube') wireTube(b); if (phoneApp === 'chat') wireChat(b); if (phoneApp === 'gallery') wireGallery(b); if (phoneApp === 'pets') wirePets(b); wireAdmin(b); wireOnline(b); wireHouse(b); wireHouseAdmin(b); if (phoneApp === 'ptime' && $('ptre')) $('ptre').onclick = () => { PT.list = null; renderPhone(); }; if (phoneApp === 'yokai') wireYokaiBook(b);
+  wireMissions(b); if (phoneApp === 'saber') wireSaber(b); wireTrain(b); if (phoneApp === 'settings') wireSettings(b); wireWardrobe(b); wireStyles(b); wireGarage(b); if (phoneApp === 'fleet') wireFleet(b); if (phoneApp === 'tube') wireTube(b); if (phoneApp === 'chat') wireChat(b); if (phoneApp === 'gallery') wireGallery(b); if (phoneApp === 'pets') wirePets(b); wireAdmin(b); wireOnline(b); wireHouse(b); wireHouseAdmin(b); if (phoneApp === 'ptime' && $('ptre')) $('ptre').onclick = () => { PT.list = null; renderPhone(); }; if (phoneApp === 'yokai') wireYokaiBook(b);
 }
 function renderWardrobe() {
   const L = ensureLook(), owned = CHARS.map((c, i) => i).filter(ownsChar);
@@ -10198,7 +10288,7 @@ function toMenu() {
 }
 function applySave(s) {
   Object.assign(S, { skins: (s.skins || []).concat(s.skins && s.skins.includes(s.char || 0) ? [] : [s.char || 0]), look: s.look || null, style: s.style || 'samurai', sxp: s.sxp || {}, xp: s.xp || 0, vehicles: s.vehicles || [], tune: s.tune || {}, katanas: s.katanas || [], katana: s.katana || null, equip: s.equip || (s.powers || []).slice(0, SLOTS), lvl: s.lvl || {}, yen: s.yen, powers: s.powers || [], planes: s.planes || [], owned: s.owned || [], destroyed: s.destroyed || [], char: s.char || 0, sel: s.sel || 0, kills: s.kills || 0 });
-  S.towers = s.towers || []; S.bossWon = !!s.bossWon; S.hotelWon = !!s.hotelWon; S.found = s.found || 0; S.twSetup = s.twSetup || {}; S.yokai = s.yokai || {}; S.yokaiPrize = !!s.yokaiPrize; S.islChest = s.islChest || {}; S.islFound = s.islFound || []; S.spyPics = s.spyPics || []; S.villas = s.villas || []; S.pets = s.pets || []; S.trip = s.trip || null; S.packs = s.packs || []; S.favs = s.favs || []; S.park = s.park || []; S.msDone = s.msDone || []; S.contacts = s.contacts || []; S.msCd = s.msCd || {}; S.train = s.train || {}; S.auras = s.auras || []; S.aura = s.aura || null; S.auraInt = s.auraInt == null ? 2 : s.auraInt; S.trailOff = !!s.trailOff; S.doener = s.doener || null; S.race = s.race || null; S.raceWins = s.raceWins || 0; S.homePriv = s.homePriv || 0; S.molo = s.molo || 0; S.moloOwn = s.moloOwn || 0; S.potCd = s.potCd || 0; S.pkDone = s.pkDone || 0; S.secretFound = s.secretFound || 0; S.dive = s.dive || 0; S.uwHint = s.uwHint || 0; S.biz = s.biz || {}; S.jewel = s.jewel || null; S.jobs = s.jobs || {}; S.crCd = s.crCd || {}; S.msCount = s.msCount || 0; S.arcade = s.arcade || {}; S.brawl = s.brawl || null; S.sights = s.sights || []; S.sightPics = s.sightPics || []; S.okikuHair = s.okikuHair || null;
+  S.towers = s.towers || []; S.bossWon = !!s.bossWon; S.hotelWon = !!s.hotelWon; S.found = s.found || 0; S.twSetup = s.twSetup || {}; S.yokai = s.yokai || {}; S.yokaiPrize = !!s.yokaiPrize; S.islChest = s.islChest || {}; S.islFound = s.islFound || []; S.spyPics = s.spyPics || []; S.villas = s.villas || []; S.pets = s.pets || []; S.trip = s.trip || null; S.packs = s.packs || []; S.favs = s.favs || []; S.park = s.park || []; S.msDone = s.msDone || []; S.contacts = s.contacts || []; S.msCd = s.msCd || {}; S.train = s.train || {}; S.auras = s.auras || []; S.aura = s.aura || null; S.auraInt = s.auraInt == null ? 2 : s.auraInt; S.trailOff = !!s.trailOff; S.doener = s.doener || null; S.race = s.race || null; S.raceWins = s.raceWins || 0; S.saber = s.saber || null; S.shur = s.shur || 0; S.thSel = s.thSel || 'shuriken'; S.moloT = s.moloT || 0; S.homePriv = s.homePriv || 0; S.molo = s.molo || 0; S.moloOwn = s.moloOwn || 0; S.potCd = s.potCd || 0; S.pkDone = s.pkDone || 0; S.secretFound = s.secretFound || 0; S.dive = s.dive || 0; S.uwHint = s.uwHint || 0; S.biz = s.biz || {}; S.jewel = s.jewel || null; S.jobs = s.jobs || {}; S.crCd = s.crCd || {}; S.msCount = s.msCount || 0; S.arcade = s.arcade || {}; S.brawl = s.brawl || null; S.sights = s.sights || []; S.sightPics = s.sightPics || []; S.okikuHair = s.okikuHair || null;
   for (const id of S.towers) { const t = towersList.find(t => t.id === id); if (t && !t.owned) ownTower(t, false); }
   for (const id of S.villas) { const v = villas.find(v => v.id === id); if (v && !v.owned) ownVilla(v, false); }
   for (const id of S.owned) { const p = plots.find(p => p.id === id); if (p && !p.owned) ownPlot(p, false); }
@@ -10228,7 +10318,7 @@ function startGame(s) {
   if (s) applySave(s);
   else {
     let k = null; try { k = JSON.parse(sessionStorage.getItem('je.keep')); sessionStorage.removeItem('je.keep'); } catch (e) { }
-    k = k || {}; S.bossWon = !!k.bossWon; S.hotelWon = !!k.hotelWon; S.found = k.found || 0; S.twSetup = k.twSetup || {}; S.yokai = k.yokai || {}; S.yokaiPrize = !!k.yokaiPrize; S.islChest = k.islChest || {}; S.islFound = k.islFound || []; S.spyPics = k.spyPics || []; S.villas = []; S.pets = k.pets || []; S.packs = k.packs || []; S.favs = k.favs || []; S.park = k.park || []; S.msDone = k.msDone || []; S.contacts = k.contacts || []; S.msCd = k.msCd || {}; S.train = {}; S.auras = []; S.aura = null; S.trailOff = false; S.doener = null; S.race = null; S.raceWins = 0; S.homePriv = 0; S.molo = 0; S.moloOwn = 0; S.potCd = 0; S.pkDone = 0; S.secretFound = 0; S.dive = 0; S.uwHint = 0; S.biz = {}; S.jewel = null; S.jobs = {}; S.crCd = {}; S.msCount = 0; S.arcade = k.arcade || {}; S.brawl = k.brawl || null; S.sights = k.sights || []; S.sightPics = k.sightPics || []; S.okikuHair = k.okikuHair || null;
+    k = k || {}; S.bossWon = !!k.bossWon; S.hotelWon = !!k.hotelWon; S.found = k.found || 0; S.twSetup = k.twSetup || {}; S.yokai = k.yokai || {}; S.yokaiPrize = !!k.yokaiPrize; S.islChest = k.islChest || {}; S.islFound = k.islFound || []; S.spyPics = k.spyPics || []; S.villas = []; S.pets = k.pets || []; S.packs = k.packs || []; S.favs = k.favs || []; S.park = k.park || []; S.msDone = k.msDone || []; S.contacts = k.contacts || []; S.msCd = k.msCd || {}; S.train = {}; S.auras = []; S.aura = null; S.trailOff = false; S.doener = null; S.race = null; S.raceWins = 0; S.saber = null; S.shur = 0; S.thSel = 'shuriken'; S.moloT = 0; S.homePriv = 0; S.molo = 0; S.moloOwn = 0; S.potCd = 0; S.pkDone = 0; S.secretFound = 0; S.dive = 0; S.uwHint = 0; S.biz = {}; S.jewel = null; S.jobs = {}; S.crCd = {}; S.msCount = 0; S.arcade = k.arcade || {}; S.brawl = k.brawl || null; S.sights = k.sights || []; S.sightPics = k.sightPics || []; S.okikuHair = k.okikuHair || null;
     Object.assign(S, { skins: k.skins || (k.char != null ? [k.char] : []), look: k.look || null, style: k.style || 'samurai', sxp: k.sxp || {}, xp: k.xp || 0, vehicles: k.vehicles || [], tune: k.tune || {}, katanas: k.katanas || [], katana: k.katana || null,
       equip: k.equip || (k.powers || []).slice(0, SLOTS), lvl: k.lvl || {}, yen: selChar === 0 ? 800 : 300, powers: k.powers || [], planes: k.planes || [], towers: [], owned: [], destroyed: [], char: selChar, sel: 0, kills: k.kills || 0 });
   }
@@ -10282,5 +10372,5 @@ async function boot(data) {
 const hot = window.claude?.hot;
 if (hot && hot.ready) hot.ready(d => boot(d)); else boot(null);
 // Test-Hook
-window.__JE = { IN, PKR, inEnter, inLeave, potDrink, openRest, openAndo, staffRate, STAFF, UW, CR, JOBS, BIZ, bizShift, openBiz, crInteract, wSet, WTo: () => WT, SET: () => SET, setApply, keyMap, RT, RC, raceStart, raceEnd, openRaceMenu, rcNet, raceHostStart, gx, gz, ISLANDS, trAdd, trLvl, GYM, AURAS, exitVehicle, KB: () => KB, openKebab, doenerCash, closeUI, roads, harbors, stealthInteract, MS, MISSIONS, msStart, msEnd, CONTACTS, usePerk, etemples, temples, reserved, colliders, onRoad, hitEnemy, WT, civList, civDamage, wantedTick, places, enemies, towersList, plots, parkSet, PK, parkTake, cockpitTick, get myRide() { return myRide; }, get mySky() { return mySky; }, brLobInfo, brLobView, findInteract, TERM, airports, openCheckin, terminalInteract, BR, BRAWLERS, brawlLobby, brStart, brS, brNet, brTryFire, AR, arcHalls, openArcade, arcStart, sellVehicle, renderFleet, PACKS, openAnime, buyPack, summonPack, animeShops, hasPack, pkItemImg, PH, photoOpen, photoClose, galAll, GAL, CH, sights, nearSight, renderChat, chatOpenConv, chatState, TB, tapi, renderTube, tubeUploadForm, REC, toggleRec, metroSt, openTravel, travelTo, buyPet, petsLive, homeSpot, PETS, petMesh, villas, islPorts, buyVilla, myProps, updatePlane, fleetList, spawnSky, get mySky() { return mySky; }, spyPhoto, CHARS, ownsChar, ISLANDS, islandAt, islChests, ykPrize, groundAt, heightAt2: (x, z) => heightAt(x, z), YK, ykStart, ykRemove, ykTick, kisLeave, redRoom, renderYokaiBook, buildOkiku, get renderer() { return renderer; }, towerLocal, applyTowerSetup, HELI_SKINS, myProps, sellProp, buyPlot, temples, plots, hForm, hAdm, hapi, applyTune, renderGarage, openPhone, boardPlane, get pboard() { return P.pboard; }, finds, startPick, FIND, enterHotel, leaveHotel, get HT() { return HT; }, hcabs, hChoose, hPanel, hCall, get hotel() { return hotel; }, get figMesh() { return figMesh; }, hInside, hCenter, hFront, get hMaze() { return hMaze; }, F666, snapshot, restoreVeh, planeMesh, get BM() { return BM; }, startBM, endBM, bmHalls, openBadminton, bmFinish, hitEnemy, startBoss, usePortal, get boss() { return boss; }, get portal() { return portal; }, ARENA, etemples, hitTemple, harbors, makeShip, summonVehicle, attachKatana, updatePlane, inp, planes, PLANE_INFO, KATA, buildKatana, KAT, towersList, rideLift, buyTower, openLift, placeBy, towerAt, surfaceBelow, GESTURES, buildHumanoid, animH, playerCfg, scene, camera, NET, others, sendEmote, openPhone, doSpecial: () => doSpecial(stats()), summonVehicle, setWeather, get myRide() { return myRide; }, VEH, STYLES, doLogin, buySkin, buyKatana, KATANAS, get vm() { return vmKatana; }, openShop, usePower, POWERS, selectPower, enemyTarget: () => enemies.find(e => !e.dead), arenas, openDuel, startDuel, DUELS, onRoad, get duel() { return duel; }, S, P, C, G, places, etemples, temples, plots, airports, cars, planes, enemies, startGame, spawnPlane, enterVehicle, heightAt };
+window.__JE = { throwWeapon, renderSaber, buildSaber, sab, MOLS, FIRES, attachKatana, IN, PKR, inEnter, inLeave, potDrink, openRest, openAndo, staffRate, STAFF, UW, CR, JOBS, BIZ, bizShift, openBiz, crInteract, wSet, WTo: () => WT, SET: () => SET, setApply, keyMap, RT, RC, raceStart, raceEnd, openRaceMenu, rcNet, raceHostStart, gx, gz, ISLANDS, trAdd, trLvl, GYM, AURAS, exitVehicle, KB: () => KB, openKebab, doenerCash, closeUI, roads, harbors, stealthInteract, MS, MISSIONS, msStart, msEnd, CONTACTS, usePerk, etemples, temples, reserved, colliders, onRoad, hitEnemy, WT, civList, civDamage, wantedTick, places, enemies, towersList, plots, parkSet, PK, parkTake, cockpitTick, get myRide() { return myRide; }, get mySky() { return mySky; }, brLobInfo, brLobView, findInteract, TERM, airports, openCheckin, terminalInteract, BR, BRAWLERS, brawlLobby, brStart, brS, brNet, brTryFire, AR, arcHalls, openArcade, arcStart, sellVehicle, renderFleet, PACKS, openAnime, buyPack, summonPack, animeShops, hasPack, pkItemImg, PH, photoOpen, photoClose, galAll, GAL, CH, sights, nearSight, renderChat, chatOpenConv, chatState, TB, tapi, renderTube, tubeUploadForm, REC, toggleRec, metroSt, openTravel, travelTo, buyPet, petsLive, homeSpot, PETS, petMesh, villas, islPorts, buyVilla, myProps, updatePlane, fleetList, spawnSky, get mySky() { return mySky; }, spyPhoto, CHARS, ownsChar, ISLANDS, islandAt, islChests, ykPrize, groundAt, heightAt2: (x, z) => heightAt(x, z), YK, ykStart, ykRemove, ykTick, kisLeave, redRoom, renderYokaiBook, buildOkiku, get renderer() { return renderer; }, towerLocal, applyTowerSetup, HELI_SKINS, myProps, sellProp, buyPlot, temples, plots, hForm, hAdm, hapi, applyTune, renderGarage, openPhone, boardPlane, get pboard() { return P.pboard; }, finds, startPick, FIND, enterHotel, leaveHotel, get HT() { return HT; }, hcabs, hChoose, hPanel, hCall, get hotel() { return hotel; }, get figMesh() { return figMesh; }, hInside, hCenter, hFront, get hMaze() { return hMaze; }, F666, snapshot, restoreVeh, planeMesh, get BM() { return BM; }, startBM, endBM, bmHalls, openBadminton, bmFinish, hitEnemy, startBoss, usePortal, get boss() { return boss; }, get portal() { return portal; }, ARENA, etemples, hitTemple, harbors, makeShip, summonVehicle, attachKatana, updatePlane, inp, planes, PLANE_INFO, KATA, buildKatana, KAT, towersList, rideLift, buyTower, openLift, placeBy, towerAt, surfaceBelow, GESTURES, buildHumanoid, animH, playerCfg, scene, camera, NET, others, sendEmote, openPhone, doSpecial: () => doSpecial(stats()), summonVehicle, setWeather, get myRide() { return myRide; }, VEH, STYLES, doLogin, buySkin, buyKatana, KATANAS, get vm() { return vmKatana; }, openShop, usePower, POWERS, selectPower, enemyTarget: () => enemies.find(e => !e.dead), arenas, openDuel, startDuel, DUELS, onRoad, get duel() { return duel; }, S, P, C, G, places, etemples, temples, plots, airports, cars, planes, enemies, startGame, spawnPlane, enterVehicle, heightAt };
 })();
