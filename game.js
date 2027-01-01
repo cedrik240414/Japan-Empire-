@@ -2487,7 +2487,7 @@ const enemies = [], projectiles = [], effects = [], clones = [];
 let selChar = 0;
 
 function loadSave() { try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); return s && s.v === 1 ? s : null; } catch (e) { return null; } }
-function snapshot() { return { v: 1, brawl: S.brawl || null, arcade: S.arcade || {}, favs: S.favs || [], park: S.park || [], msDone: S.msDone || [], contacts: S.contacts || [], msCd: S.msCd || {}, train: S.train || {}, auras: S.auras || [], aura: S.aura || null, auraInt: S.auraInt == null ? 2 : S.auraInt, trailOff: !!S.trailOff, doener: S.doener || null, race: S.race || null, raceWins: S.raceWins || 0, gaCd: S.gaCd || 0, gaWins: S.gaWins || 0, saber: S.saber || null, shur: S.shur || 0, thSel: S.thSel || 'shuriken', moloT: S.moloT || 0, homePriv: S.homePriv || 0, molo: S.molo || 0, moloOwn: S.moloOwn || 0, potCd: S.potCd || 0, pkDone: S.pkDone || 0, secretFound: S.secretFound || 0, dive: S.dive || 0, uwHint: S.uwHint || 0, biz: S.biz || {}, jewel: S.jewel || null, jobs: S.jobs || {}, crCd: S.crCd || {}, msCount: S.msCount || 0, packs: S.packs || [], sights: S.sights || [], sightPics: S.sightPics || [], trip: S.trip || null, villas: S.villas || [], pets: S.pets || [], spyPics: S.spyPics || [], islChest: S.islChest || {}, islFound: S.islFound || [], yokaiPrize: !!S.yokaiPrize, yokai: S.yokai, okikuHair: S.okikuHair, twSetup: S.twSetup, towers: S.towers, skins: S.skins, look: S.look, style: S.style, sxp: S.sxp, xp: S.xp, vehicles: S.vehicles, tune: S.tune, clock: G.clock, katanas: S.katanas, katana: S.katana, yen: S.yen, powers: S.powers, equip: S.equip, lvl: S.lvl, planes: S.planes, owned: S.owned, destroyed: S.destroyed, char: S.char, sel: S.sel, kills: S.kills, pos: HT && hotel ? [hotel.out.x, hotel.out.y, hotel.out.z] : YK.kis ? [YK.kis.back.x, YK.kis.back.y, YK.kis.back.z] : [P.pos.x, P.pos.y, P.pos.z], hp: P.hp, bossWon: !!S.bossWon, hotelWon: !!S.hotelWon, found: S.found || 0, veh: vehSnap(), saved: Date.now() }; }
+function snapshot() { return { v: 1, brawl: S.brawl || null, arcade: S.arcade || {}, favs: S.favs || [], park: S.park || [], msDone: S.msDone || [], contacts: S.contacts || [], msCd: S.msCd || {}, train: S.train || {}, auras: S.auras || [], aura: S.aura || null, auraInt: S.auraInt == null ? 2 : S.auraInt, trailOff: !!S.trailOff, doener: S.doener || null, race: S.race || null, raceWins: S.raceWins || 0, gaCd: S.gaCd || 0, zoneFree: S.zoneFree || {}, handFound: S.handFound || 0, gaWins: S.gaWins || 0, saber: S.saber || null, shur: S.shur || 0, thSel: S.thSel || 'shuriken', moloT: S.moloT || 0, homePriv: S.homePriv || 0, molo: S.molo || 0, moloOwn: S.moloOwn || 0, potCd: S.potCd || 0, pkDone: S.pkDone || 0, secretFound: S.secretFound || 0, dive: S.dive || 0, uwHint: S.uwHint || 0, biz: S.biz || {}, jewel: S.jewel || null, jobs: S.jobs || {}, crCd: S.crCd || {}, msCount: S.msCount || 0, packs: S.packs || [], sights: S.sights || [], sightPics: S.sightPics || [], trip: S.trip || null, villas: S.villas || [], pets: S.pets || [], spyPics: S.spyPics || [], islChest: S.islChest || {}, islFound: S.islFound || [], yokaiPrize: !!S.yokaiPrize, yokai: S.yokai, okikuHair: S.okikuHair, twSetup: S.twSetup, towers: S.towers, skins: S.skins, look: S.look, style: S.style, sxp: S.sxp, xp: S.xp, vehicles: S.vehicles, tune: S.tune, clock: G.clock, katanas: S.katanas, katana: S.katana, yen: S.yen, powers: S.powers, equip: S.equip, lvl: S.lvl, planes: S.planes, owned: S.owned, destroyed: S.destroyed, char: S.char, sel: S.sel, kills: S.kills, pos: HT && hotel ? [hotel.out.x, hotel.out.y, hotel.out.z] : YK.kis ? [YK.kis.back.x, YK.kis.back.y, YK.kis.back.z] : [P.pos.x, P.pos.y, P.pos.z], hp: P.hp, bossWon: !!S.bossWon, hotelWon: !!S.hotelWon, found: S.found || 0, veh: vehSnap(), saved: Date.now() }; }
 // Fahrzeug, in dem man sitzt, mitspeichern (damit es nach einem Update / Weiterspielen noch da ist)
 function vehSnap() {
   const v = P.veh; if (!v || BM) return null;
@@ -3236,6 +3236,7 @@ function updateNPCs(dt) {
         if (n.dead <= 0) { n.dead = 0; n.hp = 40; n.flee = 0; const a = rand() * TAU, dd = 8 + rand() * p.size * .5; n.pos.set(p.x + Math.sin(a) * dd, 0, p.z + Math.cos(a) * dd); n.pos.y = groundAt(n.pos.x, n.pos.z); scene.remove(n.h.root); n.h = buildHumanoid(randomNpcCfg(Math.random)); n.h.root.position.copy(n.pos); scene.add(n.h.root); }
         continue;
       }
+      if (npcSleep(n, dt)) continue;
       if (P.veh && P.veh.type === 'car' && Math.abs(P.veh.speed) > 7 && n.pos.distanceTo(P.veh.pos) < 2.6) civDamage(n, Math.abs(P.veh.speed) * 3, _v.set(Math.sin(P.veh.yaw), 0, Math.cos(P.veh.yaw)));
       if (n.flee > 0) {
         n.flee -= dt; sp = 5.2; const want = Math.atan2(n.pos.x - P.pos.x, n.pos.z - P.pos.z); let df = want - n.face; df = Math.atan2(Math.sin(df), Math.cos(df)); n.face += df * Math.min(1, 6 * dt);
@@ -3243,10 +3244,10 @@ function updateNPCs(dt) {
       }
       else if (n.wait > 0) n.wait -= dt;
       else {
-        if (!n.tgt) { const a = rand() * TAU, dd = 6 + rand() * p.size * .6; n.tgt = [p.x + Math.sin(a) * dd, p.z + Math.cos(a) * dd]; }
+        if (!n.tgt) n.tgt = npcGoal(n, p);
         const dx = n.tgt[0] - n.pos.x, dz = n.tgt[1] - n.pos.z, l = Math.hypot(dx, dz);
         if (l < 1) { n.tgt = null; n.wait = 2 + rand() * 4; }
-        else { sp = 1.7; const want = Math.atan2(dx, dz); let df = want - n.face; df = Math.atan2(Math.sin(df), Math.cos(df)); n.face += df * Math.min(1, 5 * dt); n.pos.x += Math.sin(n.face) * sp * dt; n.pos.z += Math.cos(n.face) * sp * dt; }
+        else { sp = n.rush ? 2.8 : 1.7; const want = Math.atan2(dx, dz); let df = want - n.face; df = Math.atan2(Math.sin(df), Math.cos(df)); n.face += df * Math.min(1, 5 * dt); n.pos.x += Math.sin(n.face) * sp * dt; n.pos.z += Math.cos(n.face) * sp * dt; }
       }
       const g = collide(n.pos, .4, groundAt(n.pos.x, n.pos.z)); n.pos.y = g;
       if (Math.hypot(n.pos.x - P.pos.x, n.pos.z - P.pos.z) < 1) { n.tgt = null; }
@@ -3317,7 +3318,7 @@ function setFlightButtons(v) {
       if (a === 'sprint') t = pb(v.kind) === 'heli' ? 'Rennen' : 'BOOST';
       if (a === 'attack' && v.kind === 'fighter') t = 'Raketen';
       if (a === 'attack' && pb(v.kind) === 'blackbird') t = '📸 Foto';
-      if (v.type === 'plane' && v.kind !== 'heli') { if (a === 'sheath') t = '🔄 Salto'; if (a === 'power') t = '↪️ Rolle'; }
+      if (v.type === 'plane' && !PLANE_INFO[v.kind].heli) { if (a === 'sheath') t = '🔄 Salto'; if (a === 'power') t = '↪️ Rolle'; }
       if (a === 'vehicle') t = 'Aussteigen';
     }
     b.textContent = t;
@@ -6476,7 +6477,7 @@ function msSpotAt(spec, need) {
   return new T.Vector3(s.x, groundAt(s.x, s.z), s.z);
 }
 function msInit() {
-  MS.init = true; crBuild(); inBuild(); alienBuild(); gaEntrance(); uwBuild();
+  MS.init = true; crBuild(); inBuild(); alienBuild(); gaEntrance(); wdBuild(); uwBuild();
   for (const k in SITES) MS.sites[k] = msSpotAt(SITES[k], SITES[k][3]);
   for (const id in CONTACTS) {
     const c = CONTACTS[id], pos = (c.pos && c.pos()) || msSpotAt(c.at, c.garage || c.shop ? 8 : 3), h = buildHumanoid(c.cfg());
@@ -8562,6 +8563,118 @@ function gaEntrance() { const pl = placeBy.Osaka; const sp = pl && crSpot(pl, 60
   b.box('#ffd23f', sp.x, y + .55, sp.z - 2, 4, 1.1, .9); addCollider({ x: sp.x, z: sp.z - 2, hw: 2, hd: .45, top: y + 1.2 }); for (const [i, c] of [['●', '#ffd23f'], ['▲', '#3dff6b'], ['■', '#3d8bff']].entries()) { const t2 = wallText([i === 0 ? '●' : i === 1 ? '▲' : '■'], 1.2, 1.2, { bg: '#2a2a34', col: c }); t2.position.set(sp.x - 2 + i * 2, y + 3.2, sp.z - 4.82); scene.add(t2); }
   crFin(s); const lb = makeLabel('🎲 Spiele-Arena „Kodomo“', 1.2, { color: '#fff', bg: 'rgba(255,79,216,.9)', stroke: null }); lb.position.set(sp.x, y + 6.4, sp.z + 4.6); scene.add(lb);
   crNpc(hum({ outfit: 'suit', top: '#111', bottom: '#111', shirt: '#ff4fd8', acc1: '#ffd23f', hair: 'swept' }), sp.x, y, sp.z - 3.2, 0); GA.ent = { desk: new T.Vector3(sp.x, y, sp.z - .8) }; }
+/* ================= Welt: Taxi mit Kartenziel, harte Militärbasis, feindliche Reviere, Flughafen-Verkehr, NPC-Tagesablauf, Riesenhand ================= */
+GANGS.soldat = () => hum({ outfit: 'uniform', top: '#4b5320', bottom: '#4b5320', acc1: '#2f3420', shirt: '#3a3f2a', hair: 'buzz', hairC: '#1a1a1a' });
+function wdThug(kind, x, y, z, opt = {}) { const h = buildHumanoid(GANGS[kind]()), hp = opt.hp || 70;
+  const e = { h, ninja: false, guard: false, alert: true, patrol: null, baseFace: 0, seed: rand() * 9, gun: !!opt.gun, flee: 0, pos: new T.Vector3(x, y, z), vel: new T.Vector3(), face: 0, hp, max: hp, temple: { x, z, enemies: [] }, atk: 1, throwT: 1 + rand() * 2, punch: 0, side: 0, dead: 0, slow: 0, scale: 1, wander: null, bar: makeBar(1.2, 0xff3355), wd: 1 };
+  h.root.position.copy(e.pos); scene.add(h.root); scene.add(e.bar); enemies.push(e); return e; }
+const WD = { base: null, zones: [], taxis: [], tx: null, pick: false, hand: null, ap: [] };
+const wdBusy = () => HT || YK.zone || IN.cur || PKR.on || GA.on || BR.on || duel || P.dead > 0;
+/* --- Militärbasis: Soldaten, Scharfschützen auf den Wachtürmen, Flak gegen Flugzeuge --- */
+function wdBaseTick(dt) { const p = places.find(q => q.type === 'military'); if (!p) return; const B = WD.base || (WD.base = { on: false, e: [], t: 0, flak: 0, warn: 0 });
+  const d = Math.hypot(P.pos.x - p.x, P.pos.z - p.z), y = heightAt(p.x, p.z); B.e = B.e.filter(e => enemies.includes(e));
+  if (!B.on && d < 64 && !wdBusy() && P.pos.y < y + 120) { B.on = true; B.t = 0; B.kills = 0; msg('🚨 ALARM! Du bist in das Sperrgebiet der Militärbasis eingedrungen – die Soldaten greifen an!', true); sfx('boom');
+    for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const x = p.x + sx * 58, z = p.z + sz * 58, hy = heightAt(x, z) + 7.75; if (!B.col) addCollider({ x, z, hw: 2, hd: 2, top: hy }); const e = wdThug('soldat', x, hy, z, { gun: true, hp: 60 }); e.post = [x, hy, z]; B.e.push(e); } B.col = 1;
+    for (let i = 0; i < 8; i++) { const a = i / 8 * TAU, x = p.x + Math.sin(a) * 30, z = p.z + Math.cos(a) * 30; B.e.push(wdThug('soldat', x, heightAt(x, z), z, { gun: i % 4 !== 3, hp: 80 })); } }
+  if (B.on) { B.t += dt;
+    for (const e of B.e) if (e.post && !e.dead) { e.pos.set(e.post[0], e.post[1], e.post[2]); e.vel.set(0, 0, 0); }
+    if (d < 64 && B.t > 12 && B.e.filter(e => !e.dead).length < 14) { B.t = 0; for (let i = 0; i < 3; i++) { const x = p.x + (rand() - .5) * 20, z = p.z - 58; B.e.push(wdThug('soldat', x, heightAt(x, z), z, { gun: true, hp: 80 })); } msg('🪖 Verstärkung ist angekommen!'); }
+    const v = P.veh; if (v && v.type === 'plane' && d < 130 && P.pos.y < y + 260) { B.flak -= dt; if (B.flak <= 0) { B.flak = 1.2; const o = new T.Vector3(p.x + 40, y + 19, p.z + 18); spawnProj('rocket', o, _v.copy(v.pos).sub(o).normalize(), 'e', 0, { speed: 110, color: '#ffaa33', size: .4, boom: 0 }); sfx('shoot');
+        if (rand() < .35) { B.warn++; particles.emit(v.pos, 50, '#ff8b3a', { speed: 10, size: 2, life: .8 }); sfx('boom'); C.shake = .6; if (B.warn >= 3) { B.warn = 0; msg('💥 Die Flak hat dein Flugzeug getroffen – du musst aussteigen!', true); exitVehicle(); } else msg('💥 Flak-Treffer! (' + B.warn + '/3) – flieg schnell weg!'); } } }
+    if (d > 190 || wdBusy()) { B.on = false; B.warn = 0; for (const e of B.e) removeEnemy(e); B.e = []; if (d > 190) msg('🪖 Du bist aus der Militärbasis entkommen.'); } } }
+/* --- Feindliche Reviere --- */
+const WD_ZONES = [['Kushiro', 'drache', '🐉 Revier des Drachen-Clans'], ['Izumo', 'blau', '🔵 Revier der Blauen Bande'], ['Kochi', 'dieb', '🦹 Diebes-Viertel'], ['Miyazaki', 'pirat', '🏴‍☠️ Piraten-Revier'], ['Shirakawa-go', 'agent', '🕴 Schatten-Revier']];
+function wdZonesBuild() { WD.zones = []; for (const [n, g, name] of WD_ZONES) { const pl = placeBy[n]; if (!pl) continue; WD.zones.push({ x: pl.x, z: pl.z, r: 110, g, name, on: false, e: [], t: 0, kills: 0 });
+  const lb = makeLabel('☠ ' + name, 1.4, { color: '#fff', bg: 'rgba(160,20,20,.9)', stroke: null }); lb.position.set(pl.x, heightAt(pl.x, pl.z) + 16, pl.z); scene.add(lb); } }
+function wdZonesTick(dt) { const now = Date.now(); S.zoneFree = S.zoneFree || {};
+  for (const Z of WD.zones) { const d = Math.hypot(P.pos.x - Z.x, P.pos.z - Z.z); Z.e = Z.e.filter(e => enemies.includes(e)); const free = (S.zoneFree[Z.g] || 0) > now;
+    if (!Z.on && d < Z.r && !free && !wdBusy() && !(P.veh && P.veh.type === 'plane')) { Z.on = true; Z.t = 0; Z.kills = 0; msg('⚠ Feindliches Gebiet: ' + Z.name + '! Besiege 12 Gegner, um das Revier zu befreien.', true); sfx('hurt'); }
+    if (!Z.on) continue; Z.t -= dt;
+    for (const e of Z.e) if (e.dead && !e.cnt) { e.cnt = 1; Z.kills++; if (Z.kills >= 12) { S.zoneFree[Z.g] = now + 15 * 60000; S.yen += 3000; addXp(200); msg('🏳 ' + Z.name + ' befreit! +¥3.000. Für 15 Minuten ist hier Ruhe.', true); sfx('coin'); save(); } }
+    if ((S.zoneFree[Z.g] || 0) > now || d > Z.r + 160 || wdBusy()) { Z.on = false; for (const e of Z.e) if (!e.dead) removeEnemy(e); Z.e = []; continue; }
+    if (d < Z.r + 20 && Z.t <= 0 && Z.e.filter(e => !e.dead).length < 6) { Z.t = 5; const a = rand() * TAU, x = P.pos.x + Math.sin(a) * 30, z = P.pos.z + Math.cos(a) * 30; if (heightAt(x, z) > .5) Z.e.push(wdThug(Z.g, x, groundAt(x, z), z, { gun: rand() < .4, hp: 60 })); }
+    if (d < Z.r) { const el = $('loc'); if (el && G.ui == null) el.textContent = '☠ ' + Z.name + ' · ' + Z.kills + '/12 besiegt'; } } }
+/* --- Taxi --- */
+let RG = null; function roadGraph() { if (RG) return RG; const pts = [], nb = [], grid = new Map(), key = (x, z) => Math.floor(x / 10) * 100000 + Math.floor(z / 10);
+  for (const r of roads) { let prev = -1; for (let i = 0; i < r.P.length; i++) { const id = pts.length; pts.push(r.P[i]); nb.push([]); if (prev >= 0) { nb[id].push(prev); nb[prev].push(id); } prev = id; const k = key(r.P[i].x, r.P[i].z); if (!grid.has(k)) grid.set(k, []); grid.get(k).push(id); } }
+  for (let id = 0; id < pts.length; id++) { const p = pts[id], gx = Math.floor(p.x / 10), gz = Math.floor(p.z / 10); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const j of grid.get((gx + a) * 100000 + gz + b) || []) if (j !== id && !nb[id].includes(j) && Math.hypot(pts[j].x - p.x, pts[j].z - p.z) < 7) { nb[id].push(j); } }
+  RG = { pts, nb, near(x, z) { let best = -1, bd = 1e12; for (let i = 0; i < pts.length; i++) { const d = (pts[i].x - x) ** 2 + (pts[i].z - z) ** 2; if (d < bd) { bd = d; best = i; } } return [best, Math.sqrt(bd)]; } }; return RG; }
+function roadPath(a, b) { const G2 = roadGraph(), n = G2.pts.length, dist = new Float64Array(n).fill(Infinity), prev = new Int32Array(n).fill(-1), done = new Uint8Array(n); dist[a] = 0; const heap = [[0, a]];
+  const push = (d, i) => { heap.push([d, i]); let k = heap.length - 1; while (k > 0) { const pr = (k - 1) >> 1; if (heap[pr][0] <= heap[k][0]) break; [heap[pr], heap[k]] = [heap[k], heap[pr]]; k = pr; } };
+  const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let k = 0; for (;;) { const l = 2 * k + 1, r = l + 1; let m = k; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === k) break; [heap[m], heap[k]] = [heap[k], heap[m]]; k = m; } } return top; };
+  const tp = G2.pts[b]; while (heap.length) { const [, i] = pop(); if (done[i]) continue; done[i] = 1; if (i === b) break; for (const j of G2.nb[i]) { const nd = dist[i] + G2.pts[i].distanceTo(G2.pts[j]); if (nd < dist[j]) { dist[j] = nd; prev[j] = i; push(nd + Math.hypot(G2.pts[j].x - tp.x, G2.pts[j].z - tp.z), j); } } }
+  if (!isFinite(dist[b])) return null; const out = []; for (let i = b; i >= 0; i = prev[i]) out.push(G2.pts[i].clone()); return out.reverse(); }
+function wdTaxiBuild() { for (const n of ['Tokio', 'Osaka', 'Kyoto', 'Sapporo', 'Nagoya', 'Fukuoka', 'Hiroshima', 'Sendai', 'Kagoshima', 'Niigata']) { const pl = placeBy[n]; if (!pl) continue;
+    let best = null, bs = 1e9; for (const r of roads) for (let i = 2; i < r.P.length - 2; i += 2) { const q = r.P[i], d = Math.hypot(q.x - pl.x, q.z - pl.z); if (d > 35 && d < 140 && Math.abs(d - 60) < bs) { bs = Math.abs(d - 60); best = { r, i }; } }
+    if (!best) continue; const q = best.r.P[best.i], q2 = best.r.P[best.i + 1], yaw = Math.atan2(q2.x - q.x, q2.z - q.z), ox = Math.cos(yaw) * 5.4, oz = -Math.sin(yaw) * 5.4;
+    const x = q.x + ox, z = q.z + oz, m = makeCar('taxi', '#f2c200'); m.position.set(x, groundAt(x, z), z); m.rotation.y = yaw;
+    const sg = new T.Mesh(new T.BoxGeometry(.9, .32, .4), new T.MeshBasicMaterial({ color: '#ffe680' })); sg.position.set(0, 1.62, -.2); m.add(sg);
+    const lb = makeLabel('🚕 Taxi', 1, { color: '#111', bg: 'rgba(242,194,0,.95)', stroke: null }); lb.position.set(x, groundAt(x, z) + 3.6, z); scene.add(lb);
+    WD.taxis.push({ m, home: new T.Vector3(x, groundAt(x, z), z), yaw, road: q.clone(), city: n }); } }
+function taxiOpen(t) { if (P.veh || MS.cur && MS.cur.m.id === 'a_labor') return msg('Das geht gerade nicht.'); WD.pick = t; openUI('map'); msg('🚕 Fahrer: „Wohin soll es gehen? Tipp einfach auf die Karte!“ (nicht ins Wasser)', true); }
+function taxiPick(wx, wz) { const t = WD.pick; WD.pick = false; closeUI(); if (!t) return;
+  if (heightAt(wx, wz) < .4) return msg('🚕 „Da ist Wasser! Da kann ich nicht hinfahren.“', true);
+  const G2 = roadGraph(), [a] = G2.near(t.road.x, t.road.z), [b, bd] = G2.near(wx, wz); const path = roadPath(a, b); if (!path) return msg('🚕 „Dahin führt keine Straße – nimm lieber ein Flugzeug oder Boot.“', true);
+  const end = new T.Vector3(wx, groundAt(wx, wz), wz); let ok = bd < 450; for (let k = 1; k < 10 && ok; k++) { const f = k / 10, x = path[path.length - 1].x + (wx - path[path.length - 1].x) * f, z = path[path.length - 1].z + (wz - path[path.length - 1].z) * f; if (heightAt(x, z) < .4) ok = false; }
+  if (ok && bd > 4) for (let k = 1; k <= Math.ceil(bd / 6); k++) { const f = k / Math.ceil(bd / 6), x = path[path.length - 1].x + (wx - path[path.length - 1].x) * f, z = path[path.length - 1].z + (wz - path[path.length - 1].z) * f; path.push(new T.Vector3(x, groundAt(x, z), z)); }
+  path.unshift(t.home.clone()); let len = 0; const cum = [0]; for (let i = 1; i < path.length; i++) { len += path[i].distanceTo(path[i - 1]); cum.push(len); }
+  const fare = Math.round(100 + len / 1000 * 60); if (S.yen < fare) return msg('🚕 Die Fahrt kostet ¥' + fare + ' – du hast nicht genug Geld.', true);
+  S.yen -= fare; WD.tx = { t, path, cum, len, s: 0, ok, fare }; P.freeze = true; P.fly = false; P.model.root.visible = false; sfx('coin');
+  msg('🚕 Los geht\'s! ' + (len / 1000).toFixed(1) + ' km für ¥' + fare + '. Leertaste = schneller · F = aussteigen' + (ok ? '' : ' (Das letzte Stück musst du laufen.)'), true); }
+function taxiEnd(txt) { const R2 = WD.tx; if (!R2) return; WD.tx = null; P.freeze = false; P.model.root.visible = C.mode !== 'fps'; const m = R2.t.m, yaw = m.rotation.y;
+  P.pos.set(m.position.x + Math.cos(yaw) * 1.8, 0, m.position.z - Math.sin(yaw) * 1.8); P.pos.y = groundAt(P.pos.x, P.pos.z) + .1; P.vel.set(0, 0, 0); msg(txt, true);
+  setTimeout(() => { m.position.copy(R2.t.home); m.rotation.y = R2.t.yaw; }, 4000); }
+function wdTaxiTick(dt) { const R2 = WD.tx; if (!R2) return; const fast = !!(inp.jump || keys.Space); R2.s = Math.min(R2.len, R2.s + dt * (fast ? 95 : 30));
+  if (pressed.has('vehicle')) return taxiEnd('🚕 Du bist ausgestiegen.');
+  let i = 1; while (i < R2.cum.length - 1 && R2.cum[i] < R2.s) i++; const f = (R2.s - R2.cum[i - 1]) / Math.max(.01, R2.cum[i] - R2.cum[i - 1]), a = R2.path[i - 1], b = R2.path[i];
+  const m = R2.t.m; m.position.set(a.x + (b.x - a.x) * f, 0, a.z + (b.z - a.z) * f); m.position.y = Math.max(groundAt(m.position.x, m.position.z), a.y + (b.y - a.y) * f - .3); const yaw = Math.atan2(b.x - a.x, b.z - a.z); let df = yaw - m.rotation.y; df = Math.atan2(Math.sin(df), Math.cos(df)); m.rotation.y += df * Math.min(1, 6 * dt);
+  P.pos.set(m.position.x, m.position.y + .5, m.position.z); P.vel.set(0, 0, 0); P.hp = Math.max(P.hp, 1);
+  const el = $('loc'); if (el) el.textContent = '🚕 Taxi · noch ' + ((R2.len - R2.s) / 1000).toFixed(1) + ' km' + (fast ? ' ⏩' : '');
+  if (R2.s >= R2.len) taxiEnd(R2.ok ? '🚕 „Wir sind da! Einen schönen Tag noch!“' : '🚕 „Weiter komme ich mit dem Auto nicht – den Rest musst du laufen.“'); }
+/* --- Flughafen-Verkehr: Flugzeuge landen und starten --- */
+function wdApBuild() { for (const ap of airports) { const m = planeMesh(pick(['airliner', 'jet', 'airliner'])); m.visible = false; scene.add(m); WD.ap.push({ ap, m, st: 'gone', t: 10 + rand() * 40, x: 0, y: 0 }); } }
+function wdApTick(dt) { for (const A of WD.ap) { const ap = A.ap, m = A.m, near = Math.hypot(P.pos.x - ap.x, P.pos.z - ap.z) < 1800; A.t -= dt; const gy = ap.y + 1.6;
+  if (A.st === 'gone') { m.visible = false; if (A.t <= 0 && near) { A.st = 'land'; A.x = ap.x - 1400; A.y = ap.y + 160; A.sp = 80; m.rotation.set(0, Math.PI / 2, 0); } continue; }
+  m.visible = near;
+  if (A.st === 'land') { const k = clamp((A.x - (ap.x - 1400)) / 1300, 0, 1); A.x += A.sp * dt; A.y = Math.max(gy, lerp(ap.y + 160, gy, Math.min(1, k * 1.02))); m.rotation.z = 0; m.rotation.x = A.y > gy + .1 ? .06 : 0;
+    if (A.y <= gy + .05 && A.x > ap.x - 120) { A.sp = Math.max(0, A.sp - 26 * dt); if (A.sp < 1) { A.st = 'park'; A.t = 25 + rand() * 20; } } }
+  else if (A.st === 'park') { if (A.t <= 0) { A.st = 'turn'; A.t = 4; } }
+  else if (A.st === 'turn') { m.rotation.y = Math.PI / 2 + (1 - A.t / 4) * Math.PI; if (A.t <= 0) { m.rotation.y = -Math.PI / 2; A.st = 'start'; A.sp = 0; } }
+  else if (A.st === 'start') { A.sp = Math.min(95, A.sp + 14 * dt); A.x -= A.sp * dt; if (A.sp > 62) { A.y += (A.sp - 60) * .35 * dt * 3; m.rotation.x = -.12; } if (A.x < ap.x - 1700) { A.st = 'gone'; A.t = 40 + rand() * 60; } }
+  m.position.set(A.x, A.y, ap.z); } }
+/* --- NPC-Tagesablauf --- */
+function npcGoal(n, p) { const h = G.clock % 24, R = p.size * .6;
+  if (!n.home) { const a = rand() * TAU, b = rand() * TAU; n.home = [p.x + Math.sin(a) * (R * .9 + 6), p.z + Math.cos(a) * (R * .9 + 6)]; n.work = [p.x + Math.sin(b) * (R * .4 + 4), p.z + Math.cos(b) * (R * .4 + 4)]; }
+  const near = (c, r) => { const a = rand() * TAU, d = rand() * r; return [c[0] + Math.sin(a) * d, c[1] + Math.cos(a) * d]; };
+  n.rush = 0; n.plan = '';
+  if (n.owl == null) n.owl = rand() < .2;
+  if ((h >= 22 || h < 6) && !n.owl) { n.plan = 'heim'; n.rush = 1; return n.home.slice(); }
+  if (h < 8.5) { n.rush = 1; n.plan = 'arbeit'; return near(n.work, 3); }
+  if (h < 12) { n.plan = 'arbeit'; return near(n.work, 5); }
+  if (h < 13.5) { n.plan = 'essen'; return near([p.x, p.z], 7); }
+  if (h < 18) { n.plan = 'arbeit'; return near(n.work, 5); }
+  n.plan = 'frei'; return near([p.x, p.z], R); }
+function npcSleep(n, dt) { const h = G.clock % 24, night = h >= 22 || h < 6;
+  if (n.asleep) { if (!night) { n.asleep = false; n.h.root.visible = true; n.tgt = null; n.wait = rand() * 3; } return true; }
+  if (night && n.plan === 'heim' && n.home && Math.hypot(n.pos.x - n.home[0], n.pos.z - n.home[1]) < 1.5) { n.asleep = true; n.h.root.visible = false; return true; }
+  return false; }
+/* --- Riesenhand am Meeresgrund --- */
+function wdHandBuild() { let sp = null; for (let k = 0; k < 400 && !sp; k++) { const side = k % 4, t = (rand() - .5) * W * .8, off = HALF - 70 - rand() * 220; const x = side === 0 ? off : side === 1 ? -off : t, z = side === 2 ? off : side === 3 ? -off : t; const h = heightAt(x, z); if (h < -10 && h > -28) sp = { x, z, h }; }
+  if (!sp) return; const g = new T.Group(), M = new T.MeshStandardMaterial({ color: '#6f767c', roughness: .9 }), Mo = new T.MeshStandardMaterial({ color: '#5f7a5a', roughness: 1 });
+  const arm = new T.Mesh(new T.CylinderGeometry(.9, 1.2, 2.6, 12), M); arm.position.y = 1.3; g.add(arm);
+  const palm = new T.Mesh(new T.BoxGeometry(2.4, 2.6, 1), M); palm.position.y = 3.6; g.add(palm);
+  [[-.85, 2.1, .1], [-.3, 2.5, 0], [.28, 2.4, 0], [.82, 1.9, -.08]].forEach(([fx, L, tilt]) => { const f1 = new T.Mesh(new T.CylinderGeometry(.26, .3, L * .55, 8), M); f1.position.set(fx, 4.9 + L * .27, .05); f1.rotation.z = tilt; g.add(f1); const f2 = new T.Mesh(new T.CylinderGeometry(.22, .26, L * .45, 8), M); f2.position.set(fx - tilt * 1.2, 4.9 + L * .55 + L * .2, .22); f2.rotation.x = .35; g.add(f2); });
+  const th = new T.Mesh(new T.CylinderGeometry(.28, .33, 1.7, 8), M); th.position.set(1.5, 3.9, .25); th.rotation.z = -.9; g.add(th);
+  for (let i = 0; i < 9; i++) { const s = new T.Mesh(new T.SphereGeometry(.25 + rand() * .3, 6, 5), Mo); s.position.set((rand() - .5) * 2.2, 1 + rand() * 3.5, (rand() - .5) * 1.2); g.add(s); }
+  g.position.set(sp.x, sp.h - .4, sp.z); g.rotation.y = Math.atan2(-sp.x, -sp.z); scene.add(g); addCollider({ x: sp.x, z: sp.z, hw: 1.2, hd: .6, top: sp.h + 4.9 }); WD.hand = { g, pos: new T.Vector3(sp.x, sp.h, sp.z) }; }
+function wdHandTick() { if (!WD.hand || S.handFound) return; if (d2(P.pos, WD.hand.pos) < 14) { S.handFound = 1; S.yen += 1000; msg('🖐 Was ist DAS?! Eine riesige Steinhand ragt aus dem Meeresgrund … Wem die wohl gehört? (+¥1.000 Entdecker-Bonus)', true); sfx('ding'); save(); } }
+function wdBuild() { wdZonesBuild(); wdTaxiBuild(); wdApBuild(); wdHandBuild(); }
+function wdTick(dt) { wdBaseTick(dt); wdZonesTick(dt); wdTaxiTick(dt); wdApTick(dt); wdHandTick(); }
+function wdInteract(consider) { if (WD.tx) return true; for (const t of WD.taxis) if (Math.abs(t.m.position.x - P.pos.x) < 6 && Math.abs(t.m.position.z - P.pos.z) < 6) consider(t.m.position, 4, '🚕 Taxi nehmen (Ziel auf der Karte wählen)', () => taxiOpen(t)); return false; }
+function wdMarkers(x, pt, s, big, txt) { for (const Z of WD.zones) { const [a, b] = pt(Z.x, Z.z), [a2] = pt(Z.x + Z.r, Z.z), r = Math.abs(a2 - a); x.save(); x.fillStyle = (S.zoneFree && S.zoneFree[Z.g] > Date.now()) ? 'rgba(80,200,80,.22)' : 'rgba(230,40,40,.28)'; x.strokeStyle = 'rgba(230,40,40,.8)'; x.lineWidth = 2; x.beginPath(); x.arc(a, b, Math.max(r, 5), 0, TAU); x.fill(); x.stroke(); x.restore(); if (big) txt(Z.x, Z.z, '☠', 14); }
+  if (big) for (const t of WD.taxis) txt(t.home.x, t.home.z, '🚕', 13); }
+(() => { const c = $('bigmapc'); if (!c) return; c.addEventListener('click', e => { if (!WD.pick || (MZ.moved || 0) > 10) return; const r = c.getBoundingClientRect(), px = (e.clientX - r.left) / r.width * c.width, py = (e.clientY - r.top) / r.height * c.height;
+  taxiPick(MZ.cx + (px / c.width - .5) * W / MZ.z, MZ.cz + (py / c.height - .5) * W / MZ.z); }); })();
 function flashShot() { const f = $('flash'); if (!f) return; f.style.background = '#fff'; f.style.opacity = .8; setTimeout(() => { f.style.opacity = 0; f.style.background = ''; }, 120); }
 function msGoal(text, pos) { MS.goal = { text, pos: pos ? pos.clone ? pos.clone() : new T.Vector3(pos.x, pos.y || 0, pos.z) : null }; }
 function msStart(id) {
@@ -8619,7 +8732,7 @@ function strTick(dt) {
 function strClear() { const s = MS.str; if (!s) return; scene.remove(s.h.root); scene.remove(s.q); MS.str = null; MS.goal = null; msClean(); }
 /* ----- Ticken, Interaktion, Anzeige ----- */
 function missionTick(dt) {
-  sneakHud(); doenerTick(dt); gymTick(dt); raceTick(dt); crRoofTick(); inTick(dt); thTick(dt); gaTick(dt); uwTick(dt); { const hs = P.veh ? 0 : Math.hypot(P.vel.x, P.vel.z); trailTick(dt, hs); auraTick(dt); }
+  sneakHud(); doenerTick(dt); gymTick(dt); raceTick(dt); crRoofTick(); inTick(dt); thTick(dt); gaTick(dt); wdTick(dt); uwTick(dt); { const hs = P.veh ? 0 : Math.hypot(P.vel.x, P.vel.z); trailTick(dt, hs); auraTick(dt); }
   if (!MS.init) { if (G.state !== 'play') return; msInit(); }
   if ((MS.hasT = (MS.hasT || 0) - dt) <= 0) { MS.hasT = .7; for (const id in MS.cs) { const c = MS.cs[id]; c.has = MISSIONS.some(m => m.giver === id && msAvail(m)); } }
   for (const id in MS.cs) { const c = MS.cs[id], dd = d2(P.pos, c.pos); c.beam.visible = c.has && !MS.cur && dd > 12 && dd < 2500; if (c.beam.visible) c.beam.material.opacity = .22 + Math.sin(G.time * 2) * .06; if (dd > 150) { c.bang.visible = false; c.ring.visible = false; continue; } if (dd < 10) { const w = Math.atan2(P.pos.x - c.pos.x, P.pos.z - c.pos.z); c.face += Math.atan2(Math.sin(w - c.face), Math.cos(w - c.face)) * Math.min(1, 4 * dt); } c.h.root.rotation.y = c.face; animH(c.h, dt, { speed: 0 });
@@ -8631,7 +8744,7 @@ function missionTick(dt) {
 function missionInteract(consider) {
   stealthInteract(consider);
   if (!MS.init) return;
-  doenerInteract(consider); gymInteract(consider); raceInteract(consider); inInteract(consider); if (IN.cur || PKR.on || GA.on) return; gaInteract(consider); crInteract(consider);
+  doenerInteract(consider); gymInteract(consider); if (WD.tx) return; raceInteract(consider); inInteract(consider); if (IN.cur || PKR.on || GA.on) return; gaInteract(consider); wdInteract(consider); crInteract(consider);
   for (const a of MS.acts) consider(a.pos, a.r, a.label, a.act);
   if (MS.cur) return;
   for (const id in MS.cs) { const c = MS.cs[id]; consider(c.pos, 3, '💬 ' + CONTACTS[id].name + ' ansprechen', () => openPhone('contact', id)); }
@@ -9460,7 +9573,7 @@ function drawMarkers(x, s, ox, oz, scale, big) {
   for (const p of plots) if (!p.owned) dot(p.x, p.z, '#ffffff', big ? 4 : 3);
   for (const a of arenas) dot(a.x, a.z, '#ff8b5a', big ? 6 : 4);
   const txt = (wx, wz, t, sz) => { const [a, b] = pt(wx, wz); x.save(); x.font = sz + 'px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(t, a, b); x.restore(); };
-  msMarkers(dot, big, txt, pt, x); crMarkers(dot, txt, big); uwMarkers(txt, big); alMarkers(txt, big);
+  msMarkers(dot, big, txt, pt, x); crMarkers(dot, txt, big); uwMarkers(txt, big); alMarkers(txt, big); wdMarkers(x, pt, s, big, txt);
   if (typeof GYM !== 'undefined' && GYM.pos) { dot(GYM.pos.x, GYM.pos.z, '#ff7a1a', big ? 7 : 4.5); if (big) { const [a, b] = pt(GYM.pos.x, GYM.pos.z); x.font = '800 14px "M PLUS Rounded 1c", sans-serif'; x.textAlign = 'center'; x.lineWidth = 3; x.strokeStyle = 'rgba(0,0,0,.8)'; x.strokeText('💪 Trainings-Dojo', a, b + 22); x.fillStyle = '#ffb066'; x.fillText('💪 Trainings-Dojo', a, b + 22); } }
   if (typeof DN !== 'undefined' && DN.pos && big) dot(DN.pos.x + 6, DN.pos.z, '#2fbf6b', 5);
   for (const a of airports) { const [u, v] = pt(a.x, a.z); x.fillStyle = '#9fd4ff'; x.fillRect(u - (big ? 7 : 5), v - 2, big ? 14 : 10, 4); }
@@ -9497,7 +9610,7 @@ function drawBigMap() {
   x.fillStyle = '#1b4f7a'; x.fillRect(0, 0, s, s); x.imageSmoothingEnabled = true; x.drawImage(mapCanvas, -ox, -oz, full, full);
   drawMarkers(x, full, ox, oz, 1, true);
   x.font = '800 15px "M PLUS Rounded 1c", sans-serif'; x.textAlign = 'left';
-  const leg = [['#e63b2e', 'Du'], ['#ffd23f', 'Tempel-Shop'], ['#3d8bff', 'Dein Tempel'], ['#ffffff', 'Grundstück'], ['#ff2a3a', 'Dämonentempel'], ['#ff8b5a', 'Duell-Tempel'], ['#9fd4ff', 'Flughafen'], ['#ff7a1a', 'Trainings-Dojo'], ['#3dff6b', 'Missionsziel'], ['❓', 'Nebenmission'], ['🏦', 'Bank'], ['⛽', 'Tankstelle'], ['💍', 'Juwelier'], ['🏪', 'Geschäft kaufen'], ['🏠', 'Einbruch-Haus'], ['🍱', 'Restaurant (heilen)'], ['🎲', 'Spiele-Arena'], ['🧑‍💼', 'Ando Personal'], ['⚓', 'Piratenwrack (Tauchen)']];
+  const leg = [['#e63b2e', 'Du'], ['#ffd23f', 'Tempel-Shop'], ['#3d8bff', 'Dein Tempel'], ['#ffffff', 'Grundstück'], ['#ff2a3a', 'Dämonentempel'], ['#ff8b5a', 'Duell-Tempel'], ['#9fd4ff', 'Flughafen'], ['#ff7a1a', 'Trainings-Dojo'], ['#3dff6b', 'Missionsziel'], ['❓', 'Nebenmission'], ['🏦', 'Bank'], ['⛽', 'Tankstelle'], ['💍', 'Juwelier'], ['🏪', 'Geschäft kaufen'], ['🏠', 'Einbruch-Haus'], ['🍱', 'Restaurant (heilen)'], ['🎲', 'Spiele-Arena'], ['🚕', 'Taxi-Stand'], ['☠', 'Feindliches Revier'], ['🧑‍💼', 'Ando Personal'], ['⚓', 'Piratenwrack (Tauchen)']];
   leg.forEach(([col, t], i) => { x.fillStyle = 'rgba(23,18,28,.8)'; x.fillRect(14, 14 + i * 26, 170, 24); if (col[0] === '#') { x.fillStyle = col; x.beginPath(); x.arc(28, 26 + i * 26, 6, 0, TAU); x.fill(); } else { x.save(); x.font = '13px sans-serif'; x.textAlign = 'center'; x.fillText(col, 28, 31 + i * 26); x.restore(); } x.fillStyle = '#fff'; x.fillText(t, 42, 31 + i * 26); });
   x.textAlign = 'right'; x.fillStyle = 'rgba(23,18,28,.8)'; x.fillRect(s - 120, 14, 106, 24); x.fillStyle = '#fff'; x.fillText('🔍 ' + (Math.round(MZ.z * 10) / 10) + '×', s - 22, 31);
 }
@@ -9575,7 +9688,7 @@ function updateCamera(dt) {
   if (BM) bmCamera();
   if (C.shake > 0) { C.shake = Math.max(0, C.shake - dt * 1.8); camera.position.add(_v.set(rand() - .5, rand() - .5, rand() - .5).multiplyScalar(C.shake * .5)); }
   inp.lx = inp.ly = 0;
-  P.model.root.visible = (!P.veh || (P.veh.type === 'car' && (CAR_KINDS[P.veh.kind].bike || isSeatCar(P.veh)))) && (C.mode !== 'fps' || !!P.board || !!P.alight);
+  P.model.root.visible = !WD.tx && (!P.veh || (P.veh.type === 'car' && (CAR_KINDS[P.veh.kind].bike || isSeatCar(P.veh)))) && (C.mode !== 'fps' || !!P.board || !!P.alight);
   if (vmKatana) {
     vmKatana.visible = !P.veh && C.mode === 'fps' && !P.sheathed;
     const u = 1 - P.slash, d = P.side ? 1 : -1, bob = Math.sin(G.time * 9) * Math.min(1, Math.hypot(P.vel.x, P.vel.z) / 6) * .02;
@@ -10500,7 +10613,7 @@ function toMenu() {
 }
 function applySave(s) {
   Object.assign(S, { skins: (s.skins || []).concat(s.skins && s.skins.includes(s.char || 0) ? [] : [s.char || 0]), look: s.look || null, style: s.style || 'samurai', sxp: s.sxp || {}, xp: s.xp || 0, vehicles: s.vehicles || [], tune: s.tune || {}, katanas: s.katanas || [], katana: s.katana || null, equip: s.equip || (s.powers || []).slice(0, SLOTS), lvl: s.lvl || {}, yen: s.yen, powers: s.powers || [], planes: s.planes || [], owned: s.owned || [], destroyed: s.destroyed || [], char: s.char || 0, sel: s.sel || 0, kills: s.kills || 0 });
-  S.towers = s.towers || []; S.bossWon = !!s.bossWon; S.hotelWon = !!s.hotelWon; S.found = s.found || 0; S.twSetup = s.twSetup || {}; S.yokai = s.yokai || {}; S.yokaiPrize = !!s.yokaiPrize; S.islChest = s.islChest || {}; S.islFound = s.islFound || []; S.spyPics = s.spyPics || []; S.villas = s.villas || []; S.pets = s.pets || []; S.trip = s.trip || null; S.packs = s.packs || []; S.favs = s.favs || []; S.park = s.park || []; S.msDone = s.msDone || []; S.contacts = s.contacts || []; S.msCd = s.msCd || {}; S.train = s.train || {}; S.auras = s.auras || []; S.aura = s.aura || null; S.auraInt = s.auraInt == null ? 2 : s.auraInt; S.trailOff = !!s.trailOff; S.doener = s.doener || null; S.race = s.race || null; S.raceWins = s.raceWins || 0; S.gaCd = s.gaCd || 0; S.gaWins = s.gaWins || 0; S.saber = s.saber || null; S.shur = s.shur || 0; S.thSel = s.thSel || 'shuriken'; S.moloT = s.moloT || 0; S.homePriv = s.homePriv || 0; S.molo = s.molo || 0; S.moloOwn = s.moloOwn || 0; S.potCd = s.potCd || 0; S.pkDone = s.pkDone || 0; S.secretFound = s.secretFound || 0; S.dive = s.dive || 0; S.uwHint = s.uwHint || 0; S.biz = s.biz || {}; S.jewel = s.jewel || null; S.jobs = s.jobs || {}; S.crCd = s.crCd || {}; S.msCount = s.msCount || 0; S.arcade = s.arcade || {}; S.brawl = s.brawl || null; S.sights = s.sights || []; S.sightPics = s.sightPics || []; S.okikuHair = s.okikuHair || null;
+  S.towers = s.towers || []; S.bossWon = !!s.bossWon; S.hotelWon = !!s.hotelWon; S.found = s.found || 0; S.twSetup = s.twSetup || {}; S.yokai = s.yokai || {}; S.yokaiPrize = !!s.yokaiPrize; S.islChest = s.islChest || {}; S.islFound = s.islFound || []; S.spyPics = s.spyPics || []; S.villas = s.villas || []; S.pets = s.pets || []; S.trip = s.trip || null; S.packs = s.packs || []; S.favs = s.favs || []; S.park = s.park || []; S.msDone = s.msDone || []; S.contacts = s.contacts || []; S.msCd = s.msCd || {}; S.train = s.train || {}; S.auras = s.auras || []; S.aura = s.aura || null; S.auraInt = s.auraInt == null ? 2 : s.auraInt; S.trailOff = !!s.trailOff; S.doener = s.doener || null; S.race = s.race || null; S.raceWins = s.raceWins || 0; S.gaCd = s.gaCd || 0; S.zoneFree = s.zoneFree || {}; S.handFound = s.handFound || 0; S.gaWins = s.gaWins || 0; S.saber = s.saber || null; S.shur = s.shur || 0; S.thSel = s.thSel || 'shuriken'; S.moloT = s.moloT || 0; S.homePriv = s.homePriv || 0; S.molo = s.molo || 0; S.moloOwn = s.moloOwn || 0; S.potCd = s.potCd || 0; S.pkDone = s.pkDone || 0; S.secretFound = s.secretFound || 0; S.dive = s.dive || 0; S.uwHint = s.uwHint || 0; S.biz = s.biz || {}; S.jewel = s.jewel || null; S.jobs = s.jobs || {}; S.crCd = s.crCd || {}; S.msCount = s.msCount || 0; S.arcade = s.arcade || {}; S.brawl = s.brawl || null; S.sights = s.sights || []; S.sightPics = s.sightPics || []; S.okikuHair = s.okikuHair || null;
   for (const id of S.towers) { const t = towersList.find(t => t.id === id); if (t && !t.owned) ownTower(t, false); }
   for (const id of S.villas) { const v = villas.find(v => v.id === id); if (v && !v.owned) ownVilla(v, false); }
   for (const id of S.owned) { const p = plots.find(p => p.id === id); if (p && !p.owned) ownPlot(p, false); }
@@ -10530,7 +10643,7 @@ function startGame(s) {
   if (s) applySave(s);
   else {
     let k = null; try { k = JSON.parse(sessionStorage.getItem('je.keep')); sessionStorage.removeItem('je.keep'); } catch (e) { }
-    k = k || {}; S.bossWon = !!k.bossWon; S.hotelWon = !!k.hotelWon; S.found = k.found || 0; S.twSetup = k.twSetup || {}; S.yokai = k.yokai || {}; S.yokaiPrize = !!k.yokaiPrize; S.islChest = k.islChest || {}; S.islFound = k.islFound || []; S.spyPics = k.spyPics || []; S.villas = []; S.pets = k.pets || []; S.packs = k.packs || []; S.favs = k.favs || []; S.park = k.park || []; S.msDone = k.msDone || []; S.contacts = k.contacts || []; S.msCd = k.msCd || {}; S.train = {}; S.auras = []; S.aura = null; S.trailOff = false; S.doener = null; S.race = null; S.raceWins = 0; S.gaCd = 0; S.gaWins = 0; S.saber = null; S.shur = 0; S.thSel = 'shuriken'; S.moloT = 0; S.homePriv = 0; S.molo = 0; S.moloOwn = 0; S.potCd = 0; S.pkDone = 0; S.secretFound = 0; S.dive = 0; S.uwHint = 0; S.biz = {}; S.jewel = null; S.jobs = {}; S.crCd = {}; S.msCount = 0; S.arcade = k.arcade || {}; S.brawl = k.brawl || null; S.sights = k.sights || []; S.sightPics = k.sightPics || []; S.okikuHair = k.okikuHair || null;
+    k = k || {}; S.bossWon = !!k.bossWon; S.hotelWon = !!k.hotelWon; S.found = k.found || 0; S.twSetup = k.twSetup || {}; S.yokai = k.yokai || {}; S.yokaiPrize = !!k.yokaiPrize; S.islChest = k.islChest || {}; S.islFound = k.islFound || []; S.spyPics = k.spyPics || []; S.villas = []; S.pets = k.pets || []; S.packs = k.packs || []; S.favs = k.favs || []; S.park = k.park || []; S.msDone = k.msDone || []; S.contacts = k.contacts || []; S.msCd = k.msCd || {}; S.train = {}; S.auras = []; S.aura = null; S.trailOff = false; S.doener = null; S.race = null; S.raceWins = 0; S.gaCd = 0; S.gaWins = 0; S.zoneFree = {}; S.handFound = 0; S.saber = null; S.shur = 0; S.thSel = 'shuriken'; S.moloT = 0; S.homePriv = 0; S.molo = 0; S.moloOwn = 0; S.potCd = 0; S.pkDone = 0; S.secretFound = 0; S.dive = 0; S.uwHint = 0; S.biz = {}; S.jewel = null; S.jobs = {}; S.crCd = {}; S.msCount = 0; S.arcade = k.arcade || {}; S.brawl = k.brawl || null; S.sights = k.sights || []; S.sightPics = k.sightPics || []; S.okikuHair = k.okikuHair || null;
     Object.assign(S, { skins: k.skins || (k.char != null ? [k.char] : []), look: k.look || null, style: k.style || 'samurai', sxp: k.sxp || {}, xp: k.xp || 0, vehicles: k.vehicles || [], tune: k.tune || {}, katanas: k.katanas || [], katana: k.katana || null,
       equip: k.equip || (k.powers || []).slice(0, SLOTS), lvl: k.lvl || {}, yen: selChar === 0 ? 800 : 300, powers: k.powers || [], planes: k.planes || [], towers: [], owned: [], destroyed: [], char: selChar, sel: 0, kills: k.kills || 0 });
   }
@@ -10584,5 +10697,5 @@ async function boot(data) {
 const hot = window.claude?.hot;
 if (hot && hot.ready) hot.ready(d => boot(d)); else boot(null);
 // Test-Hook
-window.__JE = { spawnSky, GA, gaStart, gaWin, gaKeks, gaTug, AL, planeMesh, throwWeapon, renderSaber, buildSaber, sab, MOLS, FIRES, attachKatana, IN, PKR, inEnter, inLeave, potDrink, openRest, openAndo, staffRate, STAFF, UW, CR, JOBS, BIZ, bizShift, openBiz, crInteract, wSet, WTo: () => WT, SET: () => SET, setApply, keyMap, RT, RC, raceStart, raceEnd, openRaceMenu, rcNet, raceHostStart, gx, gz, ISLANDS, trAdd, trLvl, GYM, AURAS, exitVehicle, KB: () => KB, openKebab, doenerCash, closeUI, roads, harbors, stealthInteract, MS, MISSIONS, msStart, msEnd, CONTACTS, usePerk, etemples, temples, reserved, colliders, onRoad, hitEnemy, WT, civList, civDamage, wantedTick, places, enemies, towersList, plots, parkSet, PK, parkTake, cockpitTick, get myRide() { return myRide; }, get mySky() { return mySky; }, brLobInfo, brLobView, findInteract, TERM, airports, openCheckin, terminalInteract, BR, BRAWLERS, brawlLobby, brStart, brS, brNet, brTryFire, AR, arcHalls, openArcade, arcStart, sellVehicle, renderFleet, PACKS, openAnime, buyPack, summonPack, animeShops, hasPack, pkItemImg, PH, photoOpen, photoClose, galAll, GAL, CH, sights, nearSight, renderChat, chatOpenConv, chatState, TB, tapi, renderTube, tubeUploadForm, REC, toggleRec, metroSt, openTravel, travelTo, buyPet, petsLive, homeSpot, PETS, petMesh, villas, islPorts, buyVilla, myProps, updatePlane, fleetList, spawnSky, get mySky() { return mySky; }, spyPhoto, CHARS, ownsChar, ISLANDS, islandAt, islChests, ykPrize, groundAt, heightAt2: (x, z) => heightAt(x, z), YK, ykStart, ykRemove, ykTick, kisLeave, redRoom, renderYokaiBook, buildOkiku, get renderer() { return renderer; }, towerLocal, applyTowerSetup, HELI_SKINS, myProps, sellProp, buyPlot, temples, plots, hForm, hAdm, hapi, applyTune, renderGarage, openPhone, boardPlane, get pboard() { return P.pboard; }, finds, startPick, FIND, enterHotel, leaveHotel, get HT() { return HT; }, hcabs, hChoose, hPanel, hCall, get hotel() { return hotel; }, get figMesh() { return figMesh; }, hInside, hCenter, hFront, get hMaze() { return hMaze; }, F666, snapshot, restoreVeh, planeMesh, get BM() { return BM; }, startBM, endBM, bmHalls, openBadminton, bmFinish, hitEnemy, startBoss, usePortal, get boss() { return boss; }, get portal() { return portal; }, ARENA, etemples, hitTemple, harbors, makeShip, summonVehicle, attachKatana, updatePlane, inp, planes, PLANE_INFO, KATA, buildKatana, KAT, towersList, rideLift, buyTower, openLift, placeBy, towerAt, surfaceBelow, GESTURES, buildHumanoid, animH, playerCfg, scene, camera, NET, others, sendEmote, openPhone, doSpecial: () => doSpecial(stats()), summonVehicle, setWeather, get myRide() { return myRide; }, VEH, STYLES, doLogin, buySkin, buyKatana, KATANAS, get vm() { return vmKatana; }, openShop, usePower, POWERS, selectPower, enemyTarget: () => enemies.find(e => !e.dead), arenas, openDuel, startDuel, DUELS, onRoad, get duel() { return duel; }, S, P, C, G, places, etemples, temples, plots, airports, cars, planes, enemies, startGame, spawnPlane, enterVehicle, heightAt };
+window.__JE = { WD, taxiOpen, taxiPick, roadGraph, npcGoal, spawnSky, GA, gaStart, gaWin, gaKeks, gaTug, AL, planeMesh, throwWeapon, renderSaber, buildSaber, sab, MOLS, FIRES, attachKatana, IN, PKR, inEnter, inLeave, potDrink, openRest, openAndo, staffRate, STAFF, UW, CR, JOBS, BIZ, bizShift, openBiz, crInteract, wSet, WTo: () => WT, SET: () => SET, setApply, keyMap, RT, RC, raceStart, raceEnd, openRaceMenu, rcNet, raceHostStart, gx, gz, ISLANDS, trAdd, trLvl, GYM, AURAS, exitVehicle, KB: () => KB, openKebab, doenerCash, closeUI, roads, harbors, stealthInteract, MS, MISSIONS, msStart, msEnd, CONTACTS, usePerk, etemples, temples, reserved, colliders, onRoad, hitEnemy, WT, civList, civDamage, wantedTick, places, enemies, towersList, plots, parkSet, PK, parkTake, cockpitTick, get myRide() { return myRide; }, get mySky() { return mySky; }, brLobInfo, brLobView, findInteract, TERM, airports, openCheckin, terminalInteract, BR, BRAWLERS, brawlLobby, brStart, brS, brNet, brTryFire, AR, arcHalls, openArcade, arcStart, sellVehicle, renderFleet, PACKS, openAnime, buyPack, summonPack, animeShops, hasPack, pkItemImg, PH, photoOpen, photoClose, galAll, GAL, CH, sights, nearSight, renderChat, chatOpenConv, chatState, TB, tapi, renderTube, tubeUploadForm, REC, toggleRec, metroSt, openTravel, travelTo, buyPet, petsLive, homeSpot, PETS, petMesh, villas, islPorts, buyVilla, myProps, updatePlane, fleetList, spawnSky, get mySky() { return mySky; }, spyPhoto, CHARS, ownsChar, ISLANDS, islandAt, islChests, ykPrize, groundAt, heightAt2: (x, z) => heightAt(x, z), YK, ykStart, ykRemove, ykTick, kisLeave, redRoom, renderYokaiBook, buildOkiku, get renderer() { return renderer; }, towerLocal, applyTowerSetup, HELI_SKINS, myProps, sellProp, buyPlot, temples, plots, hForm, hAdm, hapi, applyTune, renderGarage, openPhone, boardPlane, get pboard() { return P.pboard; }, finds, startPick, FIND, enterHotel, leaveHotel, get HT() { return HT; }, hcabs, hChoose, hPanel, hCall, get hotel() { return hotel; }, get figMesh() { return figMesh; }, hInside, hCenter, hFront, get hMaze() { return hMaze; }, F666, snapshot, restoreVeh, planeMesh, get BM() { return BM; }, startBM, endBM, bmHalls, openBadminton, bmFinish, hitEnemy, startBoss, usePortal, get boss() { return boss; }, get portal() { return portal; }, ARENA, etemples, hitTemple, harbors, makeShip, summonVehicle, attachKatana, updatePlane, inp, planes, PLANE_INFO, KATA, buildKatana, KAT, towersList, rideLift, buyTower, openLift, placeBy, towerAt, surfaceBelow, GESTURES, buildHumanoid, animH, playerCfg, scene, camera, NET, others, sendEmote, openPhone, doSpecial: () => doSpecial(stats()), summonVehicle, setWeather, get myRide() { return myRide; }, VEH, STYLES, doLogin, buySkin, buyKatana, KATANAS, get vm() { return vmKatana; }, openShop, usePower, POWERS, selectPower, enemyTarget: () => enemies.find(e => !e.dead), arenas, openDuel, startDuel, DUELS, onRoad, get duel() { return duel; }, S, P, C, G, places, etemples, temples, plots, airports, cars, planes, enemies, startGame, spawnPlane, enterVehicle, heightAt };
 })();
