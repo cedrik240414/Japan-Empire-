@@ -126,3 +126,4 @@ Three.js (MIT-Lizenz) liegt in `vendor/`.
 - 🗡 Laserschwert mit Werkstatt-App: normal, zwei Schwerter (beide Hände) oder Doppelklinge; 4 Griff-Formen, Laser-Farbe(n), Griff-, Kopf-, Knauf- und Ring-Farbe
 - 🌟 Wurfsterne (Tempel-Shop) und 🍾 Molotowcocktails als Wurfwaffe (Taste T / Knopf „Werfen“)
 - ⚡ 5 Schnellfeuer-Kräfte (gedrückt halten = Dauerfeuer): Feuer-Dauerfeuer, Eissplitter-Gewehr, Blitz-MG, Ki-Minigun, Sternen-Schnellfeuer
+- 👽 Alien-Forscher Yuto (bei Tottori): 8 Alien-Missionen bis zum verlassenen Labor – am Ende holt ein UFO das Alien ab, Belohnung ¥15.000 + eigenes Alien-Raumschiff. 🎲 Spiele-Arena „Kodomo“ in Osaka (Ampel-Lauf, Keks-Stechen, Tauziehen, Glasbrücke). Neue Flugzeuge (Rennjet, Luxusjet, Stunt, Polizei-/Rettungsheli, Frachter) und Autos (Donner V8, Kaze X, Limousine, Van, Oldtimer, Volt GT).
