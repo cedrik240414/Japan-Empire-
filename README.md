@@ -119,3 +119,7 @@ Three.js (MIT-Lizenz) liegt in `vendor/`.
 - 🤿 Unterwasser-Missionsreihe mit Tauchlehrerin Nami (Palmeninsel): Tauchkurs, Riff aufräumen, Schildkröten befreien, Piratenwrack, Drachenpalast, Ring-Tauchen; Belohnungen Tauchflasche (3 Min. Luft) und Drachenperle (unbegrenzt Luft)
 - 🧑‍💼 Ando Personal in Tokio: Mitarbeiter (Aushilfe, Profi, Filialleiter) für eigene Geschäfte einstellen – halten den Laden immer offen, bekommen Lohn, stehen sichtbar hinter der Theke
 - Nebenmissions-NPCs besser auffindbar: gelbe ?-Abzeichen auf Karte und Minikarte, Pfeile mit Entfernung am Minikarten-Rand, gelbe Lichtsäulen über Auftraggebern, Missionsliste nach Entfernung sortiert
+- 🚪 Begehbare Innenräume: eigene Villen und Apartments (Bett zum Ausruhen, Tür privat/Freunde), viele normale Häuser in Städten und Dörfern
+- 🍱 8 Restaurants zum Heilen (Onigiri bis Bento-Deluxe mit Schutz)
+- 🤫 Secret: Haus mit Garage zum Aufbrechen – „Wir sind in einer Simulation“, Molotowcocktails und ein Italien-Empire-Bild
+- 🧪 Seltsamer Trank in einem Haus → Aufwachen im Container → Parcours in dunkler Lagerhalle ohne Kräfte, mit Checkpoints und Belohnung

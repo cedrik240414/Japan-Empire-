@@ -822,6 +822,7 @@ function windowTexture() {
   for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { x.fillStyle = rand() < .2 ? '#e8edf5' : '#5b7894'; x.fillRect(6 + i * 15, 6 + j * 15, 9, 10); }
   const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.encoding = T.sRGBEncoding; t.anisotropy = 4; return t;
 }
+const HOUSE_DOORS = [];
 function buildPlace(p) {
   if (p.type === 'airport') return;
   if (p.type === 'metro') { buildMetro(p); return; }
@@ -871,6 +872,7 @@ function buildPlace(p) {
       // Getränkeautomat (typisch Japan)
       if (city && rr() < .12) { const sx = x + (w / 2 + .5) * (rr() < .5 ? 1 : -1); roofs.box(pick(['#d8282a', '#1f6fd0', '#f2f2f2'], rr), sx, y0 + .6 + .95, z, .8, 1.9, .9).box('#cfe8ff', sx, y0 + .6 + 1.2, z + .46, .6, .8, .02); }
       addCollider({ x, z, hw: w / 2, hd: dd / 2, top: y0 + h });
+      const hh = Math.abs(Math.floor(x * 13.7 + z * 7.3)) % 5; if (hh < 2 && h < 9 && !onRoad(x, z + dd / 2 + 1.2)) { roofs.box('#5a3a22', x, y0 + .6 + 1.1, z + dd / 2 + .05, 1.1, 2.2, .1).box('#ffd23f', x + .35, y0 + 1.7, z + dd / 2 + .12, .08, .08, .06); HOUSE_DOORS.push({ pos: new T.Vector3(x, y0 + .6, z + dd / 2 + .9), v: Math.abs(Math.floor(x + z)) % 4 }); }
     }
     placed++;
   }
@@ -2457,7 +2459,7 @@ const enemies = [], projectiles = [], effects = [], clones = [];
 let selChar = 0;
 
 function loadSave() { try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); return s && s.v === 1 ? s : null; } catch (e) { return null; } }
-function snapshot() { return { v: 1, brawl: S.brawl || null, arcade: S.arcade || {}, favs: S.favs || [], park: S.park || [], msDone: S.msDone || [], contacts: S.contacts || [], msCd: S.msCd || {}, train: S.train || {}, auras: S.auras || [], aura: S.aura || null, auraInt: S.auraInt == null ? 2 : S.auraInt, trailOff: !!S.trailOff, doener: S.doener || null, race: S.race || null, raceWins: S.raceWins || 0, dive: S.dive || 0, uwHint: S.uwHint || 0, biz: S.biz || {}, jewel: S.jewel || null, jobs: S.jobs || {}, crCd: S.crCd || {}, msCount: S.msCount || 0, packs: S.packs || [], sights: S.sights || [], sightPics: S.sightPics || [], trip: S.trip || null, villas: S.villas || [], pets: S.pets || [], spyPics: S.spyPics || [], islChest: S.islChest || {}, islFound: S.islFound || [], yokaiPrize: !!S.yokaiPrize, yokai: S.yokai, okikuHair: S.okikuHair, twSetup: S.twSetup, towers: S.towers, skins: S.skins, look: S.look, style: S.style, sxp: S.sxp, xp: S.xp, vehicles: S.vehicles, tune: S.tune, clock: G.clock, katanas: S.katanas, katana: S.katana, yen: S.yen, powers: S.powers, equip: S.equip, lvl: S.lvl, planes: S.planes, owned: S.owned, destroyed: S.destroyed, char: S.char, sel: S.sel, kills: S.kills, pos: HT && hotel ? [hotel.out.x, hotel.out.y, hotel.out.z] : YK.kis ? [YK.kis.back.x, YK.kis.back.y, YK.kis.back.z] : [P.pos.x, P.pos.y, P.pos.z], hp: P.hp, bossWon: !!S.bossWon, hotelWon: !!S.hotelWon, found: S.found || 0, veh: vehSnap(), saved: Date.now() }; }
+function snapshot() { return { v: 1, brawl: S.brawl || null, arcade: S.arcade || {}, favs: S.favs || [], park: S.park || [], msDone: S.msDone || [], contacts: S.contacts || [], msCd: S.msCd || {}, train: S.train || {}, auras: S.auras || [], aura: S.aura || null, auraInt: S.auraInt == null ? 2 : S.auraInt, trailOff: !!S.trailOff, doener: S.doener || null, race: S.race || null, raceWins: S.raceWins || 0, homePriv: S.homePriv || 0, molo: S.molo || 0, moloOwn: S.moloOwn || 0, potCd: S.potCd || 0, pkDone: S.pkDone || 0, secretFound: S.secretFound || 0, dive: S.dive || 0, uwHint: S.uwHint || 0, biz: S.biz || {}, jewel: S.jewel || null, jobs: S.jobs || {}, crCd: S.crCd || {}, msCount: S.msCount || 0, packs: S.packs || [], sights: S.sights || [], sightPics: S.sightPics || [], trip: S.trip || null, villas: S.villas || [], pets: S.pets || [], spyPics: S.spyPics || [], islChest: S.islChest || {}, islFound: S.islFound || [], yokaiPrize: !!S.yokaiPrize, yokai: S.yokai, okikuHair: S.okikuHair, twSetup: S.twSetup, towers: S.towers, skins: S.skins, look: S.look, style: S.style, sxp: S.sxp, xp: S.xp, vehicles: S.vehicles, tune: S.tune, clock: G.clock, katanas: S.katanas, katana: S.katana, yen: S.yen, powers: S.powers, equip: S.equip, lvl: S.lvl, planes: S.planes, owned: S.owned, destroyed: S.destroyed, char: S.char, sel: S.sel, kills: S.kills, pos: HT && hotel ? [hotel.out.x, hotel.out.y, hotel.out.z] : YK.kis ? [YK.kis.back.x, YK.kis.back.y, YK.kis.back.z] : [P.pos.x, P.pos.y, P.pos.z], hp: P.hp, bossWon: !!S.bossWon, hotelWon: !!S.hotelWon, found: S.found || 0, veh: vehSnap(), saved: Date.now() }; }
 // Fahrzeug, in dem man sitzt, mitspeichern (damit es nach einem Update / Weiterspielen noch da ist)
 function vehSnap() {
   const v = P.veh; if (!v || BM) return null;
@@ -2664,7 +2666,7 @@ function aimDirFrom(origin) { const tgt = aimPoint(250); return tgt.sub(origin).
 function updatePlayer(dt) {
   if (BM) { bmUpdate(dt); return; }
   if (HT && hotelPlayer(dt)) return;
-  if (YK.freeze) { P.vel.set(0, 0, 0); animH(P.model, dt, { speed: 0 }); P.model.root.position.copy(P.pos); return; }
+  if (YK.freeze || P.freeze) { P.vel.set(0, 0, 0); animH(P.model, dt, { speed: 0 }); P.model.root.position.copy(P.pos); return; }
   if (MS.climb) { msClimbTick(dt); return; }
   const st = stats();
   if (P.dead > 0) {
@@ -2700,7 +2702,7 @@ function updatePlayer(dt) {
   const nx = P.pos.x + P.vel.x * dt, nz = P.pos.z + P.vel.z * dt;
   P.pos.x = nx; P.pos.z = nz; P.pos.y += P.vel.y * dt;
   if (boss) { const ax = P.pos.x - ARENA.x, az = P.pos.z - ARENA.z, l = Math.hypot(ax, az); if (l > ARENA.r - 1.5) { P.pos.x = ARENA.x + ax / l * (ARENA.r - 1.5); P.pos.z = ARENA.z + az / l * (ARENA.r - 1.5); } if (P.pos.y < ARENA.y - 3) { P.pos.set(ARENA.x, ARENA.y + 1, ARENA.z + 20); P.vel.set(0, 0, 0); } }
-  else if (!HT && !YK.zone) { P.pos.x = clamp(P.pos.x, -HALF + 20, HALF - 20); P.pos.z = clamp(P.pos.z, -HALF + 20, HALF - 20); }
+  else if (!HT && !YK.zone && !IN.cur && !PKR.on) { P.pos.x = clamp(P.pos.x, -HALF + 20, HALF - 20); P.pos.z = clamp(P.pos.z, -HALF + 20, HALF - 20); }
   let ground = groundAt(P.pos.x, P.pos.z);
   ground = collide(P.pos, .42, ground);
   P.swim = false;
@@ -2870,6 +2872,7 @@ function selectPower(i) { if (i < S.equip.length) { S.sel = i; renderHotbar(); }
 
 function usePower() {
   if (HT) { msg('Deine Kräfte funktionieren in diesem Hotel nicht…'); return; }
+  if (PKR.on) { msg('🚫 Im Parcours funktionieren keine Kräfte!'); return; }
   const id = S.equip[S.sel]; if (!id) { msg('Kaufe und rüste Kräfte im Tempel-Shop aus!'); return; }
   trAdd('konz', 4);
   const pw = POW[id], st0 = stats(), L = lvlMul(id), st = { spd: st0.spd, str: st0.str * L, mag: st0.mag * L };
@@ -6435,7 +6438,7 @@ function msSpotAt(spec, need) {
   return new T.Vector3(s.x, groundAt(s.x, s.z), s.z);
 }
 function msInit() {
-  MS.init = true; crBuild(); uwBuild();
+  MS.init = true; crBuild(); inBuild(); uwBuild();
   for (const k in SITES) MS.sites[k] = msSpotAt(SITES[k], SITES[k][3]);
   for (const id in CONTACTS) {
     const c = CONTACTS[id], pos = (c.pos && c.pos()) || msSpotAt(c.at, c.garage || c.shop ? 8 : 3), h = buildHumanoid(c.cfg());
@@ -7707,7 +7710,8 @@ const crSetCd = (id, min) => { (S.crCd || (S.crCd = {}))[id] = Date.now() + min 
 function crShell(x, z, w, d, h, wall, roofCol, opt = {}) {
   const b = new PB(), y = Math.max(heightAt(x - w / 2, z - d / 2), heightAt(x + w / 2, z - d / 2), heightAt(x - w / 2, z + d / 2), heightAt(x + w / 2, z + d / 2), heightAt(x, z)) + .05, t = .3, dw = opt.door || 2.4;
   const wallB = (cx, cz, ww, dd) => { b.box(wall, cx, y + h / 2, cz, ww, h, dd); addCollider({ x: cx, z: cz, hw: ww / 2, hd: dd / 2, top: y + h }); };
-  b.box(opt.floor || '#b89a70', x, y - .25, z, w + .4, .6, d + .4);
+  b.box(opt.floor || '#b89a70', x, y - .25, z, w + .4, .6, d + .4); addCollider({ x, z, hw: w / 2 - .2, hd: d / 2 - .2, top: y });
+  { const g0 = heightAt(x, z + d / 2 + 1.2), st = Math.ceil((y - g0) / .45); for (let k = 1; k < st && k < 12; k++) { const sy = y - k * .45, sz = z + d / 2 + .25 + k * .5; b.box('#9a948a', x, (sy + g0 - .5) / 2, sz, (opt.door || 2.4) + .6, sy - g0 + .5, .5); addCollider({ x, z: sz, hw: (opt.door || 2.4) / 2 + .3, hd: .25, top: sy }); } }
   wallB(x, z - d / 2, w, t); wallB(x - w / 2, z, t, d); wallB(x + w / 2, z, t, d);
   const sw = (w - dw) / 2; wallB(x - dw / 2 - sw / 2, z + d / 2, sw, t); wallB(x + dw / 2 + sw / 2, z + d / 2, sw, t);
   b.box(wall, x, y + h - .4, z + d / 2, dw, .8, t).box('#3a2a1a', x - dw / 2 - .1, y + (h - .8) / 2, z + d / 2 + .02, .15, h - .8, .34).box('#3a2a1a', x + dw / 2 + .1, y + (h - .8) / 2, z + d / 2 + .02, .15, h - .8, .34);
@@ -7979,7 +7983,7 @@ function crMarkers(dot, txt, big) {
   if (!CR.built) return;
   for (const k of CR.banks) txt(k.desk.x, k.desk.z, '🏦', big ? 18 : 11);
   for (const k of CR.gas) txt(k.pos.x, k.pos.z, '⛽', big ? 15 : 9);
-  for (const k of CR.jewel) txt(k.desk.x, k.desk.z, '💍', big ? 15 : 9); if (CR.ando) txt(CR.ando.desk.x, CR.ando.desk.z, '🧑‍💼', big ? 15 : 9);
+  for (const k of CR.jewel) txt(k.desk.x, k.desk.z, '💍', big ? 15 : 9); for (const r of IN.rest) txt(r.desk.x, r.desk.z, '🍱', big ? 15 : 9); if (CR.ando) txt(CR.ando.desk.x, CR.ando.desk.z, '🧑‍💼', big ? 15 : 9);
   for (const k of CR.biz) txt(k.desk.x, k.desk.z, (S.biz || {})[k.id] ? '⭐' : '🏪', big ? 15 : 9);
   if (big) for (const k of CR.houses) txt(k.door.x, k.door.z, '🏠', 11);
   if (S.cop && big) for (const o of others.values()) if (o.wl) dot(o.pos.x, o.pos.z, '#ff2a3a', 7);
@@ -8051,8 +8055,11 @@ function uwTick(dt) {
   UW.el.style.display = show ? '' : 'none';
   if (show) UW.el.innerHTML = isFinite(mx) ? `🫧 Luft <i style="width:${Math.round(UW.o2 / mx * 100)}%;background:${UW.o2 < 10 ? '#ff3b3b' : '#7fd0ff'}"></i> ${Math.ceil(UW.o2)} s` + (P.uw ? ` · Tiefe ${Math.max(0, -P.pos.y - .9).toFixed(0)} m` : '') : `🐉 Drachenperle: unbegrenzt Luft · Tiefe ${Math.max(0, -P.pos.y - .9).toFixed(0)} m`;
 }
-let uwWasUnder = false;
+let uwWasUnder = false; const PK_DARK = new T.Color('#0a0a0e');
+let pkWas = false;
 function uwRender() {
+  if (PKR.on) { pkWas = true; sky.visible = false; hemi.intensity = .06; sun.intensity = .05; scene.background = PK_DARK; scene.fog.color.copy(PK_DARK); scene.fog.near = 5; scene.fog.far = 70; return; }
+  if (pkWas) { pkWas = false; sky.visible = true; scene.background = FOGC; scene.fog.color.copy(FOGC); hemi.intensity = .95; sun.intensity = 2.1; }
   const cp = camera.position, under = cp.y < -.05 && heightAt(cp.x, cp.z) < cp.y;
   if (under) { scene.fog.color.copy(UWC); scene.fog.near = 1; scene.fog.far = 55 + Math.max(0, 25 + cp.y); scene.background = UWC; if (!uwWasUnder) { waterMesh.material.side = T.DoubleSide; waterMesh.material.needsUpdate = true; } }
   else if (uwWasUnder) { scene.background = FOGC; scene.fog.color.copy(FOGC); waterMesh.material.side = T.FrontSide; waterMesh.material.needsUpdate = true; }
@@ -8108,6 +8115,156 @@ MISSIONS.push(
       if (P.uw && P.pos.distanceTo(r.p) < 2.8) { scene.remove(r.m); st.i++; sfx('ding'); if (st.i >= st.r.length) return 'done'; } if (st.t <= 0) return 'fail:Die Zeit ist um.'; } }
 );
 MISSIONS.forEach(m => { MBY[m.id] = m; });
+/* ================= Innenräume: Villen, Apartments, normale Häuser + Restaurants, Geheim-Garage, Trank-Parcours ================= */
+const IN = { cur: null, slots: {}, n: 0, doors: HOUSE_DOORS, rest: [], secret: null, acts: [] };
+const IN_BASE = { x: HALF + 2600, z: HALF + 1700, y: 80 };
+function wallText(lines, w, h, opt = {}) { const c = document.createElement('canvas'); c.width = 512; c.height = Math.round(512 * h / w); const x = c.getContext('2d'); x.fillStyle = opt.bg || '#f2eee6'; x.fillRect(0, 0, c.width, c.height);
+  if (opt.draw) opt.draw(x, c.width, c.height); else { x.textAlign = 'center'; x.textBaseline = 'middle'; const L = [].concat(lines), fs = opt.fs || Math.min(64, c.height / (L.length + .6)); x.font = '900 ' + fs + 'px sans-serif'; x.fillStyle = opt.col || '#111'; L.forEach((t, i) => { x.save(); x.translate(c.width / 2 + (opt.jit ? (Math.random() - .5) * 30 : 0), (i + .5 + .3) * c.height / (L.length + .6)); if (opt.jit) x.rotate((Math.random() - .5) * .15); x.fillText(t, 0, 0); x.restore(); }); }
+  const t = new T.CanvasTexture(c); t.anisotropy = 4; return new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ map: t, transparent: !!opt.tr })); }
+function inRoom(b, x, y, z, w, d, h, wall, floor) { const t = .3, wb = (cx, cz, ww, dd) => { b.box(wall, cx, y + h / 2, cz, ww, h, dd); addCollider({ x: cx, z: cz, hw: ww / 2, hd: dd / 2, top: y + h }); };
+  b.box(floor, x, y - .3, z, w + .6, .6, d + .6); addCollider({ x, z, hw: w / 2 + .3, hd: d / 2 + .3, top: y }); b.box('#f4f2ee', x, y + h + .15, z, w + .6, .3, d + .6);
+  wb(x, z - d / 2, w, t); wb(x - w / 2, z, t, d); wb(x + w / 2, z, t, d); wb(x - w / 4 - .6, z + d / 2, w / 2 - 1.2, t); wb(x + w / 4 + .6, z + d / 2, w / 2 - 1.2, t); b.box('#5a3a22', x, y + 1.2, z + d / 2, 2.4, 2.4, t * .6).box(wall, x, y + (h + 2.4) / 2, z + d / 2, 2.4, h - 2.4, t); addCollider({ x, z: z + d / 2, hw: 1.2, hd: .15, top: y + h }); }
+const inCol = (x, z, hw, hd, top) => addCollider({ x, z, hw, hd, top });
+function inSlot(key, kind) {
+  if (IN.slots[key]) return IN.slots[key];
+  const i = IN.n++, x = IN_BASE.x + (i % 12) * 60, z = IN_BASE.z + Math.floor(i / 12) * 60, y = IN_BASE.y, b = new PB(), acts = [], s = { key, kind, x, y, z, acts, objs: [] };
+  const light = new T.PointLight('#fff2dc', 1.1, 30); light.position.set(x, y + 3.4, z); scene.add(light);
+  if (kind === 'villa' || kind === 'apt') { const W2 = kind === 'villa' ? 20 : 14, D = kind === 'villa' ? 14 : 11, H = 4.2; inRoom(b, x, y, z, W2, D, H, '#f6f4ef', '#c09060');
+    b.box('#8fd8ff', x, y + 2.2, z - D / 2 + .2, W2 - 3, 2.6, .05).box('#eae6df', x, y + .02, z + 1, 6, .04, 4).box('#3a3a44', x - 3, y + .45, z - 2, 5, .9, 1.4).box('#3a3a44', x - 5.2, y + .45, z - .4, 1.4, .9, 3.6).box('#8a5a3a', x - 3, y + .3, z + .6, 2.2, .6, 1.2);
+    b.box('#111', x + 1.5, y + 1.6, z - D / 2 + .4, 3.2, 1.8, .1).box('#2a6ad0', x + 1.5, y + 1.6, z - D / 2 + .46, 3, 1.6, .02).box('#5a3d33', x + 1.5, y + .35, z - D / 2 + .6, 3.6, .7, .6);
+    b.box('#f2f2f2', x + W2 / 2 - 2.6, y + .5, z + 2.6, 3.6, .9, 2.2).box('#c62f2f', x + W2 / 2 - 2.6, y + .65, z + 1.7, 3.4, .35, .6).box('#fff', x + W2 / 2 - 2.6, y + 1, z + 3.5, 3, .3, .5).box('#6a4a32', x + W2 / 2 - 2.6, y + .8, z + 3.8, 3.8, 1.6, .2);
+    b.box('#d8d2c4', x + W2 / 2 - 3, y + .5, z - 3.8, 4, 1, 1.2).box('#f2f2f2', x + W2 / 2 - .8, y + 1.1, z - 5, 1.2, 2.2, 1).box('#2f8a4a', x - W2 / 2 + 1, y + .8, z + D / 2 - 1.2, .8, 1.6, .8).box('#8a6a3a', x - W2 / 2 + 1, y + .2, z + D / 2 - 1.2, .6, .4, .6);
+    inCol(x - 3, z - 2, 2.5, .7, y + .9); inCol(x - 5.2, z - .4, .7, 1.8, y + .9); inCol(x + W2 / 2 - 2.6, z + 2.6, 1.8, 1.1, y + .9); inCol(x + W2 / 2 - 3, z - 3.8, 2, .6, y + 1); inCol(x + W2 / 2 - .8, z - 5, .6, .5, y + 2.2);
+    const bed = new T.Vector3(x + W2 / 2 - 2.6, y, z + 1.2); acts.push({ pos: bed, r: 2.6, label: () => '🛏 Ausruhen (volle Gesundheit)', act: () => { P.hp = P.maxHp; P.mana = P.maxMana; sfx('heal'); msg('😌 Ausgeschlafen – volle Gesundheit!'); } });
+    const sw = new T.Vector3(x - 2.2, y, z + D / 2 - .8); b.box('#ffd23f', sw.x, y + 1.3, sw.z + .6, .4, .5, .08);
+    acts.push({ pos: sw, r: 2, label: () => S.homePriv ? '👥 Tür: Freunde dürfen rein – auf PRIVAT stellen' : '🔒 Tür: PRIVAT – Freunde reinlassen', act: () => { S.homePriv = S.homePriv ? 0 : 1; NET.cfgDirty = true; save(); msg(S.homePriv ? '👥 Deine Freunde können jetzt dein Zuhause betreten (wenn sie online sind).' : '🔒 Dein Zuhause ist jetzt privat.', true); } });
+    const lb = makeLabel(kind === 'villa' ? '🏝 Deine Villa' : '🏢 Dein Apartment', .5, { color: '#fff', bg: 'rgba(20,16,28,.8)', stroke: null }); lb.position.set(x, y + 3.6, z + D / 2 - .5); scene.add(lb);
+    s.entry = new T.Vector3(x, y + .1, z + D / 2 - 3.4); s.exit = new T.Vector3(x, y, z + D / 2 - .4); }
+  else { const W2 = 12, D = 10, H = 3.2, v = +kind.slice(4) || 0, wall = ['#efe6d2', '#e7dcc4', '#f4efe6', '#dfe6ea'][v % 4]; inRoom(b, x, y, z, W2, D, H, wall, '#c8b27a');
+    b.box('#d8c690', x - 2, y + .02, z - 1, 5, .04, 4).box('#6a4a32', x - 2, y + .35, z - 1, 2.4, .1, 1.4).box('#5a3d33', x - 2, y + .15, z - 1, 2, .3, 1).box('#c62f2f', x - 3.4, y + .1, z - 1, .8, .2, .8).box('#c62f2f', x - .6, y + .1, z - 1, .8, .2, .8);
+    b.box('#f2f2f2', x + 3.6, y + .12, z - 3, 2.4, .24, 3.6).box('#3a6ad0', x + 3.6, y + .28, z - 2.4, 2.2, .1, 2).box('#8a6a3a', x - W2 / 2 + .5, y + 1, z + 2, .6, 2, 3).box('#d8d2c4', x + 3.5, y + .5, z + 3, 3, 1, .9).box('#f2f2f2', x + 5.4, y + 1, z + 1.5, .8, 2, .8).box('#111', x - 5.6, y + 1.1, z - 3, .1, .8, 1.4);
+    inCol(x - W2 / 2 + .5, z + 2, .3, 1.5, y + 2); inCol(x + 3.5, z + 3, 1.5, .45, y + 1); inCol(x + 5.4, z + 1.5, .4, .4, y + 2);
+    if (v === 3) { const pp = new T.Vector3(x - 2, y + .45, z - 1.2); const bot = glowItemP('🧪 ???', '#b04cff', pp); s.objs.push(bot); s.pot = bot;
+      acts.push({ pos: pp, r: 2, label: () => (S.potCd || 0) > Date.now() ? '🧪 Die Flasche ist leer …' : '🧪 Seltsamen Trank trinken', act: () => { if ((S.potCd || 0) > Date.now()) return; potDrink(); } }); }
+    s.entry = new T.Vector3(x, y + .1, z + D / 2 - 3.4); s.exit = new T.Vector3(x, y, z + D / 2 - .4); }
+  scene.add(b.mesh()); IN.slots[key] = s; return s;
+}
+function glowItemP(label, col, pos) { const o = new T.Group(); const m = new T.Mesh(new T.CylinderGeometry(.12, .16, .45, 10), new T.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: .7 })); o.add(m); const l = makeLabel(label, .35, { color: '#fff' }); l.position.y = .6; o.add(l); o.position.copy(pos).setY(pos.y + .22); scene.add(o); return o; }
+function inEnter(key, kind, back, name) { if (P.veh) exitVehicle(); const s = inSlot(key, kind); IN.cur = { s, back: back.clone(), yaw: C.yaw }; P.vel.set(0, 0, 0); P.fly = false; P.pos.copy(s.entry); C.yaw = Math.PI; P.face = 0; sfx('door'); msg('🚪 ' + (name || 'Drinnen') + ' – zum Rausgehen zur Tür (E)'); }
+function inLeave() { const c = IN.cur; if (!c) return; IN.cur = null; P.pos.copy(c.back); P.pos.y = groundAt(P.pos.x, P.pos.z) + .2; P.vel.set(0, 0, 0); C.yaw = c.yaw + Math.PI; sfx('door'); }
+const isFriend = n => !!(CH.st && CH.st.fr && n && CH.st.fr.some(f => String(f.n).toLowerCase() === String(n).toLowerCase()));
+function inInteract(consider) {
+  if (PKR.on) { for (const a of PKR.acts) if (P.pos.distanceTo(a.pos) < a.r) consider(a.pos, a.r, a.label, a.act); return; }
+  if (IN.cur) { const s = IN.cur.s; consider(s.exit, 2.2, '🚪 Rausgehen', inLeave); for (const a of s.acts) consider(a.pos, a.r, a.label(), a.act); return; }
+  const near = (p, r) => Math.abs(p.x - P.pos.x) < r && Math.abs(p.z - P.pos.z) < r;
+  if (P.veh) return;
+  for (const v of villas) if (near(v.pos, 9)) { if (v.owned) consider(v.pos, 4, '🚪 ' + v.name + ' betreten', () => inEnter('h_' + v.id, v.kind, v.pos, v.name));
+    for (const o of others.values()) if (o.cfg && o.cfg.home === v.id && o.cfg.hp && isFriend(o.name)) consider(v.pos, 4, '👥 ' + v.name + ' von ' + o.name + ' besuchen', () => inEnter('h_' + v.id, v.kind, v.pos, v.name + ' von ' + o.name)); }
+  for (const d of IN.doors) if (near(d.pos, 3)) consider(d.pos, 2.2, '🚪 Haus betreten', () => inEnter('haus' + d.v, 'haus' + d.v, d.pos, 'Ein ganz normales Haus'));
+  for (const r of IN.rest) if (near(r.desk, 4)) consider(r.desk, 2.4, '🍱 Essen bestellen (heilt dich)', () => openRest(r));
+  const sc = IN.secret; if (sc) { if (near(sc.gdoor, 4) && !sc.open) consider(sc.gdoor, 3, sc.prog ? '🔓 Aufbrechen … ' + Math.round(sc.prog / 4 * 100) + ' %' : '🔓 Garagentor aufbrechen', () => { sc.hold = 4.2; });
+    if (sc.open) for (const m of sc.molo) if (m.mesh.visible && P.pos.distanceTo(m.pos) < 2) consider(m.pos, 2, '🍾 Molotowcocktails einpacken (5 Stück)', () => { m.mesh.visible = false; S.molo = (S.molo || 0) + 5; S.moloOwn = 1; sfx('coin'); save(); msg('🍾 +5 Molotowcocktails! Ausrüsten im Handy → Waffen (oder Taste G werfen).', true); }); }
+}
+function inTick(dt) {
+  if (IN.cur) CR.inside = true;
+  const sc = IN.secret; if (sc && !sc.open) { if (sc.hold > 0 && P.pos.distanceTo(sc.gdoor) < 3.2) { sc.hold -= dt; sc.prog = (sc.prog || 0) + dt; if ((sc.prog | 0) !== ((sc.prog - dt) | 0)) sfx('hit'); if (sc.prog >= 4) { sc.open = true; sc.door.visible = false; removeCollider(sc.dcol); sfx('door'); C.shake = .3; msg('😳 Die Garage ist offen … was steht da überall an den Wänden?', true); S.secretFound = 1; save(); } } else { sc.hold = 0; if (sc.prog && P.pos.distanceTo(sc.gdoor) > 3.2) sc.prog = 0; } }
+  if (sc && sc.open) for (const m of sc.molo) if ((S.moloT || 0) < Date.now() && !m.mesh.visible && P.pos.distanceTo(m.pos) > 60) { m.mesh.visible = true; }
+  pkTick(dt);
+}
+/* ----- Restaurants ----- */
+const FOOD = [['🍙', 'Onigiri', 60, 30, 0], ['🍜', 'Ramen', 220, 70, 30], ['🍛', 'Curry-Reis', 320, 100, 50], ['🍣', 'Sushi-Platte', 550, 100, 100], ['🍱', 'Bento-Deluxe', 800, 100, 100]];
+function openRest(r) { $('liftT').textContent = '🍱 ' + r.name;
+  $('liftB').innerHTML = `<p class="pnote">Lecker essen macht gesund! ❤️ ${Math.round(P.hp)}/${P.maxHp} · 🔷 ${Math.round(P.mana)}/${P.maxMana}${FOOD[4] ? ' · Das Bento-Deluxe gibt dir außerdem 2 Minuten Schutz (-30 % Schaden).' : ''}</p><div class="opts">` +
+    FOOD.map((f, i) => `<button class="buy" data-food="${i}" ${S.yen < f[2] ? 'disabled' : ''}>${f[0]} ${f[1]} · ¥${f[2]}<br><small>+${f[3]} % Leben${f[4] ? ' · +' + f[4] + ' % Mana' : ''}</small></button>`).join('') + '</div>';
+  $('liftB').querySelectorAll('[data-food]').forEach(b => b.onclick = () => { const f = FOOD[+b.dataset.food]; if (S.yen < f[2]) return; S.yen -= f[2]; P.hp = Math.min(P.maxHp, P.hp + P.maxHp * f[3] / 100); P.mana = Math.min(P.maxMana, P.mana + P.maxMana * f[4] / 100); if (f[1] === 'Bento-Deluxe') P.shield = Math.max(P.shield || 0, 120); sfx('heal'); particles.emit(P.pos.clone().setY(P.pos.y + 1.2), 20, '#3dff6b', { speed: 3, size: .8, life: .8, up: 2 }); msg(f[0] + ' Mmmh, ' + f[1] + '! Lecker!'); save(); openRest(r); });
+  if (G.ui !== 'lift') openUI('lift'); }
+function inBuild() {
+  const city = n => placeBy[n];
+  for (const n of ['Tokio', 'Osaka', 'Kyoto', 'Sapporo', 'Nagoya', 'Fukuoka', 'Hiroshima', 'Sendai']) { const pl = city(n); if (!pl) continue; const sp = crSpot(pl, 30, 190, 7); if (!sp) continue;
+    const s = crShell(sp.x, sp.z, 12, 10, 4, '#7a2a20', '#2a2a30', { flat: true, floor: '#8a6a3a' }), y = s.y, b = s.b2;
+    b.box('#5a3d33', sp.x, y + .55, sp.z - 3.4, 6, 1.1, .9).box('#f2f2f2', sp.x, y + 1.15, sp.z - 3.4, 6.2, .1, 1.1); addCollider({ x: sp.x, z: sp.z - 3.4, hw: 3, hd: .45, top: y + 1.2 });
+    for (const [tx, tz] of [[-3.5, 0], [3.5, 0], [-3.5, 3], [3.5, 3]]) { b.cyl('#6a4a32', sp.x + tx, y + .75, sp.z + tz, .9, .08).cyl('#3a2a1a', sp.x + tx, y + .37, sp.z + tz, .08, .74).cyl('#c62f2f', sp.x + tx - 1.2, y + .25, sp.z + tz, .35, .5).cyl('#c62f2f', sp.x + tx + 1.2, y + .25, sp.z + tz, .35, .5); addCollider({ x: sp.x + tx, z: sp.z + tz, hw: .6, hd: .6, top: y + .8 }); }
+    for (let k = 0; k < 5; k++) b.sph('#ffd23f', sp.x - 4 + k * 2, y + 3.6, sp.z + 5.3, .3, .4, .3);
+    crFin(s); const lb = makeLabel('🍱 Restaurant ' + n, 1, { color: '#fff', bg: 'rgba(198,47,47,.92)', stroke: null }); lb.position.set(sp.x, y + 5.4, sp.z + 5); scene.add(lb);
+    crNpc(hum({ outfit: 'uniform', top: '#f2f2f2', bottom: '#2a2a30', shirt: '#fff', acc1: '#c62f2f', hair: 'buzz' }), sp.x, y, sp.z - 4.4, 0);
+    IN.rest.push({ name: 'Restaurant ' + n, desk: new T.Vector3(sp.x, y, sp.z - 2.6) }); }
+  // Geheim-Haus mit Garage (irgendwo in den Bergen bei Hakone)
+  let sp = null; const vil = ['Hakone', 'Nagano', 'Takayama', 'Tottori', 'Akita', 'Morioka'].map(n => placeBy[n]).filter(Boolean); for (let k = 0; k < 90 && vil.length; k++) { const hk = vil[Math.floor(k / 15) % vil.length], c = freeSpot(hk.x + 80, hk.z + 60, 0, 220, 17); if (!c) continue; const hs = [[-7, -6], [17, -6], [-7, 7], [17, 7], [5, 0]].map(([a, bb]) => heightAt(c.x + a, c.z + bb)); if (Math.max(...hs) - Math.min(...hs) < 1.2 && Math.min(...hs) > 1.5) { sp = c; break; } }
+  if (sp) { const h = crShell(sp.x, sp.z, 12, 10, 3.4, '#c8bfa8', '#5a2b26', {}), g = crShell(sp.x + 11.5, sp.z, 9, 10, 3.2, '#a8a098', '#4a4a50', { flat: true, door: 4.6 });
+    const hb = h.b2, gb = g.b2, y = g.y, gx = sp.x + 11.5, gz = sp.z;
+    hb.box('#6a4a32', sp.x - 3, h.y + .4, sp.z - 3, 3, .8, 1.2).box('#3a4a7a', sp.x + 3.5, h.y + .45, sp.z - 3.2, 2.6, .9, 2).box('#5a3d33', sp.x, h.y + .4, sp.z + 1, 1.6, .8, 1); crFin(h);
+    const pic = wallText('', 1.6, 1.1, { bg: '#5a3a1a', draw: (x, w, hh) => { x.fillStyle = '#f4efe6'; x.fillRect(18, 18, w - 36, hh - 36); const fw = 150, fh = 100, fx = w / 2 - fw / 2, fy = 50; x.fillStyle = '#009246'; x.fillRect(fx, fy, fw / 3, fh); x.fillStyle = '#fff'; x.fillRect(fx + fw / 3, fy, fw / 3, fh); x.fillStyle = '#ce2b37'; x.fillRect(fx + fw * 2 / 3, fy, fw / 3, fh); x.strokeStyle = '#222'; x.lineWidth = 2; x.strokeRect(fx, fy, fw, fh);
+      x.fillStyle = '#1a1a1a'; x.font = '900 52px serif'; x.textAlign = 'center'; x.fillText('ITALIEN EMPIRE', w / 2, fy + fh + 70); } });
+    pic.position.set(sp.x, h.y + 2, sp.z - 4.82); scene.add(pic); IN.secretPic = pic; IN.secretHouseY = h.y;
+    const SIM = ['WIR SIND IN EINER SIMULATION', 'DAS IST NICHT ECHT', 'WACH AUF', 'NICHTS HIER IST ECHT', 'SIMULATION', 'ES IST NUR EIN SPIEL'];
+    const walls = [[gx, y + 1.6, gz - 4.82, 0, 8.4], [gx - 4.32, y + 1.6, gz, Math.PI / 2, 9.4], [gx + 4.32, y + 1.6, gz, -Math.PI / 2, 9.4]];
+    for (const [wx, wy, wz, ry, ww] of walls) { const m = wallText([0, 1, 2, 3, 4, 5, 6].map(i => SIM[(i * 7 + ww | 0) % SIM.length]), ww, 3, { bg: '#8a8680', col: '#b01010', jit: true }); m.position.set(wx, wy, wz); m.rotation.y = ry; scene.add(m); }
+    const flr = wallText(['WIR SIND IN EINER SIMULATION'], 7, 2.2, { bg: '#5a5a5a', col: '#d01a1a' }); flr.rotation.x = -Math.PI / 2; flr.position.set(gx, y + .03, gz + .5); scene.add(flr);
+    gb.box('#3a3a3a', gx - 2.6, y + .5, gz - 3.6, 2, 1, 1).box('#6a4a32', gx + 2.8, y + .45, gz - 3.5, 1.6, .9, 1.4); addCollider({ x: gx - 2.6, z: gz - 3.6, hw: 1, hd: .5, top: y + 1 }); crFin(g);
+    const molo = [[gx + 2.8, y + 1.05, gz - 3.5], [gx - 3.2, y + .2, gz + 2]].map(([a, bb, c]) => { const gr = new T.Group(); for (let k = 0; k < 3; k++) { const bt = new T.Mesh(new T.CylinderGeometry(.08, .11, .34, 8), new T.MeshStandardMaterial({ color: '#4a7a2a', transparent: true, opacity: .85 })); bt.position.set(k * .2 - .2, .17, 0); const rag = new T.Mesh(new T.BoxGeometry(.06, .14, .06), new T.MeshStandardMaterial({ color: '#f2e8d0' })); rag.position.set(k * .2 - .2, .4, 0); gr.add(bt, rag); } gr.position.set(a, bb, c); scene.add(gr); return { mesh: gr, pos: new T.Vector3(a, bb, c) }; });
+    const door = new T.Mesh(new T.BoxGeometry(4.6, 3.2, .15), new T.MeshStandardMaterial({ color: '#c8c2b8', roughness: .6, metalness: .3 })); door.position.set(gx, y + 1.6, gz + 5.05); scene.add(door);
+    for (let k = 0; k < 6; k++) { const r2 = new T.Mesh(new T.BoxGeometry(4.6, .04, .02), new T.MeshBasicMaterial({ color: '#888' })); r2.position.set(0, -1.3 + k * .5, .09); door.add(r2); }
+    const dcol = { x: gx, z: gz + 5.05, hw: 2.3, hd: .15, top: y + 3.2 }; addCollider(dcol);
+    IN.secret = { door, dcol, gdoor: new T.Vector3(gx, y, gz + 6.2), open: false, prog: 0, hold: 0, molo, pos: new T.Vector3(gx, y, gz) };
+    for (const r of [h, g]) for (const rf of CR.roofs) if (rf.x === r.x && rf.z === r.z) rf.secret = 1; }
+}
+/* ----- Seltsamer Trank → Container → Parcours (ohne Kräfte) ----- */
+const PKR = { on: false, built: false, acts: [], mov: [], cp: null, t: 0 };
+const PK_B = { x: HALF + 2600, z: HALF + 2700, y: 140 };
+function pkBuild() { if (PKR.built) return; PKR.built = true; const b = new PB(), X = PK_B.x, Y = PK_B.y, Z = PK_B.z;
+  const plat = (x, y, z, w, d, c) => { b.box(c || pick(['#ff7a1a', '#3d8bff', '#ffd23f', '#3dd68c', '#ff4fd8']), x, y - .25, z, w, .5, d); addCollider({ x, z, hw: w / 2, hd: d / 2, top: y }); };
+  // Container
+  b.box('#a8402a', X, Y + 1.3, Z - 6, 3, 2.8, .2).box('#a8402a', X - 1.5, Y + 1.3, Z, .2, 2.8, 12).box('#a8402a', X + 1.5, Y + 1.3, Z, .2, 2.8, 12).box('#8a3420', X, Y + 2.8, Z, 3.2, .2, 12.2).box('#5a2a1a', X, Y - .1, Z, 3, .2, 12);
+  for (let k = -5; k <= 5; k++) for (const s2 of [-1, 1]) b.box('#8a3420', X + s2 * 1.62, Y + 1.3, Z + k, .06, 2.8, .12);
+  addCollider({ x: X, z: Z, hw: 1.5, hd: 6, top: Y }); addCollider({ x: X - 1.6, z: Z, hw: .1, hd: 6, top: Y + 2.8 }); addCollider({ x: X + 1.6, z: Z, hw: .1, hd: 6, top: Y + 2.8 }); addCollider({ x: X, z: Z - 6, hw: 1.5, hd: .1, top: Y + 2.8 });
+  PKR.gates = [-1, 1].map(s2 => { const m = new T.Mesh(new T.BoxGeometry(1.5, 2.8, .12), new T.MeshStandardMaterial({ color: '#8a3420', roughness: .8 })); m.geometry.translate(-s2 * .75, 0, 0); m.position.set(X + s2 * 1.5, Y + 1.4, Z + 6); scene.add(m); return m; });
+  PKR.gcol = { x: X, z: Z + 6, hw: 1.5, hd: .1, top: Y + 2.8 }; addCollider(PKR.gcol);
+  // Parcours
+  let z = Z + 9, y = Y, x = X; const cps = [];
+  plat(X, Y, Z + 8, 4, 4, '#888'); cps.push(new T.Vector3(X, Y + .1, Z + 8));
+  for (let i = 0; i < 6; i++) { z += 4.2; x = X + Math.sin(i * 1.3) * 3; plat(x, y, z, 2.2, 2.2); }
+  z += 4; plat(X, y, z + 1, 4, 4, '#3dff6b'); cps.push(new T.Vector3(X, y + .1, z + 1)); z += 3;
+  for (let i = 0; i < 8; i++) { z += 2.4; y += .9; plat(X + (i % 2 ? 1.5 : -1.5), y, z, 2, 2); }
+  z += 3; plat(X, y, z + 1, 4, 4, '#3dff6b'); cps.push(new T.Vector3(X, y + .1, z + 1)); z += 3;
+  b.box('#ddd', X, y - .15, z + 6, .6, .3, 12); addCollider({ x: X, z: z + 6, hw: .3, hd: 6, top: y }); z += 12;
+  plat(X, y, z + 1.5, 4, 4, '#3dff6b'); cps.push(new T.Vector3(X, y + .1, z + 1.5)); z += 4;
+  for (let i = 0; i < 3; i++) { z += 5; const m = new T.Mesh(new T.BoxGeometry(2.6, .5, 2.6), new T.MeshStandardMaterial({ color: '#b04cff' })); m.position.set(X, y - .25, z); scene.add(m); const c = { x: X, z, hw: 1.3, hd: 1.3, top: y }; addCollider(c); PKR.mov.push({ m, c, x0: X, z, y, ph: i * 2, amp: 4 }); }
+  z += 5; plat(X, y, z + 1, 4, 4, '#3dff6b'); cps.push(new T.Vector3(X, y + .1, z + 1)); z += 3;
+  for (let i = 0; i < 5; i++) { z += 3.6; plat(X + (i % 2 ? 2.2 : -2.2), y + (i % 2) * .6, z, 1.4, 1.4); }
+  z += 5; plat(X, y, z + 2, 7, 7, '#ffd23f'); PKR.goal = new T.Vector3(X, y + .1, z + 2);
+  b.cyl('#eee', X + 2.5, y + 2, z + 2, .08, 4).box('#3dff6b', X + 3.2, y + 3.6, z + 2, 1.4, .8, .05);
+  const gl = makeLabel('🏁 ZIEL', 1.4, { color: '#111', bg: 'rgba(255,210,63,.95)', stroke: null }); gl.position.set(X, y + 4.5, z + 2); scene.add(gl);
+  PKR.cps = cps; PKR.yMin = Y - 25; scene.add(b.mesh());
+  // dunkle Lagerhalle rund um den Parcours
+  const z0 = Z - 8, z1 = PKR.goal.z + 8, hl = new PB(), L = z1 - z0, zm = (z0 + z1) / 2, yb = Y - 24, yt = y + 14, Hh = yt - yb;
+  hl.box('#1a1a1e', X, yb, zm, 30, .4, L).box('#242428', X, yt, zm, 30, .4, L).box('#2a2a30', X - 15, yb + Hh / 2, zm, .4, Hh, L).box('#2a2a30', X + 15, yb + Hh / 2, zm, .4, Hh, L).box('#2a2a30', X, yb + Hh / 2, z0, 30, Hh, .4).box('#2a2a30', X, yb + Hh / 2, z1, 30, Hh, .4);
+  for (let zz = z0 + 6; zz < z1; zz += 12) { for (const sx of [-1, 1]) { hl.box('#3a3a40', X + sx * 14.6, yb + Hh / 2, zz, .5, Hh, .5); for (let k = 0; k < 5; k++) hl.box('#4a3a28', X + sx * 12.5, yb + 3 + k * 4, zz, 3, .2, 5).box('#6a5030', X + sx * 12.5, yb + 3.8 + k * 4, zz + (k % 2 ? 1 : -1), 2, 1.4, 1.6); } hl.box('#3a3a40', X, yt - .6, zz, 30, .6, .5); }
+  for (let zz = z0 + 4; zz < z1; zz += 24) { hl.cyl('#111', X, yt - 1.5, zz, .03, 3).add(GEO.cone, '#333', X, yt - 3.2, zz, .9, .6, .9).sph('#fff3c0', X, yt - 3.5, zz, .35); const L2 = new T.PointLight('#ffd9a0', 1.6, 40, 1.6); L2.position.set(X, yt - 4, zz); scene.add(L2); }
+  for (const c of cps.concat([PKR.goal])) { const L3 = new T.PointLight('#3dff6b', .8, 10); L3.position.set(c.x, c.y + 2, c.z); scene.add(L3); }
+  const hm = hl.mesh(); hm.material = hm.material.clone(); hm.material.side = T.DoubleSide; scene.add(hm);
+  for (let zz = z0 + 10; zz < z1; zz += 30) { const sg = wallText(['ENTKOMME'], 6, 1.5, { bg: '#111', col: '#c01010' }); sg.position.set(X - 14.7, y + 6, zz); sg.rotation.y = Math.PI / 2; scene.add(sg); } }
+function potDrink() {
+  S.potCd = Date.now() + 10 * 60000; save(); if (IN.cur) { PKR.back = IN.cur.back.clone(); IN.cur = null; } else PKR.back = P.pos.clone();
+  msg('🧪 Du trinkst … es schmeckt nach Metall. Dir wird schwindelig …', true); sfx('hurt'); PKR.falling = 2.2; P.freeze = true;
+  const bo = $('blackout') || (() => { const d = document.createElement('div'); d.id = 'blackout'; d.style.cssText = 'position:fixed;inset:0;background:#000;opacity:0;transition:opacity 1.4s;pointer-events:none;z-index:40'; document.body.appendChild(d); return d; })();
+  setTimeout(() => { bo.style.opacity = 1; }, 800);
+  setTimeout(() => { PKR.falling = 0; pkBuild(); PKR.on = true; PKR.t = 0; PKR.open = 0; PKR.cp = 0; P.freeze = false; P.model.body.rotation.x = 0; P.fly = false; P.vel.set(0, 0, 0); P.pos.set(PK_B.x, PK_B.y + .1, PK_B.z - 4); C.yaw = Math.PI; P.face = 0;
+    PKR.gates.forEach(g => g.rotation.y = 0); if (!colliders.includes(PKR.gcol)) addCollider(PKR.gcol); bo.style.opacity = 0; msg('📦 Du wachst auf … in einem Container?!', true); PKR.voice = 2.5; }, 3800);
+}
+function pkSay(t) { try { const u = new SpeechSynthesisUtterance(t); u.lang = 'de-DE'; u.pitch = .3; u.rate = .8; speechSynthesis.cancel(); speechSynthesis.speak(u); } catch (e) { } }
+function pkTick(dt) {
+  if (PKR.falling > 0) { PKR.falling -= dt; P.vel.set(0, P.vel.y, 0); P.model.body.rotation.x = Math.min(1.5, (2.2 - PKR.falling) * 1.5); }
+  if (!PKR.on) return; PKR.t += dt; P.fly = false; P.dash = 0; if (P.veh) exitVehicle(); CR.inside = PKR.t < 8 || P.pos.z < PK_B.z + 6;
+  if (PKR.voice > 0) { PKR.voice -= dt; if (PKR.voice <= 0) { pkSay('Entkomme!'); msg('🔊 Eine tiefe Stimme: „ENTKOMME!“', true); C.shake = .4; PKR.open = .01; removeCollider(PKR.gcol); sfx('door'); } }
+  if (PKR.open > 0 && PKR.open < 1) { PKR.open = Math.min(1, PKR.open + dt * .6); PKR.gates[0].rotation.y = -PKR.open * 1.9; PKR.gates[1].rotation.y = PKR.open * 1.9; }
+  for (const mv of PKR.mov) { const nx = mv.x0 + Math.sin(G.time * 1.1 + mv.ph) * mv.amp, dx = nx - mv.m.position.x; const onIt = Math.abs(P.pos.x - mv.m.position.x) < 1.5 && Math.abs(P.pos.z - mv.z) < 1.5 && Math.abs(P.pos.y - mv.y) < .15; mv.m.position.x = nx; removeCollider(mv.c); mv.c.x = nx; addCollider(mv.c); if (onIt) P.pos.x += dx; }
+  for (let i = PKR.cps.length - 1; i > PKR.cp; i--) if (P.pos.distanceTo(PKR.cps[i]) < 2.6) { PKR.cp = i; sfx('ding'); msg('✅ Checkpoint ' + i + '/' + (PKR.cps.length - 1)); break; }
+  if (P.pos.y < PKR.yMin || P.dead > 0) { P.dead = 0; P.hp = P.maxHp; P.pos.copy(PKR.cps[PKR.cp]); P.vel.set(0, 0, 0); msg('😵 Runtergefallen! Zurück zum Checkpoint.'); sfx('hurt'); }
+  if (PKR.goal && P.pos.distanceTo(PKR.goal) < 3.2) { if (PKR.hud) PKR.hud.style.display = 'none'; const yen = 2500 + Math.max(0, Math.round(1500 - PKR.t * 8)); PKR.on = false; S.yen += yen; S.pkDone = (S.pkDone || 0) + 1; addXp(200); sfx('coin');
+    const bo = $('blackout'); if (bo) bo.style.opacity = 1; setTimeout(() => { P.pos.copy(PKR.back); P.pos.y = groundAt(P.pos.x, P.pos.z) + .2; P.vel.set(0, 0, 0); if (bo) bo.style.opacity = 0; msg('🏁 Entkommen in ' + Math.round(PKR.t) + ' s! Du bekommst ¥' + yen.toLocaleString('de-DE') + '. Du stehst wieder vor dem Haus … war das nur ein Traum?', true); save(); }, 1500); }
+  if (!PKR.hud) { PKR.hud = document.createElement('div'); PKR.hud.id = 'pkhud'; PKR.hud.style.cssText = 'position:fixed;top:64px;left:50%;transform:translateX(-50%);z-index:9;background:rgba(17,17,24,.82);color:#fff;border:2px solid #ffd23f;border-radius:12px;padding:5px 14px;font-weight:800;pointer-events:none'; document.body.appendChild(PKR.hud); }
+  PKR.hud.style.display = PKR.on ? '' : 'none'; PKR.hud.textContent = '🏃 Parcours · ⏱ ' + Math.floor(PKR.t) + ' s · Checkpoint ' + PKR.cp + '/' + (PKR.cps.length - 1) + ' · keine Kräfte!';
+}
 function flashShot() { const f = $('flash'); if (!f) return; f.style.background = '#fff'; f.style.opacity = .8; setTimeout(() => { f.style.opacity = 0; f.style.background = ''; }, 120); }
 function msGoal(text, pos) { MS.goal = { text, pos: pos ? pos.clone ? pos.clone() : new T.Vector3(pos.x, pos.y || 0, pos.z) : null }; }
 function msStart(id) {
@@ -8165,7 +8322,7 @@ function strTick(dt) {
 function strClear() { const s = MS.str; if (!s) return; scene.remove(s.h.root); scene.remove(s.q); MS.str = null; MS.goal = null; msClean(); }
 /* ----- Ticken, Interaktion, Anzeige ----- */
 function missionTick(dt) {
-  sneakHud(); doenerTick(dt); gymTick(dt); raceTick(dt); crRoofTick(); uwTick(dt); { const hs = P.veh ? 0 : Math.hypot(P.vel.x, P.vel.z); trailTick(dt, hs); auraTick(dt); }
+  sneakHud(); doenerTick(dt); gymTick(dt); raceTick(dt); crRoofTick(); inTick(dt); uwTick(dt); { const hs = P.veh ? 0 : Math.hypot(P.vel.x, P.vel.z); trailTick(dt, hs); auraTick(dt); }
   if (!MS.init) { if (G.state !== 'play') return; msInit(); }
   if ((MS.hasT = (MS.hasT || 0) - dt) <= 0) { MS.hasT = .7; for (const id in MS.cs) { const c = MS.cs[id]; c.has = MISSIONS.some(m => m.giver === id && msAvail(m)); } }
   for (const id in MS.cs) { const c = MS.cs[id], dd = d2(P.pos, c.pos); c.beam.visible = c.has && !MS.cur && dd > 12 && dd < 2500; if (c.beam.visible) c.beam.material.opacity = .22 + Math.sin(G.time * 2) * .06; if (dd > 150) { c.bang.visible = false; c.ring.visible = false; continue; } if (dd < 10) { const w = Math.atan2(P.pos.x - c.pos.x, P.pos.z - c.pos.z); c.face += Math.atan2(Math.sin(w - c.face), Math.cos(w - c.face)) * Math.min(1, 4 * dt); } c.h.root.rotation.y = c.face; animH(c.h, dt, { speed: 0 });
@@ -8177,7 +8334,7 @@ function missionTick(dt) {
 function missionInteract(consider) {
   stealthInteract(consider);
   if (!MS.init) return;
-  doenerInteract(consider); gymInteract(consider); raceInteract(consider); crInteract(consider);
+  doenerInteract(consider); gymInteract(consider); raceInteract(consider); inInteract(consider); if (IN.cur || PKR.on) return; crInteract(consider);
   for (const a of MS.acts) consider(a.pos, a.r, a.label, a.act);
   if (MS.cur) return;
   for (const id in MS.cs) { const c = MS.cs[id]; consider(c.pos, 3, '💬 ' + CONTACTS[id].name + ' ansprechen', () => openPhone('contact', id)); }
@@ -9039,7 +9196,7 @@ function drawBigMap() {
   x.fillStyle = '#1b4f7a'; x.fillRect(0, 0, s, s); x.imageSmoothingEnabled = true; x.drawImage(mapCanvas, -ox, -oz, full, full);
   drawMarkers(x, full, ox, oz, 1, true);
   x.font = '800 15px "M PLUS Rounded 1c", sans-serif'; x.textAlign = 'left';
-  const leg = [['#e63b2e', 'Du'], ['#ffd23f', 'Tempel-Shop'], ['#3d8bff', 'Dein Tempel'], ['#ffffff', 'Grundstück'], ['#ff2a3a', 'Dämonentempel'], ['#ff8b5a', 'Duell-Tempel'], ['#9fd4ff', 'Flughafen'], ['#ff7a1a', 'Trainings-Dojo'], ['#3dff6b', 'Missionsziel'], ['❓', 'Nebenmission'], ['🏦', 'Bank'], ['⛽', 'Tankstelle'], ['💍', 'Juwelier'], ['🏪', 'Geschäft kaufen'], ['🏠', 'Einbruch-Haus'], ['🧑‍💼', 'Ando Personal'], ['⚓', 'Piratenwrack (Tauchen)']];
+  const leg = [['#e63b2e', 'Du'], ['#ffd23f', 'Tempel-Shop'], ['#3d8bff', 'Dein Tempel'], ['#ffffff', 'Grundstück'], ['#ff2a3a', 'Dämonentempel'], ['#ff8b5a', 'Duell-Tempel'], ['#9fd4ff', 'Flughafen'], ['#ff7a1a', 'Trainings-Dojo'], ['#3dff6b', 'Missionsziel'], ['❓', 'Nebenmission'], ['🏦', 'Bank'], ['⛽', 'Tankstelle'], ['💍', 'Juwelier'], ['🏪', 'Geschäft kaufen'], ['🏠', 'Einbruch-Haus'], ['🍱', 'Restaurant (heilen)'], ['🧑‍💼', 'Ando Personal'], ['⚓', 'Piratenwrack (Tauchen)']];
   leg.forEach(([col, t], i) => { x.fillStyle = 'rgba(23,18,28,.8)'; x.fillRect(14, 14 + i * 26, 170, 24); if (col[0] === '#') { x.fillStyle = col; x.beginPath(); x.arc(28, 26 + i * 26, 6, 0, TAU); x.fill(); } else { x.save(); x.font = '13px sans-serif'; x.textAlign = 'center'; x.fillText(col, 28, 31 + i * 26); x.restore(); } x.fillStyle = '#fff'; x.fillText(t, 42, 31 + i * 26); });
   x.textAlign = 'right'; x.fillStyle = 'rgba(23,18,28,.8)'; x.fillRect(s - 120, 14, 106, 24); x.fillStyle = '#fff'; x.fillText('🔍 ' + (Math.round(MZ.z * 10) / 10) + '×', s - 22, 31);
 }
@@ -9808,7 +9965,7 @@ let myEmote = null, myEmoteT = 0;
 function updateOnline(dt) {
   if (NET.on && !NET.ws && G.user && !NET.pending) { NET.pending = true; setTimeout(() => { NET.pending = false; netConnect(); }, 400); }
   if (NET.ws && NET.ws.readyState === 1) {
-    if (NET.cfgDirty) { NET.cfgDirty = false; netSend({ t: 'cfg', cfg: { char: S.char, look: S.look ? Object.fromEntries(Object.entries(S.look).filter(([k]) => k !== 'voice' && k !== 'persona')) : null } }); }
+    if (NET.cfgDirty) { NET.cfgDirty = false; netSend({ t: 'cfg', cfg: { home: (villas.find(v => v.owned) || {}).id || null, hp: S.homePriv ? 1 : 0, char: S.char, look: S.look ? Object.fromEntries(Object.entries(S.look).filter(([k]) => k !== 'voice' && k !== 'persona')) : null } }); }
     NET.sendT -= dt;
     if (NET.sendT <= 0) { NET.sendT = .1; const v = P.veh; const fl = (P.punch > .5 ? 1 : 0) | (P.slash > .5 ? 2 : 0) | (P.cast > .5 ? 4 : 0) | (P.onGround ? 8 : 0) | (P.fly ? 16 : 0) | (P.gest ? (P.gest.g + 1) << 5 : 0) | (P.kata ? (P.kata.k + 1) << 8 : 0) | (WT.lvl << 11);
       netSend({ t: 's', s: [P.pos.x, P.pos.y, P.pos.z, P.face, Math.hypot(P.vel.x, P.vel.z), fl, v ? v.kind : '', v ? v.yaw : 0, v ? v.pitch : 0, v ? v.roll : 0] }); }
@@ -10041,7 +10198,7 @@ function toMenu() {
 }
 function applySave(s) {
   Object.assign(S, { skins: (s.skins || []).concat(s.skins && s.skins.includes(s.char || 0) ? [] : [s.char || 0]), look: s.look || null, style: s.style || 'samurai', sxp: s.sxp || {}, xp: s.xp || 0, vehicles: s.vehicles || [], tune: s.tune || {}, katanas: s.katanas || [], katana: s.katana || null, equip: s.equip || (s.powers || []).slice(0, SLOTS), lvl: s.lvl || {}, yen: s.yen, powers: s.powers || [], planes: s.planes || [], owned: s.owned || [], destroyed: s.destroyed || [], char: s.char || 0, sel: s.sel || 0, kills: s.kills || 0 });
-  S.towers = s.towers || []; S.bossWon = !!s.bossWon; S.hotelWon = !!s.hotelWon; S.found = s.found || 0; S.twSetup = s.twSetup || {}; S.yokai = s.yokai || {}; S.yokaiPrize = !!s.yokaiPrize; S.islChest = s.islChest || {}; S.islFound = s.islFound || []; S.spyPics = s.spyPics || []; S.villas = s.villas || []; S.pets = s.pets || []; S.trip = s.trip || null; S.packs = s.packs || []; S.favs = s.favs || []; S.park = s.park || []; S.msDone = s.msDone || []; S.contacts = s.contacts || []; S.msCd = s.msCd || {}; S.train = s.train || {}; S.auras = s.auras || []; S.aura = s.aura || null; S.auraInt = s.auraInt == null ? 2 : s.auraInt; S.trailOff = !!s.trailOff; S.doener = s.doener || null; S.race = s.race || null; S.raceWins = s.raceWins || 0; S.dive = s.dive || 0; S.uwHint = s.uwHint || 0; S.biz = s.biz || {}; S.jewel = s.jewel || null; S.jobs = s.jobs || {}; S.crCd = s.crCd || {}; S.msCount = s.msCount || 0; S.arcade = s.arcade || {}; S.brawl = s.brawl || null; S.sights = s.sights || []; S.sightPics = s.sightPics || []; S.okikuHair = s.okikuHair || null;
+  S.towers = s.towers || []; S.bossWon = !!s.bossWon; S.hotelWon = !!s.hotelWon; S.found = s.found || 0; S.twSetup = s.twSetup || {}; S.yokai = s.yokai || {}; S.yokaiPrize = !!s.yokaiPrize; S.islChest = s.islChest || {}; S.islFound = s.islFound || []; S.spyPics = s.spyPics || []; S.villas = s.villas || []; S.pets = s.pets || []; S.trip = s.trip || null; S.packs = s.packs || []; S.favs = s.favs || []; S.park = s.park || []; S.msDone = s.msDone || []; S.contacts = s.contacts || []; S.msCd = s.msCd || {}; S.train = s.train || {}; S.auras = s.auras || []; S.aura = s.aura || null; S.auraInt = s.auraInt == null ? 2 : s.auraInt; S.trailOff = !!s.trailOff; S.doener = s.doener || null; S.race = s.race || null; S.raceWins = s.raceWins || 0; S.homePriv = s.homePriv || 0; S.molo = s.molo || 0; S.moloOwn = s.moloOwn || 0; S.potCd = s.potCd || 0; S.pkDone = s.pkDone || 0; S.secretFound = s.secretFound || 0; S.dive = s.dive || 0; S.uwHint = s.uwHint || 0; S.biz = s.biz || {}; S.jewel = s.jewel || null; S.jobs = s.jobs || {}; S.crCd = s.crCd || {}; S.msCount = s.msCount || 0; S.arcade = s.arcade || {}; S.brawl = s.brawl || null; S.sights = s.sights || []; S.sightPics = s.sightPics || []; S.okikuHair = s.okikuHair || null;
   for (const id of S.towers) { const t = towersList.find(t => t.id === id); if (t && !t.owned) ownTower(t, false); }
   for (const id of S.villas) { const v = villas.find(v => v.id === id); if (v && !v.owned) ownVilla(v, false); }
   for (const id of S.owned) { const p = plots.find(p => p.id === id); if (p && !p.owned) ownPlot(p, false); }
@@ -10071,7 +10228,7 @@ function startGame(s) {
   if (s) applySave(s);
   else {
     let k = null; try { k = JSON.parse(sessionStorage.getItem('je.keep')); sessionStorage.removeItem('je.keep'); } catch (e) { }
-    k = k || {}; S.bossWon = !!k.bossWon; S.hotelWon = !!k.hotelWon; S.found = k.found || 0; S.twSetup = k.twSetup || {}; S.yokai = k.yokai || {}; S.yokaiPrize = !!k.yokaiPrize; S.islChest = k.islChest || {}; S.islFound = k.islFound || []; S.spyPics = k.spyPics || []; S.villas = []; S.pets = k.pets || []; S.packs = k.packs || []; S.favs = k.favs || []; S.park = k.park || []; S.msDone = k.msDone || []; S.contacts = k.contacts || []; S.msCd = k.msCd || {}; S.train = {}; S.auras = []; S.aura = null; S.trailOff = false; S.doener = null; S.race = null; S.raceWins = 0; S.dive = 0; S.uwHint = 0; S.biz = {}; S.jewel = null; S.jobs = {}; S.crCd = {}; S.msCount = 0; S.arcade = k.arcade || {}; S.brawl = k.brawl || null; S.sights = k.sights || []; S.sightPics = k.sightPics || []; S.okikuHair = k.okikuHair || null;
+    k = k || {}; S.bossWon = !!k.bossWon; S.hotelWon = !!k.hotelWon; S.found = k.found || 0; S.twSetup = k.twSetup || {}; S.yokai = k.yokai || {}; S.yokaiPrize = !!k.yokaiPrize; S.islChest = k.islChest || {}; S.islFound = k.islFound || []; S.spyPics = k.spyPics || []; S.villas = []; S.pets = k.pets || []; S.packs = k.packs || []; S.favs = k.favs || []; S.park = k.park || []; S.msDone = k.msDone || []; S.contacts = k.contacts || []; S.msCd = k.msCd || {}; S.train = {}; S.auras = []; S.aura = null; S.trailOff = false; S.doener = null; S.race = null; S.raceWins = 0; S.homePriv = 0; S.molo = 0; S.moloOwn = 0; S.potCd = 0; S.pkDone = 0; S.secretFound = 0; S.dive = 0; S.uwHint = 0; S.biz = {}; S.jewel = null; S.jobs = {}; S.crCd = {}; S.msCount = 0; S.arcade = k.arcade || {}; S.brawl = k.brawl || null; S.sights = k.sights || []; S.sightPics = k.sightPics || []; S.okikuHair = k.okikuHair || null;
     Object.assign(S, { skins: k.skins || (k.char != null ? [k.char] : []), look: k.look || null, style: k.style || 'samurai', sxp: k.sxp || {}, xp: k.xp || 0, vehicles: k.vehicles || [], tune: k.tune || {}, katanas: k.katanas || [], katana: k.katana || null,
       equip: k.equip || (k.powers || []).slice(0, SLOTS), lvl: k.lvl || {}, yen: selChar === 0 ? 800 : 300, powers: k.powers || [], planes: k.planes || [], towers: [], owned: [], destroyed: [], char: selChar, sel: 0, kills: k.kills || 0 });
   }
@@ -10125,5 +10282,5 @@ async function boot(data) {
 const hot = window.claude?.hot;
 if (hot && hot.ready) hot.ready(d => boot(d)); else boot(null);
 // Test-Hook
-window.__JE = { openAndo, staffRate, STAFF, UW, CR, JOBS, BIZ, bizShift, openBiz, crInteract, wSet, WTo: () => WT, SET: () => SET, setApply, keyMap, RT, RC, raceStart, raceEnd, openRaceMenu, rcNet, raceHostStart, gx, gz, ISLANDS, trAdd, trLvl, GYM, AURAS, exitVehicle, KB: () => KB, openKebab, doenerCash, closeUI, roads, harbors, stealthInteract, MS, MISSIONS, msStart, msEnd, CONTACTS, usePerk, etemples, temples, reserved, colliders, onRoad, hitEnemy, WT, civList, civDamage, wantedTick, places, enemies, towersList, plots, parkSet, PK, parkTake, cockpitTick, get myRide() { return myRide; }, get mySky() { return mySky; }, brLobInfo, brLobView, findInteract, TERM, airports, openCheckin, terminalInteract, BR, BRAWLERS, brawlLobby, brStart, brS, brNet, brTryFire, AR, arcHalls, openArcade, arcStart, sellVehicle, renderFleet, PACKS, openAnime, buyPack, summonPack, animeShops, hasPack, pkItemImg, PH, photoOpen, photoClose, galAll, GAL, CH, sights, nearSight, renderChat, chatOpenConv, chatState, TB, tapi, renderTube, tubeUploadForm, REC, toggleRec, metroSt, openTravel, travelTo, buyPet, petsLive, homeSpot, PETS, petMesh, villas, islPorts, buyVilla, myProps, updatePlane, fleetList, spawnSky, get mySky() { return mySky; }, spyPhoto, CHARS, ownsChar, ISLANDS, islandAt, islChests, ykPrize, groundAt, heightAt2: (x, z) => heightAt(x, z), YK, ykStart, ykRemove, ykTick, kisLeave, redRoom, renderYokaiBook, buildOkiku, get renderer() { return renderer; }, towerLocal, applyTowerSetup, HELI_SKINS, myProps, sellProp, buyPlot, temples, plots, hForm, hAdm, hapi, applyTune, renderGarage, openPhone, boardPlane, get pboard() { return P.pboard; }, finds, startPick, FIND, enterHotel, leaveHotel, get HT() { return HT; }, hcabs, hChoose, hPanel, hCall, get hotel() { return hotel; }, get figMesh() { return figMesh; }, hInside, hCenter, hFront, get hMaze() { return hMaze; }, F666, snapshot, restoreVeh, planeMesh, get BM() { return BM; }, startBM, endBM, bmHalls, openBadminton, bmFinish, hitEnemy, startBoss, usePortal, get boss() { return boss; }, get portal() { return portal; }, ARENA, etemples, hitTemple, harbors, makeShip, summonVehicle, attachKatana, updatePlane, inp, planes, PLANE_INFO, KATA, buildKatana, KAT, towersList, rideLift, buyTower, openLift, placeBy, towerAt, surfaceBelow, GESTURES, buildHumanoid, animH, playerCfg, scene, camera, NET, others, sendEmote, openPhone, doSpecial: () => doSpecial(stats()), summonVehicle, setWeather, get myRide() { return myRide; }, VEH, STYLES, doLogin, buySkin, buyKatana, KATANAS, get vm() { return vmKatana; }, openShop, usePower, POWERS, selectPower, enemyTarget: () => enemies.find(e => !e.dead), arenas, openDuel, startDuel, DUELS, onRoad, get duel() { return duel; }, S, P, C, G, places, etemples, temples, plots, airports, cars, planes, enemies, startGame, spawnPlane, enterVehicle, heightAt };
+window.__JE = { IN, PKR, inEnter, inLeave, potDrink, openRest, openAndo, staffRate, STAFF, UW, CR, JOBS, BIZ, bizShift, openBiz, crInteract, wSet, WTo: () => WT, SET: () => SET, setApply, keyMap, RT, RC, raceStart, raceEnd, openRaceMenu, rcNet, raceHostStart, gx, gz, ISLANDS, trAdd, trLvl, GYM, AURAS, exitVehicle, KB: () => KB, openKebab, doenerCash, closeUI, roads, harbors, stealthInteract, MS, MISSIONS, msStart, msEnd, CONTACTS, usePerk, etemples, temples, reserved, colliders, onRoad, hitEnemy, WT, civList, civDamage, wantedTick, places, enemies, towersList, plots, parkSet, PK, parkTake, cockpitTick, get myRide() { return myRide; }, get mySky() { return mySky; }, brLobInfo, brLobView, findInteract, TERM, airports, openCheckin, terminalInteract, BR, BRAWLERS, brawlLobby, brStart, brS, brNet, brTryFire, AR, arcHalls, openArcade, arcStart, sellVehicle, renderFleet, PACKS, openAnime, buyPack, summonPack, animeShops, hasPack, pkItemImg, PH, photoOpen, photoClose, galAll, GAL, CH, sights, nearSight, renderChat, chatOpenConv, chatState, TB, tapi, renderTube, tubeUploadForm, REC, toggleRec, metroSt, openTravel, travelTo, buyPet, petsLive, homeSpot, PETS, petMesh, villas, islPorts, buyVilla, myProps, updatePlane, fleetList, spawnSky, get mySky() { return mySky; }, spyPhoto, CHARS, ownsChar, ISLANDS, islandAt, islChests, ykPrize, groundAt, heightAt2: (x, z) => heightAt(x, z), YK, ykStart, ykRemove, ykTick, kisLeave, redRoom, renderYokaiBook, buildOkiku, get renderer() { return renderer; }, towerLocal, applyTowerSetup, HELI_SKINS, myProps, sellProp, buyPlot, temples, plots, hForm, hAdm, hapi, applyTune, renderGarage, openPhone, boardPlane, get pboard() { return P.pboard; }, finds, startPick, FIND, enterHotel, leaveHotel, get HT() { return HT; }, hcabs, hChoose, hPanel, hCall, get hotel() { return hotel; }, get figMesh() { return figMesh; }, hInside, hCenter, hFront, get hMaze() { return hMaze; }, F666, snapshot, restoreVeh, planeMesh, get BM() { return BM; }, startBM, endBM, bmHalls, openBadminton, bmFinish, hitEnemy, startBoss, usePortal, get boss() { return boss; }, get portal() { return portal; }, ARENA, etemples, hitTemple, harbors, makeShip, summonVehicle, attachKatana, updatePlane, inp, planes, PLANE_INFO, KATA, buildKatana, KAT, towersList, rideLift, buyTower, openLift, placeBy, towerAt, surfaceBelow, GESTURES, buildHumanoid, animH, playerCfg, scene, camera, NET, others, sendEmote, openPhone, doSpecial: () => doSpecial(stats()), summonVehicle, setWeather, get myRide() { return myRide; }, VEH, STYLES, doLogin, buySkin, buyKatana, KATANAS, get vm() { return vmKatana; }, openShop, usePower, POWERS, selectPower, enemyTarget: () => enemies.find(e => !e.dead), arenas, openDuel, startDuel, DUELS, onRoad, get duel() { return duel; }, S, P, C, G, places, etemples, temples, plots, airports, cars, planes, enemies, startGame, spawnPlane, enterVehicle, heightAt };
 })();

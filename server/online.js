@@ -23,6 +23,7 @@ const json = (o, st = 200) => new Response(JSON.stringify(o), { status: st, head
 function cleanCfg(c) {
   if (!c || typeof c !== 'object') return null;
   const o = { char: Number.isInteger(c.char) && c.char >= 0 && c.char < 200 ? c.char : 0 };
+  o.home = typeof c.home === 'string' && /^(villa|apt)\d{1,2}$/.test(c.home) ? c.home : null; o.hp = c.hp ? 1 : 0;
   if (c.look && typeof c.look === 'object') {
     const l = c.look, L = {};
     for (const k of ['skin', 'eye', 'glow', 'hairC', 'top', 'bottom', 'shirt', 'acc1', 'shoe', 'tatC']) if (COLOR.test(l[k])) L[k] = l[k];
